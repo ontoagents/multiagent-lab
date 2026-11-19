@@ -37,6 +37,32 @@ func DockerImage() string {
 	return DefaultImage
 }
 
+// imagePullTimeout 镜像拉取上限（fresh 环境首次取货窗口；超时按拉取失败处置，由调用方降级）。
+const imagePullTimeout = 2 * time.Minute
+
+// EnsureImage 容器执行镜像就绪预检（REQ-626-6059/M434-6059）：本地在位即就绪（含历史拉取/
+// OXIGRAPH_DOCKER_IMAGE pin 的私有镜像）；缺失时拉取一次——拉取失败（镜像源 403/网络不可达/
+// 超时）快速失败返回，由调用方降级进程内 native。治 REQ-236④ 盲区：降级只探 daemon 可达性，
+// 「docker 可达 × 镜像不可拉」组合原实现拖到装载步才炸 exit 125 原始 docker 串（用户机实录：
+// docker.m.daocloud.io 对 manifest HEAD 回 403），安装包内置 native 二进制闲置。
+func EnsureImage(ctx context.Context) error {
+	bin := dockerBin()
+	if bin == "" {
+		return fmt.Errorf("PATH 中未找到 docker CLI")
+	}
+	image := DockerImage()
+	if err := exec.CommandContext(ctx, bin, "image", "inspect", image).Run(); err == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, imagePullTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "pull", image).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("镜像 %s 拉取失败: %v: %s", image, err, tail(out, 300))
+	}
+	return nil
+}
+
 // DockerAvailable docker CLI 可用性探测（/api/engines 自检与表单默认值联动用）。
 func DockerAvailable() bool {
 	bin := dockerBin()

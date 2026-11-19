@@ -976,6 +976,16 @@ func (m *Manager) startEngine(ctx context.Context, eng engine.Runtime, p *store.
 			log.Printf("[manager] 方案 %s：执行方式配置为 docker 但 docker 不可用，降级进程内 native（REQ-236④）", p.ID)
 			break
 		}
+		// REQ-626-6059/M434-6059：镜像就绪预检（oxigraph 唯一 docker 化引擎）——本地缺失且
+		// 拉取失败（镜像源 403/网络不可达/超时）降级进程内 native，配置值不写回（用户显式
+		// 配置优先，与上述降级同口径）。治 REQ-236④ 盲区：daemon 可达但镜像不可拉时，原实现
+		// 拖到装载步才以 exit 125 原始 docker 串报错，安装包内置 native 二进制闲置。
+		if p.Engine == "oxigraph" {
+			if ierr := oxigraph.EnsureImage(ctx); ierr != nil {
+				log.Printf("[manager] 方案 %s：docker 镜像不可用（%v），降级进程内 native（REQ-626-6059）", p.ID, ierr)
+				break
+			}
+		}
 		if ox, ok := eng.(*oxigraph.Runtime); ok {
 			return ox.DockerStartOpts(ctx, p.ID, port, ttls, opts)
 		}

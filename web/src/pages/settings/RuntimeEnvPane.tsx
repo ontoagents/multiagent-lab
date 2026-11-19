@@ -219,7 +219,7 @@ function EngineExecMethodCard() {
               {saving && <Spin size="small" />}
             </Space>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {cfg.execution_method === 'docker' && <>容器执行（oxigraph 官方镜像，数据目录挂载 + 端口映射）。当前 docker 可用性：<b style={{ color: cfg.docker_available ? '#16a34a' : '#dc2626' }}>{cfg.docker_available ? '可用' : '不可用（PATH 无 docker CLI 或守护进程未启动）'}</b>——不可用时方案启动会失败。</>}
+              {cfg.execution_method === 'docker' && <>容器执行（oxigraph 官方镜像，数据目录挂载 + 端口映射）。当前 docker 可用性：<b style={{ color: cfg.docker_available ? '#16a34a' : '#dc2626' }}>{cfg.docker_available ? '可用' : '不可用（PATH 无 docker CLI 或守护进程未启动）'}</b>。docker 不可达或镜像拉取失败（镜像本地缺失且拉取不成功——镜像源 403/离线，REQ-626-6059）时，方案启动自动降级内置二进制，配置保留不写回。</>}
               {cfg.execution_method === 'native' && <>内置二进制子进程执行（REQ-146 一键安装的引擎二进制，按方案端口本机监听）。引擎未安装时到「本体运行」栏一键安装。</>}
               {cfg.execution_method === 'k8s' && <>接口预留（复用 M10 10d K8sBackend 模式，随集群环境落地）——当前选择 k8s 时方案启动将报错提示，请在有集群环境前切换 docker 容器或内置二进制。</>}
             </Typography.Text>
