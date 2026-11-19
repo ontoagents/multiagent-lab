@@ -33,6 +33,7 @@ backend/internal/store/data/
 deploy/windows/build/
 deploy/windows/dist/
 deploy/windows/launcher/OntoAgents.exe
+deploy/windows/launcher/MultiAgentLab.exe
 deploy/macos/build/
 deploy/macos/dist/
 apps/desktop/node_modules/
