@@ -2,7 +2,7 @@
 module: 智能体
 topic: 外部 Agent 协作实现方案（多Agent 协作专题）
 desc: 平台与外部 Agent/工具协作的实现梳理——MCP 双向（消费/提供/stdio 桥接/托管插件）、A2A 双向（自研 JSON-RPC server/client/外部成员三轨接入）、CLI 推理后端与连接器统一治理；附协议差距分析与研究方向补充区
-synced: 2026-11-10
+synced: 2026-11-12
 ---
 
 # 外部 Agent 协作实现方案
@@ -137,3 +137,8 @@ synced: 2026-11-10
 | 风险 | 身份混淆（平台名片包装外部能力）＋再暴露回环（§8.1.5） | 路由质量依赖描述/画像 |
 
 **结论**：真实缺口=「直聊外部 Agent」（现状只能项目内委派）；CLI 侧已有对称先例（inference_backend=cli 整体外接，`runExternal`）且 `externalMemberAgent` 适配器可复用——**建议形态不是新增 Agent 实体类型，而是执行后端扩展**（inference_backend 增 `a2a` 值，backend_conn_id 指向 a2a 连接器），零新概念、与 CLI 外接对称；优先级中低（连接器授权已覆盖协作主场景），前置依赖=自环防护（§8.1.5）。
+
+### 8.5 MCP-only 能力收编（Embassy）——2026-11-12 调研落库（资料档＋[03 号方案档](03_Embassy架构设计方案.md)，实施单源）
+
+**概念**：mcp 连接器 → a2a 连接器的"编译器＋运行时"——把存量 MCP-only 能力翻译成标准外部成员，三轨零改动消费（Cataloger 目录 / Runtime 端点 / Bridge 执行 / Registrar 注册与生命周期四模块）。配套《[多智能体Hub架构分析](多智能体Hub架构分析.md)》资料档（中心 Hub 必要性、双向 MCP 边界、Embassy 命名与价值分析）。
+**校订要点**（对照当日代码实查）：D4 MCP 客户端改两案——复用 mark3labs/mcp-go（默认推荐）vs 官方 go-sdk（与 §8.2.2 全局迁移评估同题，mcp-go 的 MRTR 支持度核实后定）；新增与 REQ-624 自环防护的交互（产物连接器 url 指向本平台，REQ-624 实现须预留 managed_by=embassy 豁免面）；组合面=REQ-622 本地 Hub 的 L4 mcp 连接器产物为其输入源、REQ-623 mention 点名对外部成员天然可及。与本节 §8.4 代理 agent（REQ-625）一进一出对偶。未立项，领号随实现启动轮。
