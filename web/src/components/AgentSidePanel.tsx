@@ -417,20 +417,23 @@ function SegmentedFormView({
 }) {
   const cur = segments.find((s) => s.key === value) ?? segments[0]
   return (
-    <div className="proj-view-body">
-      {/* 页头层=切换标签+一句话定位（REQ-264 口径：标签置顶、大标题不回归；desc 复用 segments 现成文案） */}
-      <div className="ap-head">
-        {segments.length > 1 && (
-          <Segmented
-            block
-            size="small"
-            value={cur.key}
-            onChange={(v) => onChange(v as string)}
-            options={segments.map((s) => ({ value: s.key, label: s.label }))}
-          />
-        )}
-        <div className="ap-head-desc">{cur.desc}</div>
-      </div>
+      <div className="proj-view-body">
+        {/* 页头层=切换标签+一句话定位（REQ-264 口径：标签置顶、大标题不回归；desc 复用 segments 现成文案）。
+            REQ-622-9268/M432-9268：定位句收悬停 Tooltip 图标 */}
+        <div className="ap-head">
+          {segments.length > 1 && (
+            <Segmented
+              block
+              size="small"
+              value={cur.key}
+              onChange={(v) => onChange(v as string)}
+              options={segments.map((s) => ({ value: s.key, label: s.label }))}
+            />
+          )}
+          <Tooltip title={cur.desc}>
+            <InfoCircleOutlined className="ap-info" style={{ marginTop: 2 }} />
+          </Tooltip>
+        </div>
       <AgentConfigForm agent={agent} onChanged={onChanged} visibleTabs={[cur.tab]} embedded />
     </div>
   )
@@ -783,14 +786,19 @@ const fmtAgentSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFi
 // 表单字段沿用 .item-inline 行内化体系。长说明收敛：一行内归分区 hint，多行收 Tooltip/折叠。
 // ---------------------------------------------------------------------------
 
-/** 第一层：页头——页名 + 一句话定位（extra=右侧动作位，如伴生页切换标签） */
+/** 第一层：页头——页名 + 一句话定位（extra=右侧动作位，如伴生页切换标签）。
+ *  REQ-622-9268/M432-9268：定位句收悬停 Tooltip 图标（正文只留页名）。 */
 function PageHead({ title, desc, extra }: { title: string; desc?: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <div className="ap-head">
       <div className="ap-head-row">
         <div style={{ minWidth: 0 }}>
           <span className="ap-head-title">{title}</span>
-          {desc != null && <div className="ap-head-desc">{desc}</div>}
+          {desc != null && (
+            <Tooltip title={desc}>
+              <InfoCircleOutlined className="ap-info" style={{ marginLeft: 6, fontSize: 12 }} />
+            </Tooltip>
+          )}
         </div>
         {extra}
       </div>
@@ -798,11 +806,17 @@ function PageHead({ title, desc, extra }: { title: string; desc?: React.ReactNod
   )
 }
 
-/** 第二层：分区标题——发丝 Divider + 可选一行说明（原散落表单中间的说明性文字收敛至此） */
-const sec = (label: string, hint?: React.ReactNode) => (
+/** 第二层：分区标题——发丝 Divider + 可选悬停说明（REQ-622：说明语收 Tooltip 图标，正文不占版面） */
+const sec = (label: string, tip?: string) => (
   <div className="ap-sec">
-    <Divider titlePlacement="left" plain className="ap-sec-divider">{label}</Divider>
-    {hint != null && <div className="ap-sec-hint">{hint}</div>}
+    <Divider titlePlacement="left" plain className="ap-sec-divider">
+      {label}
+      {tip != null && (
+        <Tooltip title={tip}>
+          <InfoCircleOutlined className="ap-info" style={{ marginLeft: 4, fontSize: 12 }} />
+        </Tooltip>
+      )}
+    </Divider>
   </div>
 )
 
@@ -838,8 +852,12 @@ function OnchatModeControl({ value, onChange }: { value?: string; onChange?: (v:
         />
       )}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        {on ? `已开启（默认${value === 'quick' ? '快速' : '访谈'}模式；运行时自动并入 ontochat_* 工具+注入内置访谈纪律段）` : '关闭——开启后自动并入工具与纪律段，无需手勾/粘贴'}
+        {on ? `已开启（${value === 'quick' ? '快速' : '访谈'}模式）` : '关闭'}
       </Typography.Text>
+      {/* REQ-622-9268/M432-9268：机制说明收悬停 Tooltip（可见文本只留开关状态） */}
+      <Tooltip title="开启后运行时自动并入 ontochat_* 工具+注入内置访谈纪律段，无需手勾/粘贴（REQ-360）">
+        <InfoCircleOutlined className="ap-info" />
+      </Tooltip>
     </Space>
   )
 }
@@ -853,8 +871,12 @@ function OntoOpsControl({ value, onChange }: { value?: boolean; onChange?: (v: b
     <Space size={8} wrap>
       <Switch size="small" checked={on} onChange={(c) => onChange?.(c)} data-testid="ontoops-switch" aria-label="本体操作工具开关" />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        {on ? '已开启——挂载本体的会话自动并入 spec CRUD/校验/CQ 基准 13 件工具（写类触发审批）' : '关闭——开启后挂载本体的会话可由智能体直接增删改本体资产（写类触发审批）'}
+        {on ? '已开启' : '关闭'}
       </Typography.Text>
+      {/* REQ-622-9268/M432-9268：机制说明收悬停 Tooltip（可见文本只留开关状态） */}
+      <Tooltip title="开启后挂载本体的会话自动并入 spec CRUD/校验/CQ 基准 13 件扩展工具，写类 upsert/delete 触发 danger 档审批（REQ-366）">
+        <InfoCircleOutlined className="ap-info" />
+      </Tooltip>
     </Space>
   )
 }
@@ -1220,7 +1242,7 @@ function AgentConfigForm({
                     name="context_mode"
                     label="上下文预算"
                     className="item-inline"
-                    tooltip={isBuiltin ? '内置助手固定标准档' : 'REQ-201：历史 token 预算档位——超限时先压缩（LLM 摘要持久化）再裁剪，压缩/裁剪均以运行警告诚实标注。「完整」不限量（存量行为）；「紧凑」约 6k tokens 适合长对话省成本；默认标准约 24k。'}
+                    tooltip={isBuiltin ? '内置助手固定标准档' : 'REQ-201：历史 token 预算档位——超限时先压缩（LLM 摘要持久化）再裁剪，压缩/裁剪均以运行警告诚实标注。「完整」不限量（存量行为）；「紧凑」约 6k tokens 适合长对话省成本；默认标准约 24k。压缩/召回/剪枝策略进程内固定（观察项）：工具结果超 4k 截断；每轮实际账单见对话流「上下文账单」事件卡与调用轨迹「运行始末」。'}
                   >
                     <Select
                       allowClear
@@ -1249,10 +1271,7 @@ function AgentConfigForm({
                       ]}
                     />
                   </Form.Item>
-                  {/* 面板重设计：原两段长注记收敛为一行生效口径+Tooltip（策略细节/账单入口不占表单版面） */}
-                  <Note tip="压缩/召回/剪枝策略进程内固定（观察项）：超预算先 LLM 摘要再尾半裁剪；知识库与伴生召回按序注入；工具结果超 4k 截断。每轮运行的实际账单（历史量/裁剪/注入明细）见对话流「上下文账单」事件卡与调用轨迹「运行始末」。">
-                    生效口径：未设置=标准档（约 24k tokens）· 紧凑=约 6k · 完整=不限量
-                  </Note>
+                  {/* REQ-622-9268/M432-9268：生效口径行退役——档位口径并入「上下文预算」tooltip（原 Note 的策略细节/账单入口句随并），正文零注记 */}
                 </>
               ),
             },
@@ -1419,9 +1438,10 @@ function AgentConfigForm({
                   <Form.Item name="delegate_timeout_seconds" label="委派超时（秒）" className="item-inline" tooltip="REQ-319：本智能体作为项目成员被协调者委派调用时，单次执行的超时秒数；0=不限（默认，存量行为）。超时以结构化错误回喂协调者（可改道/重试），不会终止整个运行">
                     <InputNumber min={0} max={86400} style={{ width: '100%' }} placeholder="0 = 不限" />
                   </Form.Item>
-                  <Note>
-                    挂起恢复与定时续跑为会话级（对话窗口配置，checkpoint 持久化重启可恢复）；进度产物 todo.md，usage 随运行事件落库。
-                  </Note>
+                  {/* REQ-622-9268/M432-9268：Loop 口径注记收悬停 Tooltip（正文零注记） */}
+                  <Tooltip title="挂起恢复与定时续跑为会话级（对话窗口配置，checkpoint 持久化重启可恢复）；进度产物 todo.md，usage 随运行事件落库。">
+                    <InfoCircleOutlined className="ap-info" style={{ marginTop: 4 }} />
+                  </Tooltip>
                 </>
               ),
             },
@@ -2086,12 +2106,11 @@ function ConfigVersionCard({ agentId, onRolled }: { agentId: string; onRolled?: 
   return (
     // 面板重设计：版本卡去框——分区标题+内容直排（REQ-491 口径），Card 头/extra 退役
     <div className="ap-block">
-      {sec('配置版本', (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          保存即版本 · 保留最近 50 版
-          <Button size="small" type="text" icon={<ReloadOutlined />} onClick={load} aria-label="刷新配置版本" style={{ height: 20, width: 20 }} />
-        </span>
-      ))}
+      {/* REQ-622-9268/M432-9268：「保存即版本·保留最近 50 版」说明收悬停 Tooltip（sec tip）；刷新钮保留常驻 */}
+      {sec('配置版本', '保存即版本——每次保存成功自动快照「更新前」整包配置（回滚动作自身先快照，可再滚回）；保留最近 50 版（后端惰性裁剪）。')}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <Button size="small" type="text" icon={<ReloadOutlined />} onClick={load} aria-label="刷新配置版本" style={{ height: 20, width: 20 }} />
+      </div>
       {loading ? (
         <Spin size="small" />
       ) : versions.length === 0 ? (

@@ -47,10 +47,12 @@ interface TreeNode {
  * - mode=agent：智能体节点（头像点 + 会话数轻量数字 + 常驻「＋新对话」「⚙配置」），其下挂该智能体的对话；
  *   双入口共存口径（REQ-549）：工作区直挂对话同现于所属智能体节点——REQ-616-aa64/M424-aa64 C2（121 号 R3）
  *   「·工作区」4 字灰字升级为可点击 chip「▦ 工作区《名》」（onOpenWorkspace 跳工作区模块）；
- * - mode=project：项目节点同样结构，其下挂项目对话；树顶 ⭐ 最近打开虚拟分组（A7，lib/recent.ts）；
+ * - mode=project：项目节点同样结构，其下挂项目对话；树顶 ⭐ 最近打开虚拟分组（A7，lib/recent.ts；
+ *   REQ-622-9268/M432-9268：分组仅项目模块保留）；
  * - mode=workspace：工作区节点（REQ-549/M356 M1b），其下挂 scope=agent 且归属本工作区的直挂对话；
  *   REQ-613-b6cc/M421-b6cc 容器视觉语言：⌂ 图标+「N 项目 · M 对话」计数徽标（后端计数尾列），
- *   空壳节点不渲染 chevron（可展开性诚实化）；左栏标题「工作区」；树顶 ⭐ 最近打开虚拟分组（A7）；
+ *   空壳节点不渲染 chevron（可展开性诚实化）；左栏标题「工作区」；树顶 ⭐ 最近分组已退役
+ *   （REQ-622-9268/M432-9268——开发者拍板简化树顶；eino.recent.workspaces 键仍写入不清洗）；
  * - 搜索（REQ-409/528 基础上 REQ-616-aa64 D1 演进）：placeholder 动态化范围提示+命中条目来源
  *   标注（防同名误解）+命中不在当前载荷按 scope 分流跨模块打开（lib/deepLink gotoConversation）+
  *   空结果补跳智能体页引导；
@@ -141,13 +143,16 @@ export default function Sidebar({
   // 共用同一 lib/recent.ts（各自独立键 eino.recent.projects / eino.recent.workspaces——两模块
   // 分组语义分立）；重度项目用户选 target ≤2 跳补偿（120 号评审 misalignment 件）。旧 id 不清洗，
   // 按现存清单过滤后展示（项目删除后自动消失）；pushRecent 派发 eino:recent 供本组件刷新。
+  // REQ-622-9268/M432-9268 演进：工作区模块树退役本分组（开发者拍板「工作区页面去掉最近记录」——
+  // 简化树顶）；项目模块保留（≤2 跳补偿语义仍成立）。eino.recent.workspaces 键继续写入不清洗——
+  // 恢复展示时历史可回放。
   const [recentTick, setRecentTick] = useState(0)
   useEffect(() => {
     const h = () => setRecentTick((t) => t + 1)
     window.addEventListener(RECENT_EVENT, h)
     return () => window.removeEventListener(RECENT_EVENT, h)
   }, [])
-  const recentKind: RecentKind | null = mode === 'project' ? 'project' : mode === 'workspace' ? 'workspace' : null
+  const recentKind: RecentKind | null = mode === 'project' ? 'project' : null
   const recentItems = useMemo<Array<{ id: string; name: string; workspaceId?: string }>>(() => {
     if (!recentKind) return []
     const list: Array<{ id: string; name: string; workspaceId?: string }> = recentKind === 'project' ? projects : workspaces
@@ -437,8 +442,9 @@ export default function Sidebar({
           )
         )}
 
-        {/* REQ-616-aa64/M424-aa64 A7（121 号 R3）：⭐ 最近打开虚拟分组（项目/工作区两模块树顶；
-            重度项目用户 ≤2 跳补偿——120 号评审 misalignment 件；智能体页不设） */}
+        {/* REQ-616-aa64/M424-aa64 A7（121 号 R3）：⭐ 最近打开虚拟分组（项目模块树顶；
+            重度项目用户 ≤2 跳补偿——120 号评审 misalignment 件；智能体页不设；
+            REQ-622-9268/M432-9268：工作区模块侧退役——开发者拍板「工作区页面去掉最近记录」） */}
         {recentItems.length > 0 && (
           <div className="side-recent" data-testid={`recent-group-${recentKind}`}>
             <div className="side-recent-title">⭐ 最近打开</div>

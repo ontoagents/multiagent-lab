@@ -5,6 +5,7 @@ import {
   DoubleLeftOutlined,
   DoubleRightOutlined,
   HistoryOutlined,
+  InfoCircleOutlined,
   ProjectOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
@@ -16,11 +17,16 @@ import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R
 
 export type WorkspacePanelView = 'config' | 'projects' | 'memory'
 
-/** 侧边栏小节标题（与 ProjectSidePanel 同语言） */
-function Section({ children, first }: { children: React.ReactNode; first?: boolean }) {
+/** 侧边栏小节标题（与 ProjectSidePanel 同语言；REQ-622-9268/M432-9268：hint 说明语收悬停 Tooltip 图标——正文不占版面） */
+function Section({ children, first, hint }: { children: React.ReactNode; first?: boolean; hint?: string }) {
   return (
     <Divider titlePlacement="left" plain style={{ margin: first ? '0 0 12px' : '4px 0 12px' }}>
       {children}
+      {hint != null && (
+        <Tooltip title={hint}>
+          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)', fontSize: 12 }} />
+        </Tooltip>
+      )}
     </Divider>
   )
 }
@@ -390,12 +396,15 @@ function ConfigView({ workspace, agents, onChanged }: { workspace: Workspace; ag
     <div className="proj-view-body">
       {/* REQ-578/M393：实物锚+白话区别句（配置视图顶部——「工作区 vs 项目」一句话）。
           REQ-617-87d8/M425-87d8 R4（121 号 §4.4/§5.3-REQ-578）：区别句升正式关系句（单源 lib/relations——
-          分层句+归属可选句一步到位，原「互不替代」表述被关系句末句承接） */}
+          分层句+归属可选句一步到位，原「互不替代」表述被关系句末句承接）。
+          REQ-622-9268/M432-9268：关系句收悬停 Tooltip 图标（正文只留锚名；句单源不变，呈现点收窄）。 */}
       <div style={{ marginBottom: 10 }} data-testid="ws-anchor">
-        <div style={{ fontSize: 13, fontWeight: 600 }}>▦ 工作区《{workspace.name}》</div>
-        <Typography.Text type="secondary" style={{ fontSize: 11.5, lineHeight: 1.6 }}>
-          {RELATION_SENTENCE}
-        </Typography.Text>
+        <div style={{ fontSize: 13, fontWeight: 600 }}>
+          ▦ 工作区《{workspace.name}》
+          <Tooltip title={RELATION_SENTENCE}>
+            <InfoCircleOutlined style={{ marginLeft: 6, color: 'var(--c-ink-3)', fontSize: 12 }} />
+          </Tooltip>
+        </div>
       </div>
       <Form form={form} layout="vertical" requiredMark={false} size="small">
         <Section first>基本信息</Section>
@@ -406,10 +415,8 @@ function ConfigView({ workspace, agents, onChanged }: { workspace: Workspace; ag
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} />
         </Form.Item>
 
-        <Section>会话默认值（创建时继承，写时复制）</Section>
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-          新建的对话自动继承以下默认值；对话内仍可随手切换，关闭后不被本工作区复活。
-        </Typography.Text>
+        {/* REQ-622-9268/M432-9268：继承说明收悬停 Tooltip（Section hint），正文不占版面 */}
+        <Section hint="新建的对话自动继承以下默认值；对话内仍可随手切换，关闭后不被本工作区复活。">会话默认值（创建时继承，写时复制）</Section>
         <Form.Item name="default_kb_id" label="默认知识库" className="item-inline">
           <Select
             allowClear
@@ -444,10 +451,8 @@ function ConfigView({ workspace, agents, onChanged }: { workspace: Workspace; ag
           />
         </Form.Item>
 
-        <Section>笔记本绑定</Section>
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-          项目会话产物面板的「存笔记本」动作写入这里绑定的笔记本（一对多；自产成果资产层 REQ-495；直挂对话产物承接=REQ-586）。
-        </Typography.Text>
+        {/* REQ-622-9268/M432-9268：绑定说明收悬停 Tooltip（Section hint） */}
+        <Section hint="项目会话产物面板的「存笔记本」动作写入这里绑定的笔记本（一对多；自产成果资产层 REQ-495；直挂对话产物承接=REQ-586）。">笔记本绑定</Section>
         {boundNotebooks.length === 0 ? (
           <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }} data-testid="ws-bind-empty">
             暂无绑定——从下方选择笔记本绑定，或先到「知识库」模块笔记本页签创建。
