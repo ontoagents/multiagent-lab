@@ -944,9 +944,20 @@ def materialize(format: str) -> int:
         sys.stderr.write(f"owlrl 物化失败: {e}\n")
         return 1
     inferred = Graph()
+    # 泛化 RDF 出口过滤：owlrl eq-ref 等值规则对字面量也生成 sameAs 自环/type 归类
+    # （literal 作主语——OWL 2 RL 泛化 RDF 语义允许，标准 Turtle 语法不允许）。rdflib
+    # 内存图不校验、序列化器照直出裸字面量行，Oxigraph GSP PUT 严格解析 400 拒收
+    # （「"…" is not a valid subject or graph name」）致引擎启动失败。此类推断对检索
+    # 查询无增量价值，落图前丢弃并 stderr 留痕（TRIPLES 计数为过滤后口径）。
+    skipped_lit_subjects = 0
     for t in g:
         if t not in original:
+            if isinstance(t[0], Literal):
+                skipped_lit_subjects += 1
+                continue
             inferred.add(t)
+    if skipped_lit_subjects:
+        sys.stderr.write(f"NOTE 泛化 RDF（literal subject）{skipped_lit_subjects} 条不入推断图（标准 Turtle 不允许）\n")
     out = inferred.serialize(format="turtle")
     sys.stderr.write(f"TRIPLES {len(inferred)}\n")
     sys.stdout.write(out)
