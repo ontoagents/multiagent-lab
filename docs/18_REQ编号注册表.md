@@ -1,6 +1,6 @@
 # 18_REQ编号注册表与文档治理
 
-> 状态：v7.04 ｜ 2026-12-01 ｜（v7.04=**REQ-635-ed8b 交付迁 18A ✅ M443-ed8b**〔通用 ACP 后端——acpAdapter 通用化+kind=acp 连接器+同步注册；123 号 §4.9；批内仅 REQ-634 T2 留 📋——前置 628~633 全交付，真机跑随凭证窗口〕；前版 v7.03=REQ-633-3e1c 交付迁 18A ✅ M441-3e1c〔dsh ACP 集成损失修复〕）。
+> 状态：v7.05 ｜ 2026-12-01 ｜（v7.05=**REQ-634-6e39 交付迁 18A ✅ M442-6e39**〔T2 公平复测——官方双臂真机跑 A 6/8 vs B 5+partial 1/8；两处口径落定=REQ-386 纯对话解除/方案 D 不启动；**A/B/C 批九件全数收口**〕；前版 v7.04=REQ-635-ed8b 交付迁 18A ✅ M443-ed8b〔通用 ACP 后端〕）。
 
 > 头部注（2026-10-17）：v3.57 头部曾滞后于迭代表最高版本（v3.62，同 03 号头部回退形态），REQ-354 交付轮回写核出即修。
 > 文档性质：**全局事实源**。REQ 编号的唯一分配权威（裁决 01/03/11/17 各档"REQ-90+ 区段双占用"问题，2026-09-23 开发者授权执行）；同时登记 docs/ 目录编号治理约定。**新需求立项前必须先查本表分配编号，领号后当轮在 [docs/19_REQ状态索引.md](19_REQ状态索引.md) 加行、交付/关闭当轮同步其状态（REQ-499 人读/机读分层——查待开发需求只读 19 号，勿全库扫描）**；各需求文档头部编号段说明以本表为准。
@@ -117,7 +117,6 @@
 | REQ-589 | 01 智能体 PRD | **曾归属会话的记忆失效运行级告警**（触发驱动 🔁；触发条件=实测报告「删除工作区后召回静默失效」或 REQ-584 交付后同类困惑仍在；详设 01 §3.25+116 号）：迁移加 last_workspace_id tombstone+recallMemory 短路分支发一次性 run.warning「跨会话记忆已不再注入」（幂等去重，从未归属零告警）；CASCADE/SET NULL 零改动 | P2 🔁（触发驱动） |
 | REQ-537 | 01 智能体 PRD | **SSE 事件协议注册表单点+外部 Retriever 预留标注**（评审批 P2④可观测演进；详设 01 §3.17）：02 §8 事件一表+chat/event_names.go 常量单源+doccheck 一致性校验+REQ-456 缝隙样例或显式标注 | **P2 📋（M344）** |
 | REQ-538 | 01 智能体 PRD | **开源最小 CI 门禁+CONTRIBUTING**（评审批 P2⑤，自 90 号 E3 拆出与 E1 并线；详设 01 §3.17）：push/PR 触发 go test 三平面+web tsc/build+CONTRIBUTING.md | **P2 📋（M345）** |
-| REQ-634-6e39 | 01 智能体 PRD | **T2 公平复测与结论回写（REQ-386 口径重定）**（2026-12-01 立项，B 方案收口·领取序 8；📋 挂 M442-6e39；详设 01 §3.33+123 号 §4.8；前置 REQ-628~633 全部交付）：同模型同指令同平台工具面多步集三臂（eino-adk/dsh-acp/第二目标若就绪）每臂每题 3 次，记通过率/工具调用数/token/耗时；结论回写 20 号+123 号 §6+REQ-386 行与 Q-25+能力矩阵；随数据落定「纯对话」是否解除、是否启动方案 D 评估（预登记判据 123 号 §6） | P1 📋 |
 | REQ-635-ed8b | 01 智能体 PRD | **通用 ACP 后端配置化+第二目标验证**（2026-12-01 立项，C 方案·领取序 9；📋 挂 M443-ed8b；详设 01 §3.33+123 号 §4.9；依赖 REQ-633）：acpAdapter 抽象为通用 ACP 后端（名称+启动命令+版本探测+会话启动参数+环境变量；dsh 作内置预设零行为变化）+连接器 kind=acp 接入+每目标独立能力行（未实测标「未验证」）+第二目标首选 OpenCode 真机往返并登记 15 号 | P2 📋 |
 
 | REQ-169+ | 未分配 | 新需求按序分配；跨模块需求归 01（横切），模块内需求归各模块档 | 新需求按序分配；跨模块需求归 01（横切），模块内需求归各模块档 |
@@ -164,6 +163,7 @@
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v7.05 | 2026-12-01 | **REQ-634-6e39 交付迁 18A ✅ M442-6e39（T2 公平复测与结论回写——B 方案收口·领取序 8，本会话真机执行；A/B/C 批九件全数收口）**：官方配对跑 789s PASS（A=eino-adk d99d3921 pass 6/8 tokens 25535/187s vs B=dsh-acp 14d346cb pass 5+partial 1/8 330.6s·GLM-4.6 同源同钥——zhip anthropic 网关+dsh home patch 三条目覆盖〔agent-default-model/acp model=glm-4.6+llm-deepseek maxTokens 16384+session-log off〕+DEEPSEEK_API_KEY/BASE_URL 环境桥 cred-batch 先例）；逐题 8 组数据=20 号 4.306（含夹具歧义双败 2 题如实）；**两处口径落定**=REQ-386 纯对话解除（B file_check 6/8≥60%）+方案 D 不启动（B−A=-12.5pp<+10pp；Q-25 状态回写）。详录 01 迭代表 v3.42/123 号 §4.8/§6 | 董奎 × 协作 Agent |
 | v7.04 | 2026-12-01 | **REQ-635-ed8b 交付迁 18A ✅ M443-ed8b（通用 ACP 后端配置化+第二目标验证——C 方案·领取序 9，本会话按序领取）**：acpAdapter 通用化（name/env 字段；Name 空=内置 dsh 预设零行为变化）+NewGenericACPBackend（Name/Command/Args/VersionArgs/Env 五配置）+连接器 kind=acp 入白名单+SyncACPBackends 同步（启动 main.go+重新探测端点双入口；幂等 Known 跳过/缺 command 诚实跳过/凭据 Box 解密 env 注入）+newACPSession env 参数化。验证=chat SyncACPBackends 四态单测+inference TestGenericACPBackendHandshake（stubACP 五步握手同栈）+store（kind 白名单）+doccheck 全绿+web build 16.05s 绿；OpenCode 第二目标真机往返随环境窗口如实标注（能力行「未验证」）。详录 01 迭代表 v3.41/123 号 §4.9 | 董奎 × 协作 Agent |
 | v7.03 | 2026-12-01 | **REQ-633-3e1c 交付迁 18A ✅ M441-3e1c（dsh ACP 集成损失修复——B 方案·领取序 7，本会话按序领取）**：迁移 094 external_fs_access+Cwd 直传（workspace-write+request_permission 回审批）+platform-self /mcp 受信注入（有意自引用直 append，连接器防线不受影响）+版本锁 0.2.3-alpha.3 Note（Node ^24.22.3+DSH_ACP_PATCH 关 session-log）+成员通道放宽 *acpAdapter（channel=acp 标注）+前端 Switch。验证=chat 22.9s 新单测 3 组+inference 12.7s+web build 16.96s 绿；set_config_option 映射与真机冒烟如实留窗（53 号开放 5 口径不变）。详录 01 迭代表 v3.40/123 号 §4.7 | 董奎 × 协作 Agent |
 | v7.02 | 2026-12-01 | **REQ-632-98e1 交付迁 18A ✅ M440-98e1（平台基础提示词+AGENTS.md 链——A 批第六件，本会话按序领取）**：①迁移 093 agent.use_base_prompt〔BOOLEAN 默认 1；**三态 *bool**——bool 零值与「默认开」冲突，API create/update 字段缺省不得落关闭〔BasePromptOn 语义助手〕〕②baseprompt.go 四段前置（环境/工具纪律/输出纪律/平台资产入口；harness_prompt_version=v1；开关关=逐字回归存量经单测断言）③AGENTS.md 链（SafeJoin 固定根文件/65536 字节截断标注/缺失静默/不依赖开关）④instructionSegments 增 base_prompt/agentsmd 两段⑤前端 Switch（内置禁用+关闭路径 tooltip）。验证=chat 31.5s 新单测 4 组+store 24.7s 全绿（迁移 093）+web build 17.11s 绿。详录 01 迭代表 v3.39/123 号 §4.6 | 董奎 × 协作 Agent |
