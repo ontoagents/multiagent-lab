@@ -1,6 +1,6 @@
 # 18_REQ编号注册表与文档治理
 
-> 状态：v7.03 ｜ 2026-12-01 ｜（v7.03=**REQ-633-3e1c 交付迁 18A ✅ M441-3e1c**〔dsh ACP 集成损失修复——external_fs_access+/mcp 注入+版本锁 0.2.3+成员通道；123 号 §4.7；批余二件 📋（634 T2 真机+635 通用 ACP）〕；前版 v7.02=REQ-632-98e1 交付迁 18A ✅ M440-98e1〔平台基础提示词+AGENTS.md 链〕）。
+> 状态：v7.04 ｜ 2026-12-01 ｜（v7.04=**REQ-635-ed8b 交付迁 18A ✅ M443-ed8b**〔通用 ACP 后端——acpAdapter 通用化+kind=acp 连接器+同步注册；123 号 §4.9；批内仅 REQ-634 T2 留 📋——前置 628~633 全交付，真机跑随凭证窗口〕；前版 v7.03=REQ-633-3e1c 交付迁 18A ✅ M441-3e1c〔dsh ACP 集成损失修复〕）。
 
 > 头部注（2026-10-17）：v3.57 头部曾滞后于迭代表最高版本（v3.62，同 03 号头部回退形态），REQ-354 交付轮回写核出即修。
 > 文档性质：**全局事实源**。REQ 编号的唯一分配权威（裁决 01/03/11/17 各档"REQ-90+ 区段双占用"问题，2026-09-23 开发者授权执行）；同时登记 docs/ 目录编号治理约定。**新需求立项前必须先查本表分配编号，领号后当轮在 [docs/19_REQ状态索引.md](19_REQ状态索引.md) 加行、交付/关闭当轮同步其状态（REQ-499 人读/机读分层——查待开发需求只读 19 号，勿全库扫描）**；各需求文档头部编号段说明以本表为准。
@@ -164,6 +164,7 @@
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v7.04 | 2026-12-01 | **REQ-635-ed8b 交付迁 18A ✅ M443-ed8b（通用 ACP 后端配置化+第二目标验证——C 方案·领取序 9，本会话按序领取）**：acpAdapter 通用化（name/env 字段；Name 空=内置 dsh 预设零行为变化）+NewGenericACPBackend（Name/Command/Args/VersionArgs/Env 五配置）+连接器 kind=acp 入白名单+SyncACPBackends 同步（启动 main.go+重新探测端点双入口；幂等 Known 跳过/缺 command 诚实跳过/凭据 Box 解密 env 注入）+newACPSession env 参数化。验证=chat SyncACPBackends 四态单测+inference TestGenericACPBackendHandshake（stubACP 五步握手同栈）+store（kind 白名单）+doccheck 全绿+web build 16.05s 绿；OpenCode 第二目标真机往返随环境窗口如实标注（能力行「未验证」）。详录 01 迭代表 v3.41/123 号 §4.9 | 董奎 × 协作 Agent |
 | v7.03 | 2026-12-01 | **REQ-633-3e1c 交付迁 18A ✅ M441-3e1c（dsh ACP 集成损失修复——B 方案·领取序 7，本会话按序领取）**：迁移 094 external_fs_access+Cwd 直传（workspace-write+request_permission 回审批）+platform-self /mcp 受信注入（有意自引用直 append，连接器防线不受影响）+版本锁 0.2.3-alpha.3 Note（Node ^24.22.3+DSH_ACP_PATCH 关 session-log）+成员通道放宽 *acpAdapter（channel=acp 标注）+前端 Switch。验证=chat 22.9s 新单测 3 组+inference 12.7s+web build 16.96s 绿；set_config_option 映射与真机冒烟如实留窗（53 号开放 5 口径不变）。详录 01 迭代表 v3.40/123 号 §4.7 | 董奎 × 协作 Agent |
 | v7.02 | 2026-12-01 | **REQ-632-98e1 交付迁 18A ✅ M440-98e1（平台基础提示词+AGENTS.md 链——A 批第六件，本会话按序领取）**：①迁移 093 agent.use_base_prompt〔BOOLEAN 默认 1；**三态 *bool**——bool 零值与「默认开」冲突，API create/update 字段缺省不得落关闭〔BasePromptOn 语义助手〕〕②baseprompt.go 四段前置（环境/工具纪律/输出纪律/平台资产入口；harness_prompt_version=v1；开关关=逐字回归存量经单测断言）③AGENTS.md 链（SafeJoin 固定根文件/65536 字节截断标注/缺失静默/不依赖开关）④instructionSegments 增 base_prompt/agentsmd 两段⑤前端 Switch（内置禁用+关闭路径 tooltip）。验证=chat 31.5s 新单测 4 组+store 24.7s 全绿（迁移 093）+web build 17.11s 绿。详录 01 迭代表 v3.39/123 号 §4.6 | 董奎 × 协作 Agent |
 | v7.01 | 2026-12-01 | **REQ-631-2cea 交付迁 18A ✅ M439-2cea（上下文工程——A 批第五件，本会话按序领取）**：①迁移 092 model_connection.context_window_tokens+预算公式 min(0.8W, W−out−64k) 下限 24000〔预设 claude 200k/gemini 1M→未知 128k；context.stats 窗口三键+ModelModal 字段〕②摘要重合并（移除 !stateApplied：旧摘要 user 角色并入摘要器+游标推进+重合并标注）③run 内压缩 eino summarization（standard 公式阈值；摘要模型=本模型、REQ-396 低成本仅跨 run 层——两层独立如实）④通用结果封顶 12500 tokens（capToolIfNeeded 包装 skip 14 类+落盘 caps）⑤召回注入尾部 40 条去重。验证=chat 22.0s 新单测 5 组+store/agenteval/inference/doccheck 全绿+web build 16.14s。详录 01 迭代表 v3.38/123 号 §4.5 | 董奎 × 协作 Agent |

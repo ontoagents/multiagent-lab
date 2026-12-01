@@ -217,7 +217,7 @@ func TestACPAdapterResumeFlow(t *testing.T) {
 
 func TestStreamingProcCloseLadderIdempotent(t *testing.T) {
 	stubOnPath(t)
-	sess, err := newACPSession("dsh", []string{"--profile", "acp"}, "", func(string, json.RawMessage) {}, func(int64, string, json.RawMessage) {})
+	sess, err := newACPSession("dsh", []string{"--profile", "acp"}, "", nil, func(string, json.RawMessage) {}, func(int64, string, json.RawMessage) {})
 	if err != nil {
 		t.Fatal(err)
 	}

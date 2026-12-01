@@ -50,13 +50,16 @@ type acpResp struct {
 	errMsg string
 }
 
-func newACPSession(bin string, args []string, cwd string, notif func(string, json.RawMessage), onRequest func(int64, string, json.RawMessage)) (*acpSession, error) {
+func newACPSession(bin string, args []string, cwd string, env []string, notif func(string, json.RawMessage), onRequest func(int64, string, json.RawMessage)) (*acpSession, error) {
 	path, err := exec.LookPath(bin)
 	if err != nil {
 		return nil, fmt.Errorf("PATH 中未找到 %q（未安装或未加入 PATH）", bin)
 	}
 	s := &acpSession{pend: map[int64]chan acpResp{}, toolNames: map[string]string{}, notif: notif, onRequest: onRequest}
-	proc, err := startStreaming("dsh-acp", path, args, cwd, os.Environ(), func(line string) {
+	if env == nil {
+		env = os.Environ()
+	}
+	proc, err := startStreaming("dsh-acp", path, args, cwd, env, func(line string) {
 		s.onFrame(line)
 	})
 	if err != nil {
@@ -285,9 +288,11 @@ func (s *acpSession) onUpdate(params json.RawMessage, emit func(Event)) {
 // ---- acpAdapter：dsh --profile acp 长驻进程 + 会话映射 + 事件转译 ----
 
 type acpAdapter struct {
+	name        string            // REQ-635-ed8b/M443：通用化——空=内置 dsh 预设（deepseek-harness-acp）
 	bin         []string
 	versionArgs []string
 	profileArgs []string
+	env         []string // 通用后端进程环境（nil=继承；连接器 kind=acp env 解密注入）
 }
 
 func newACPAdapter() Backend {
@@ -302,7 +307,45 @@ func newACPAdapter() Backend {
 	}
 }
 
-func (a *acpAdapter) Name() string { return "deepseek-harness-acp" }
+func (a *acpAdapter) Name() string {
+	if a.name != "" {
+		return a.name
+	}
+	return "deepseek-harness-acp"
+}
+
+// ACPBackendConfig 通用 ACP 后端配置（REQ-635-ed8b/M443①：kind=acp 连接器→后端实例）。
+type ACPBackendConfig struct {
+	Name        string            // 后端注册名（=连接器名；注册表唯一键）
+	Command     string            // 可执行（PATH 探测）
+	Args        []string          // 会话启动参数（如 opencode 的 --acp）
+	VersionArgs []string          // 版本探测参数（空=--version）
+	Env         map[string]string // 进程环境增量（凭据态解密后注入；不进 LLM 上下文）
+}
+
+// NewGenericACPBackend REQ-635-ed8b/M443①：由配置构造通用 ACP 后端（dsh 内置预设零行为变化——
+// newACPAdapter 沿用固定 name/bin/profileArgs；通用实例复用同一 acpSession 事件转译/权限回调/
+// 会话映射栈）。Probe=PATH+versionArgs 同口径。
+func NewGenericACPBackend(cfg ACPBackendConfig) (Backend, error) {
+	if strings.TrimSpace(cfg.Name) == "" || strings.TrimSpace(cfg.Command) == "" {
+		return nil, fmt.Errorf("通用 ACP 后端配置缺 name/command")
+	}
+	va := cfg.VersionArgs
+	if len(va) == 0 {
+		va = []string{"--version"}
+	}
+	var env []string
+	for k, v := range cfg.Env {
+		env = append(env, k+"="+v)
+	}
+	return &acpAdapter{
+		name:        cfg.Name,
+		bin:         []string{cfg.Command},
+		versionArgs: va,
+		profileArgs: append([]string{}, cfg.Args...),
+		env:         env,
+	}, nil
+}
 
 // Capabilities（REQ-206/M41 S2 真机面翻正）：Resume=true（跨 Run session/resume 延续已实现）、
 // MCPMode=tools（会话级 HTTP MCP 挂载：platform 把连接器实例 URL/headers 注入 session/new，
@@ -429,7 +472,7 @@ func (a *acpAdapter) Run(ctx context.Context, req *RunRequest, emit func(Event))
 			sessRef.onUpdate(params, emit)
 		}
 	}
-	sess, err := newACPSession(a.bin[0], a.profileArgs, req.Cwd, notifFn, onReq)
+	sess, err := newACPSession(a.bin[0], a.profileArgs, req.Cwd, a.env, notifFn, onReq)
 	if err != nil {
 		return err
 	}

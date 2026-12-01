@@ -21,12 +21,13 @@ const (
 	ConnectorKindSSH        = "ssh"
 	ConnectorKindA2A        = "a2a"
 	ConnectorKindCLI        = "cli"
+	ConnectorKindACP        = "acp"
 	ConnectorKindStdio      = "stdio"
 	ConnectorKindDevops     = "devops"
 )
 
 // ConnectorKinds 合法类型白名单。
-var ConnectorKinds = []string{ConnectorKindMCP, ConnectorKindKubernetes, ConnectorKindSSH, ConnectorKindA2A, ConnectorKindCLI, ConnectorKindStdio, ConnectorKindDevops}
+var ConnectorKinds = []string{ConnectorKindMCP, ConnectorKindKubernetes, ConnectorKindSSH, ConnectorKindA2A, ConnectorKindCLI, ConnectorKindStdio, ConnectorKindDevops, ConnectorKindACP}
 
 func scanConnector(row interface{ Scan(...any) error }) (*Connector, error) {
 	var c Connector

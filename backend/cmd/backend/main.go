@@ -61,6 +61,8 @@ func main() {
 	// REQ-426/M222：推理后端注册表先于装配器构造——Assembler 与 chat.Service 共用同一实例
 	//（CLI 外部成员装配与外部推理执行同源，避免双注册表探测口径分叉）
 	infReg := inference.NewRegistry() // M13/D-O13 §6.16：推理后端注册表（eino-adk + 外部 CLI）
+	// REQ-635-ed8b/M443①：连接器 kind=acp → 通用 ACP 后端同步注册（幂等；配置缺失诚实跳过）
+	chat.SyncACPBackends(infReg, st, box)
 	asm := &chat.Assembler{
 		Store:       st,
 		Box:         box,
