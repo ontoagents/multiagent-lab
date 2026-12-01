@@ -67,6 +67,9 @@ export interface Agent {
   host_exec?: boolean
   /** REQ-632-98e1/M440：平台基础 harness 提示词开关（缺省开——系统提示词前置平台内置四段；false=回归存量） */
   use_base_prompt?: boolean
+  /** REQ-633-3e1c/M441：外部运行时文件系统访问开关（默认关——开则外部 ACP 后端以绑定目录为 cwd，
+   *  workspace-write 预设+越权经 request_permission 回平台审批；**非沙箱**受信控制器定位） */
+  external_fs_access?: boolean
   created_at: string
   updated_at: string
 }

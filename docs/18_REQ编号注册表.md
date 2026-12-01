@@ -1,6 +1,6 @@
 # 18_REQ编号注册表与文档治理
 
-> 状态：v7.02 ｜ 2026-12-01 ｜（v7.02=**REQ-632-98e1 交付迁 18A ✅ M440-98e1**〔平台基础提示词+AGENTS.md 链——迁移 093 三态开关+四段前置+透镜两段；123 号 §4.6；批余三件 📋 按序领取〕；前版 v7.01=REQ-631-2cea 交付迁 18A ✅ M439-2cea〔上下文工程〕）。
+> 状态：v7.03 ｜ 2026-12-01 ｜（v7.03=**REQ-633-3e1c 交付迁 18A ✅ M441-3e1c**〔dsh ACP 集成损失修复——external_fs_access+/mcp 注入+版本锁 0.2.3+成员通道；123 号 §4.7；批余二件 📋（634 T2 真机+635 通用 ACP）〕；前版 v7.02=REQ-632-98e1 交付迁 18A ✅ M440-98e1〔平台基础提示词+AGENTS.md 链〕）。
 
 > 头部注（2026-10-17）：v3.57 头部曾滞后于迭代表最高版本（v3.62，同 03 号头部回退形态），REQ-354 交付轮回写核出即修。
 > 文档性质：**全局事实源**。REQ 编号的唯一分配权威（裁决 01/03/11/17 各档"REQ-90+ 区段双占用"问题，2026-09-23 开发者授权执行）；同时登记 docs/ 目录编号治理约定。**新需求立项前必须先查本表分配编号，领号后当轮在 [docs/19_REQ状态索引.md](19_REQ状态索引.md) 加行、交付/关闭当轮同步其状态（REQ-499 人读/机读分层——查待开发需求只读 19 号，勿全库扫描）**；各需求文档头部编号段说明以本表为准。
@@ -117,7 +117,6 @@
 | REQ-589 | 01 智能体 PRD | **曾归属会话的记忆失效运行级告警**（触发驱动 🔁；触发条件=实测报告「删除工作区后召回静默失效」或 REQ-584 交付后同类困惑仍在；详设 01 §3.25+116 号）：迁移加 last_workspace_id tombstone+recallMemory 短路分支发一次性 run.warning「跨会话记忆已不再注入」（幂等去重，从未归属零告警）；CASCADE/SET NULL 零改动 | P2 🔁（触发驱动） |
 | REQ-537 | 01 智能体 PRD | **SSE 事件协议注册表单点+外部 Retriever 预留标注**（评审批 P2④可观测演进；详设 01 §3.17）：02 §8 事件一表+chat/event_names.go 常量单源+doccheck 一致性校验+REQ-456 缝隙样例或显式标注 | **P2 📋（M344）** |
 | REQ-538 | 01 智能体 PRD | **开源最小 CI 门禁+CONTRIBUTING**（评审批 P2⑤，自 90 号 E3 拆出与 E1 并线；详设 01 §3.17）：push/PR 触发 go test 三平面+web tsc/build+CONTRIBUTING.md | **P2 📋（M345）** |
-| REQ-633-3e1c | 01 智能体 PRD | **dsh ACP 通道集成损失修复：工作目录/平台工具/版本锁/成员资格**（2026-12-01 立项，B 方案·领取序 7；📋 挂 M441-3e1c；详设 01 §3.33+123 号 §4.7）：agent.external_fs_access 默认关（开则 Cwd 直传+workspace-write+request_permission 回平台审批）+平台 /mcp 端点作 HTTP MCP 服务器注入 session/new+版本锁 0.1.5-rc.3→0.2.3-alpha.3（会话映射·set_config_option·Node ^24.22.3 安装指引·默认关会话日志上传）+成员通道放宽到 ACP 适配器；前置 REQ-627 | P1 📋 |
 | REQ-634-6e39 | 01 智能体 PRD | **T2 公平复测与结论回写（REQ-386 口径重定）**（2026-12-01 立项，B 方案收口·领取序 8；📋 挂 M442-6e39；详设 01 §3.33+123 号 §4.8；前置 REQ-628~633 全部交付）：同模型同指令同平台工具面多步集三臂（eino-adk/dsh-acp/第二目标若就绪）每臂每题 3 次，记通过率/工具调用数/token/耗时；结论回写 20 号+123 号 §6+REQ-386 行与 Q-25+能力矩阵；随数据落定「纯对话」是否解除、是否启动方案 D 评估（预登记判据 123 号 §6） | P1 📋 |
 | REQ-635-ed8b | 01 智能体 PRD | **通用 ACP 后端配置化+第二目标验证**（2026-12-01 立项，C 方案·领取序 9；📋 挂 M443-ed8b；详设 01 §3.33+123 号 §4.9；依赖 REQ-633）：acpAdapter 抽象为通用 ACP 后端（名称+启动命令+版本探测+会话启动参数+环境变量；dsh 作内置预设零行为变化）+连接器 kind=acp 接入+每目标独立能力行（未实测标「未验证」）+第二目标首选 OpenCode 真机往返并登记 15 号 | P2 📋 |
 
@@ -165,6 +164,7 @@
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |
+| v7.03 | 2026-12-01 | **REQ-633-3e1c 交付迁 18A ✅ M441-3e1c（dsh ACP 集成损失修复——B 方案·领取序 7，本会话按序领取）**：迁移 094 external_fs_access+Cwd 直传（workspace-write+request_permission 回审批）+platform-self /mcp 受信注入（有意自引用直 append，连接器防线不受影响）+版本锁 0.2.3-alpha.3 Note（Node ^24.22.3+DSH_ACP_PATCH 关 session-log）+成员通道放宽 *acpAdapter（channel=acp 标注）+前端 Switch。验证=chat 22.9s 新单测 3 组+inference 12.7s+web build 16.96s 绿；set_config_option 映射与真机冒烟如实留窗（53 号开放 5 口径不变）。详录 01 迭代表 v3.40/123 号 §4.7 | 董奎 × 协作 Agent |
 | v7.02 | 2026-12-01 | **REQ-632-98e1 交付迁 18A ✅ M440-98e1（平台基础提示词+AGENTS.md 链——A 批第六件，本会话按序领取）**：①迁移 093 agent.use_base_prompt〔BOOLEAN 默认 1；**三态 *bool**——bool 零值与「默认开」冲突，API create/update 字段缺省不得落关闭〔BasePromptOn 语义助手〕〕②baseprompt.go 四段前置（环境/工具纪律/输出纪律/平台资产入口；harness_prompt_version=v1；开关关=逐字回归存量经单测断言）③AGENTS.md 链（SafeJoin 固定根文件/65536 字节截断标注/缺失静默/不依赖开关）④instructionSegments 增 base_prompt/agentsmd 两段⑤前端 Switch（内置禁用+关闭路径 tooltip）。验证=chat 31.5s 新单测 4 组+store 24.7s 全绿（迁移 093）+web build 17.11s 绿。详录 01 迭代表 v3.39/123 号 §4.6 | 董奎 × 协作 Agent |
 | v7.01 | 2026-12-01 | **REQ-631-2cea 交付迁 18A ✅ M439-2cea（上下文工程——A 批第五件，本会话按序领取）**：①迁移 092 model_connection.context_window_tokens+预算公式 min(0.8W, W−out−64k) 下限 24000〔预设 claude 200k/gemini 1M→未知 128k；context.stats 窗口三键+ModelModal 字段〕②摘要重合并（移除 !stateApplied：旧摘要 user 角色并入摘要器+游标推进+重合并标注）③run 内压缩 eino summarization（standard 公式阈值；摘要模型=本模型、REQ-396 低成本仅跨 run 层——两层独立如实）④通用结果封顶 12500 tokens（capToolIfNeeded 包装 skip 14 类+落盘 caps）⑤召回注入尾部 40 条去重。验证=chat 22.0s 新单测 5 组+store/agenteval/inference/doccheck 全绿+web build 16.14s。详录 01 迭代表 v3.38/123 号 §4.5 | 董奎 × 协作 Agent |
 | v7.00 | 2026-12-01 | **REQ-630-041f 交付迁 18A ✅ M438-041f（主机命令执行——A 批第四件·安全面扩张件，本会话按序领取）**：迁移 091 host_exec 默认关+store 全链（占位符程序化生成）+runcommand.go 主机形态〔120s/600s/退出码数据化/保尾 64000+完整落盘 jobs 目录/超时 124 转后台/shell 自适应 sh-c·cmd /C〕+job_output·job_status·job_kill〔进程内存态 lost 如实〕+进程组助手 tool 包复刻〔companion 依赖 chat 防环〕+装配双形态 switch〔主机三前置+非沙箱诚实 warning；沙箱世界零变化〕+前端 Switch 风险 tooltip/types。验证=store 15.7s 全绿+tool 新单测 5 组〔构造闸/执行/超时转后台/后台 job 全链/keepTail〕+chat 装配闸六分支+web build 16.39s 绿。详录 01 迭代表 v3.37/123 号 §4.4 | 董奎 × 协作 Agent |

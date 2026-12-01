@@ -73,7 +73,7 @@ func cliMemberInvoke(ctx context.Context, d cliMemberDeps, request string) (stri
 	// A3 同款委派单事件：channel=cli 区分内部/A2A/CLI（拓扑/泳道/委派面板消费）
 	tool.EmitEvent(ctx, "subagent.delegate", map[string]any{
 		"member":  d.Name,
-		"channel": "cli",
+		"channel": cliChannelOf(d.Backend),
 		"backend": d.Backend,
 		"task":    truncateRunes(request, 200),
 	})
@@ -92,12 +92,12 @@ func cliMemberInvoke(ctx context.Context, d cliMemberDeps, request string) (stri
 	detail := truncateRunes(err.Error(), 300)
 	tool.EmitEvent(ctx, "run.warning", map[string]any{
 		"message":       fmt.Sprintf("外部 CLI 成员 %q 执行失败，错误已回喂协调者（可换成员重试/自行完成/向用户说明）: %s", d.Name, detail),
-		"member_failed": map[string]any{"member": d.Name, "channel": "cli", "backend": d.Backend, "error": detail},
+		"member_failed": map[string]any{"member": d.Name, "channel": cliChannelOf(d.Backend), "backend": d.Backend, "error": detail},
 	})
 	payload, _ := json.Marshal(map[string]any{
 		"error":    "member_failed",
 		"member":   d.Name,
-		"channel":  "cli",
+		"channel":  cliChannelOf(d.Backend),
 		"backend":  d.Backend,
 		"detail":   detail,
 		"hint":     "该外部成员本次执行失败。你可以：换其他成员重试、分解任务后再次委派、自行完成任务，或向用户如实说明。",
@@ -131,4 +131,13 @@ func cliProbeVersion(cardJSON string) string {
 		return ""
 	}
 	return p.Version
+}
+
+// cliChannelOf REQ-633-3e1c/M441④：成员委派 channel 标注——ACP 适配器后端标 acp
+//（与 channel=cli 既有前端分色兼容：两者同为外部成员第三色语义）。
+func cliChannelOf(backend string) string {
+	if strings.Contains(strings.ToLower(backend), "acp") {
+		return "acp"
+	}
+	return "cli"
 }

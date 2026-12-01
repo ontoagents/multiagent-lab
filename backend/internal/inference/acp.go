@@ -291,10 +291,14 @@ type acpAdapter struct {
 }
 
 func newACPAdapter() Backend {
+	acpProfileArgs := []string{"--profile", "acp"}
+	if p := strings.TrimSpace(os.Getenv("DSH_ACP_PATCH")); p != "" { // REQ-633：--patch 追加（如关闭 session-log 上传）
+		acpProfileArgs = append(acpProfileArgs, "--patch", p)
+	}
 	return &acpAdapter{
 		bin:         []string{"dsh"},
 		versionArgs: []string{"--version"},
-		profileArgs: []string{"--profile", "acp"}, // S0：发行模板自动引导，无需手工建 profile
+		profileArgs: acpProfileArgs, // S0：发行模板自动引导；REQ-633 支持 DSH_ACP_PATCH 追加 --patch
 	}
 }
 

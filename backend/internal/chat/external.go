@@ -112,6 +112,22 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 
 	// 5) 组装提示并执行（事件经转译回调流出并落库）
 	req := &inference.RunRequest{UserInput: input, Debug: debug, SessionID: conv.ID}
+	// REQ-633-3e1c/M441①：外部运行时文件系统访问（agent.external_fs_access 默认关）——
+	// 开则把解析后的绑定目录作 Cwd 传入（外部运行时以 workspace-write 预设在目录内工作，
+	// 越权动作经 request_permission 回平台审批〔下方 Permission 回调〕）；关=存量无 cwd。
+	// **不是沙箱**：受信控制器定位不变，界面与事件双标注。
+	if agent.ExternalFSAcccess && s.Assembler != nil {
+		pid := ""
+		if conv.ProjectID != nil {
+			pid = *conv.ProjectID
+		}
+		if root := s.Assembler.resolveWorkRoot(assembleScope{ProjectID: pid}, agent); root != "" {
+			req.Cwd = root
+			s.emitAndRecord(runCtx, conv, runID, newEvent("run.warning", runID, map[string]any{
+				"message": "外部运行时文件访问已开启（external_fs_access）——可读写绑定目录 " + root + "（非沙箱，越权动作转平台审批）",
+			}), emit)
+		}
+	}
 	if caps.Resume {
 		// REQ-206/M41 S2 会话延续：有前轮消息先试 session/resume 复用 dsh 持久化会话；
 		// resumed=true 时历史去重（dsh 会话内已有前轮），false（首轮或回退）拼全量历史。
@@ -312,6 +328,19 @@ func (s *Service) externalMCPRefs(ctx context.Context, conv *store.Conversation,
 			continue
 		}
 		refs = append(refs, inference.MCPServerRef{Name: c.Name, URL: target, Headers: headers})
+	}
+	// REQ-633-3e1c/M441②：平台自身 /mcp 端点注入（agent.McpServe.Enabled 且有 Token）——
+	// 本体 onto_*／知识库等平台工具以 MCP 形态进外部运行时（受信控制器，REQ-206 口径）；
+	// 本引用为**有意的自引用**（受信注入），不走连接器自环防线（防线只拦连接器配置）。
+	// 端点不可达时 dsh 侧引用失效——工具调用时诚实报错（不回滚会话）。
+	if agent.McpServe.Enabled && agent.McpServe.Token != "" {
+		refs = append(refs, inference.MCPServerRef{
+			Name: "platform-self",
+			URL:  "http://127.0.0.1:" + ownPlatformPort() + "/mcp",
+			Headers: map[string]string{
+				"Authorization": "Bearer " + agent.McpServe.Token,
+			},
+		})
 	}
 	return refs
 }

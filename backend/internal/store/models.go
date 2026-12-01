@@ -76,6 +76,10 @@ type Agent struct {
 	// false=关闭回归存量。AGENTS.md 链不依赖本开关。三态指针——API create/update 缺省
 	// 字段不得写成关闭（bool 零值语义与「默认开」冲突，沿 Temperature/MaxTokens 指针先例）。
 	UseBasePrompt *bool `json:"use_base_prompt"`
+	// REQ-633-3e1c/M441：外部运行时文件系统访问开关（false=关〔缺省，存量零变化〕| true=
+	// 外部 ACP 后端以绑定目录为 cwd（workspace-write 预设），越权经 request_permission 回
+	// 平台审批；界面标注「外部运行时可读写该目录」）。**不是沙箱**：受信控制器定位不变。
+	ExternalFSAcccess bool `json:"external_fs_access"`
 	// REQ-452/M248：备援模型连接清单（JSON 数组）——主连接持续失败时按序切换
 	// （adk ModelFailoverConfig；空数组=不启用，存量零回归）。切换即 run.warning 诚实标注。
 	ModelFailoverConnIDs []string `json:"model_failover_conn_ids"`

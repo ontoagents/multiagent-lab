@@ -1352,6 +1352,16 @@ function AgentConfigForm({
                   >
                     <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin} />
                   </Form.Item>
+                  {/* REQ-633-3e1c/M441：外部运行时文件系统访问开关（默认关；非沙箱受信控制器——风险说明在 tooltip） */}
+                  <Form.Item
+                    name="external_fs_access"
+                    label="外部运行时文件访问"
+                    className="item-inline"
+                    valuePropName="checked"
+                    tooltip={isBuiltin ? '内置助手不使用外部运行时' : !isExternalBackend ? '仅外部运行时后端（deepseek-harness-acp 等）生效' : '开启后外部运行时以绑定目录为工作目录直接读写（workspace-write 预设；越权动作经权限请求转平台审批）。非沙箱——外部运行时为受信控制器；默认关。'}
+                  >
+                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || !isExternalBackend} />
+                  </Form.Item>
                   {sec('工具调用人工审批')}
                   <Form.Item
                     name="tool_approval"
