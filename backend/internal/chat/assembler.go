@@ -1634,6 +1634,7 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 			{"grep", tool.NewGrepTool},
 			{"glob", tool.NewGlobTool},
 			{"write_file", tool.NewWriteFileTool},
+			{"edit_file", tool.NewEditFileTool}, // REQ-629-178f/M437：字面精确编辑（写类 danger 档）
 			{"read_file", tool.NewDirReadFileTool},
 		} {
 			if _, dup := tb.SourceOf[mk.name]; dup {

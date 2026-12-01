@@ -47,6 +47,7 @@ const (
 // read-only（grep/glob/read_file/current_time/ask_human/list_files）免审。口径见 51 号 W2）。
 var DangerousBuiltinTools = map[string]bool{
 	"write_file":  true,
+	"edit_file":   true, // REQ-629-178f/M437：字面编辑同属写类授权根变更面（danger 档逐调用审批）
 	"save_file":   true,
 	"todo_write":  true,
 	"http_fetch":  true,
