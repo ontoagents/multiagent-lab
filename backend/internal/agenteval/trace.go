@@ -67,7 +67,7 @@ func SummarizeEvents(events []EventRecord) TraceSummary {
 // Finding 单条轨迹断言结果。
 type Finding struct {
 	OK     bool
-	Kind   string // expect_tool | forbid_tool | finished | no_error | warnings | tokens
+	Kind   string // expect_tool | forbid_tool | min_tools | finished | no_error | warnings | tokens
 	Detail string
 }
 
@@ -98,6 +98,13 @@ func CheckTrace(sum TraceSummary, t Task) []Finding {
 			}
 		}
 		out = append(out, Finding{OK: !hit, Kind: "forbid_tool", Detail: fmt.Sprintf("禁用工具 %s：出现=%v", bad, hit)})
+	}
+	// REQ-627-2881/M435：多步题工具调用次数下限（治「零工具调用」型失败被 Judge 误放行）。
+	// 计数取 len(Tools) 而非 ToolCount 字段——后者仅 SummarizeEvents 填充，直接构造摘要的
+	// 调用方（单测/未来复用）不会踩零值坑。
+	if t.MinToolCalls > 0 && len(sum.Tools) < t.MinToolCalls {
+		out = append(out, Finding{OK: false, Kind: "min_tools",
+			Detail: fmt.Sprintf("工具调用数 %d 低于下限 %d（实际调用 %v）", len(sum.Tools), t.MinToolCalls, sum.Tools)})
 	}
 	out = append(out, Finding{OK: sum.Finished, Kind: "finished", Detail: "run 正常收尾=" + fmt.Sprint(sum.Finished) + " reason=" + sum.FinishReason})
 	out = append(out, Finding{OK: sum.ErrMsg == "", Kind: "no_error", Detail: "run.error=" + sum.ErrMsg})

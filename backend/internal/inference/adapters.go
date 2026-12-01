@@ -158,6 +158,7 @@ type ccLine struct {
 			Type string          `json:"type"`
 			Text string          `json:"text"`
 			Name string          `json:"name"`
+			ID   string          `json:"id"` // REQ-627-2881/M435：tool_use 块 id（tool_call_id 透传）
 			Raw  json.RawMessage `json:"input"`
 		} `json:"content"`
 	} `json:"message"`
@@ -187,6 +188,9 @@ func parseClaudeCodeLine(line string, emit func(Event)) {
 				}
 			case "tool_use":
 				data := map[string]any{"name": blk.Name, "source": "inference"}
+				if blk.ID != "" {
+					data["tool_call_id"] = blk.ID // REQ-627-2881/M435：调用 id 透传（有则带）
+				}
 				if len(blk.Raw) > 0 {
 					var input map[string]any
 					if json.Unmarshal(blk.Raw, &input) == nil {

@@ -233,6 +233,10 @@ func (s *acpSession) onUpdate(params json.RawMessage, emit func(Event)) {
 		}
 	case "tool_call":
 		data := map[string]any{"name": u.Update.Title, "source": "inference"}
+		// REQ-627-2881/M435：带出调用 id（有则带）——chat 层规范化后供前端配对与轨迹计数
+		if u.Update.ToolCallID != "" {
+			data["tool_call_id"] = u.Update.ToolCallID
+		}
 		if u.Update.ToolCallID != "" && u.Update.Title != "" {
 			s.mu.Lock()
 			s.toolNames[u.Update.ToolCallID] = u.Update.Title
@@ -265,6 +269,9 @@ func (s *acpSession) onUpdate(params json.RawMessage, emit func(Event)) {
 			s.mu.Unlock()
 		}
 		data := map[string]any{"name": name, "source": "inference"}
+		if u.Update.ToolCallID != "" {
+			data["tool_call_id"] = u.Update.ToolCallID
+		}
 		if u.Update.Status == "failed" {
 			data["error"] = true
 		}

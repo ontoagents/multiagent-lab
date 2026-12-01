@@ -9,7 +9,14 @@
 //	③AGENTEVAL_DB 指向平台库（默认 backend/data/eino.db），AGENTEVAL_SECRET 指向密钥文件（默认 backend/data/.secret）。
 //	被评 agent：优先 AGENTEVAL_AGENT 指定存量 id；否则自动创建/复用「agenteval-suite」评估 agent
 //	（勾选内置六工具 current_time/todo_write/grep/glob/write_file/read_file），跑完保留供复用。
-//	A/B 对照：AGENTEVAL_AGENT_A 与 AGENTEVAL_AGENT_B 都设置时各跑全量出对照。
+//	A/B 对照：AGENTEVAL_AGENT 与 AGENTEVAL_AGENT_B 都设置时各跑全量出对照；仅设 AGENTEVAL_AGENT=单臂基线。
+//
+//	REQ-627-2881/M435 扩展：
+//	  AGENTEVAL_SET        任务集 seed（默认存量 12 题）| multistep（多步 7 题，123 号 §4.1②）| all
+//	  AGENTEVAL_WORKDIR    多步题夹具工作目录（默认 backend/internal/agenteval/data/agenteval-workdir，
+//	                       与自动建评估 agent 的 work_dir 同位；存量 agent 需绑定同一目录题目才可见夹具）
+//	  AGENTEVAL_JUDGE_TIMEOUT  Judge 单题超时秒数（默认 120——治 judge 挂死 600s，20 号 4.150 边界）
+//	  AGENTEVAL_OUT        报告落盘目录（默认 smoke/agenteval/）
 package agenteval
 
 import (
@@ -18,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -51,7 +59,35 @@ func TestAgentEval(t *testing.T) {
 	judgeConn := os.Getenv("AGENTEVAL_JUDGE_CONN") // 空=默认连接
 	ctx := context.Background()
 
-	tasks := DefaultTasks()
+	// REQ-627-2881/M435②：任务集选择——seed（默认，存量 12 题）| multistep（多步 7 题）| all。
+	// Judge 超时：AGENTEVAL_JUDGE_TIMEOUT 秒（默认 120）——20 号 4.150 诚实边界「judge 挂死
+	// 600s」的机械护栏；超时该题记 judge 失败不阻塞整轮。
+	judgeTimeout := 120 * time.Second
+	if v := os.Getenv("AGENTEVAL_JUDGE_TIMEOUT"); v != "" {
+		if n, perr := strconv.Atoi(v); perr == nil && n > 0 {
+			judgeTimeout = time.Duration(n) * time.Second
+		}
+	}
+	msAll := MultiStepTasks()
+	msByID := map[string]MultiStepTask{}
+	for _, mt := range msAll {
+		msByID[mt.ID] = mt
+	}
+	set := envOr("AGENTEVAL_SET", "seed")
+	var tasks []Task
+	switch set {
+	case "multistep":
+		for _, mt := range msAll {
+			tasks = append(tasks, mt.Task)
+		}
+	case "all":
+		tasks = append(tasks, DefaultTasks()...)
+		for _, mt := range msAll {
+			tasks = append(tasks, mt.Task)
+		}
+	default: // seed
+		tasks = DefaultTasks()
+	}
 	if only := os.Getenv("AGENTEVAL_ONLY"); only != "" {
 		want := map[string]bool{}
 		for _, id := range strings.Split(only, ",") {
@@ -65,17 +101,41 @@ func TestAgentEval(t *testing.T) {
 		}
 		tasks = filtered
 	}
+	// 多步题工作目录（夹具装配与校验的落点）：AGENTEVAL_WORKDIR 覆盖，默认与 ensureEvalAgent
+	// 建的评估 agent work_dir 同位——存量自定义 agent 需绑定同一目录，否则题目不可见夹具。
+	cwd, _ := os.Getwd()
+	evalWorkdir := envOr("AGENTEVAL_WORKDIR", filepath.Join(cwd, "data", "agenteval-workdir"))
+	if err := os.MkdirAll(evalWorkdir, 0o755); err != nil {
+		t.Fatalf("多步题工作目录创建失败（%s）：%v", evalWorkdir, err)
+	}
+
 	runSuite := func(agentID string) SuiteReport {
 		rep := SuiteReport{AgentID: agentID}
 		judge := func(task Task, sum TraceSummary) (*JudgeResult, error) {
-			jr, err := JudgeAnswer(ctx, st, box, judgeConn, task, sum)
+			jctx, cancel := context.WithTimeout(ctx, judgeTimeout)
+			defer cancel()
+			jr, err := JudgeAnswer(jctx, st, box, judgeConn, task, sum)
 			if err != nil {
 				return nil, err
 			}
 			return &jr, nil
 		}
 		for _, task := range tasks {
+			mt, isMS := msByID[task.ID]
+			if isMS {
+				if serr := mt.Setup(evalWorkdir); serr != nil {
+					res := TaskResult{Task: task, Err: "setup: " + serr.Error()}
+					rep.Results = append(rep.Results, res)
+					t.Logf("[%s] setup err=%s", task.ID, serr)
+					continue
+				}
+			}
 			res := RunTask(ctx, c, agentID, task, judge)
+			if isMS {
+				detail, ok := mt.Validate(evalWorkdir)
+				res.FileCheck = &FileCheckResult{OK: ok, Detail: detail}
+				t.Logf("[%s] file_check=%v %s", task.ID, ok, detail)
+			}
 			rep.Results = append(rep.Results, res)
 			if res.Err != "" {
 				t.Logf("[%s] err=%s", task.ID, res.Err)
@@ -94,11 +154,11 @@ func TestAgentEval(t *testing.T) {
 		}
 	}
 	repA := runSuite(agentA)
-	saveReport(t, "agenteval-report", repA)
+	saveReport(t, "agenteval-report-"+set, repA)
 
 	if abB := os.Getenv("AGENTEVAL_AGENT_B"); abB != "" {
 		repB := runSuite(abB)
-		saveReport(t, "agenteval-report-b", repB)
+		saveReport(t, "agenteval-report-"+set+"-b", repB)
 		fmt.Printf("\n===== A/B 对照（A=%s vs B=%s）=====\nA：pass=%d partial=%d fail=%d\nB：pass=%d partial=%d fail=%d\n",
 			repA.AgentID, repB.AgentID, repA.PassN, repA.PartialN, repA.FailN, repB.PassN, repB.PartialN, repB.FailN)
 		for i := range repA.Results {

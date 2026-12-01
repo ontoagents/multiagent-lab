@@ -156,6 +156,10 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 				buf.WriteString(d)
 			}
 		}
+		// REQ-627-2881/M435：外部工具事件键名规范化单点（name/args → tool_name/arguments，
+		// 与进程内事件同形）——前端 ToolPhase/runApply 与 agenteval 读规范键，此前外部后端
+		// 工具调用在轨迹面板渲染为空行且评测器计零（T1「零工具调用」假象的根因之一）。
+		ev.Data = NormalizeExternalToolEvent(ev.Type, ev.Data)
 		s.emitAndRecord(runCtx, conv, runID, newEvent(ev.Type, runID, ev.Data), emit)
 	}
 	err = b.Run(runCtx, req, adaptEmit)
