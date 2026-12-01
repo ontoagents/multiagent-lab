@@ -314,6 +314,8 @@ export interface ModelConnection {
   provider_group_id?: string
   /** REQ-148 组别名快照（List/Get 联查返回，展示层用；仅显示不改真名） */
   provider_alias?: string
+  /** REQ-631-2cea/M439：上下文窗口声明（tokens；空=按模型名预设回落，未知 128k） */
+  context_window_tokens?: number
   created_at: string
   updated_at: string
 }

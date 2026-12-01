@@ -17,6 +17,7 @@ import (
 
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/adk/middlewares/patchtoolcalls"
+	"github.com/cloudwego/eino/adk/middlewares/summarization"
 	"github.com/cloudwego/eino/adk/prebuilt/planexecute"
 	"github.com/cloudwego/eino/components/model"
 	einotool "github.com/cloudwego/eino/components/tool"
@@ -658,7 +659,7 @@ func (a *Assembler) assembleAgentAsTool(ctx context.Context, coord *store.Agent,
 	}
 
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
-	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tools, a.buildModelFailover(ctx, coord))
+	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
 		return nil, err
 	}
@@ -1164,7 +1165,7 @@ func (a *Assembler) assembleTransfer(ctx context.Context, coord *store.Agent, su
 
 	entries := make([]map[string]any, 0, len(subs)+1)
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
-	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tbc.Tools, a.buildModelFailover(ctx, coord))
+	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tbc.Tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
 		return nil, err
 	}
@@ -1237,7 +1238,7 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 			}
 		}
 	}
-	inst, err := newChatModelAgent(ctx, ag.Name, ag.Description, instruction, ag.MaxIteration, cm, tb.Tools, a.buildModelFailover(ctx, ag))
+	inst, err := newChatModelAgent(ctx, ag.Name, ag.Description, instruction, ag.MaxIteration, cm, tb.Tools, a.buildModelFailover(ctx, ag), a.summarizeTriggerTokens(ctx, ag))
 	if err != nil {
 		return nil, err
 	}
@@ -1338,7 +1339,7 @@ func (a *Assembler) assembleTools(ctx context.Context, ag *store.Agent, sc assem
 	if err := a.stepApprovalWrap(ctx, ag, sc, tb); err != nil {
 		return nil, err
 	}
-	a.stepNormalizeAndGate(ctx, ag, tb)
+	a.stepNormalizeAndGate(ctx, ag, sc, tb)
 	return tb, nil
 }
 
@@ -1819,9 +1820,11 @@ func (a *Assembler) stepApprovalWrap(ctx context.Context, ag *store.Agent, sc as
 // 失败的统一收口）+ 工具容错包装（toolerrors.go：执行失败错误回喂不炸 run，中断/取消透传）。
 // step 8) REQ-213③ 装配期 gating：propose_assistant_config 为内置助手专属（apply 写内置行
 // 配置）——非 builtin 行即使勾选/技能携带/MCP 同名也剔除并告警（治理收口，透明如实）。
-func (a *Assembler) stepNormalizeAndGate(ctx context.Context, ag *store.Agent, tb *toolBundle) {
+func (a *Assembler) stepNormalizeAndGate(ctx context.Context, ag *store.Agent, sc assembleScope, tb *toolBundle) {
+	// REQ-631-2cea/M439④：通用结果封顶（自封顶类跳过）——spill 目录=授权根（空=不落盘仅标注）
+	spillDir := a.resolveWorkRoot(sc, ag)
 	for i, bt := range tb.Tools {
-		tb.Tools[i] = tolerantTool(normalizeEmptyArgsTool(bt))
+		tb.Tools[i] = capToolIfNeeded(tolerantTool(normalizeEmptyArgsTool(bt)), spillDir)
 	}
 	if ag.IsBuiltin {
 		return
@@ -1970,7 +1973,7 @@ type agentMeta struct {
 // REQ-454/M250：全装配点统一挂 patchtoolcalls 中间件——恢复链路（interrupt resume/崩溃续跑
 // checkpoint）消息历史的悬空 ToolCalls 在下次模型调用前自动补合成结果（文案对齐 A1 unknownResultText），
 // 防部分 provider 拒收；健康运行零悬空调用零行为变更。
-func newChatModelAgent(ctx context.Context, name, description, instruction string, maxIter int, cm model.BaseChatModel, tools []einotool.BaseTool, mfc *adk.ModelFailoverConfig[*schema.Message]) (adk.Agent, error) {
+func newChatModelAgent(ctx context.Context, name, description, instruction string, maxIter int, cm model.BaseChatModel, tools []einotool.BaseTool, mfc *adk.ModelFailoverConfig[*schema.Message], summarizeTrigger int) (adk.Agent, error) {
 	patch, err := patchtoolcalls.New(ctx, &patchtoolcalls.Config{
 		PatchedToolResultGenerator: func(_ context.Context, toolName, toolCallID string, _ *schema.ToolArgument) (*patchtoolcalls.PatchedToolResult, error) {
 			return patchedUnknownToolResult(toolName, toolCallID), nil
@@ -1978,6 +1981,20 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create patchtoolcalls middleware: %w", err)
+	}
+	// REQ-454/M250：patchtoolcalls（悬空调用合成）；REQ-631-2cea/M439③：summarization（run 内
+	// 压缩——ContextTokens 触发，0=不挂）。摘要用本模型（REQ-396 低成本连接仅作用于跨 run
+	// 持久化层——两层独立，诚实边界）；中间件挂载失败诚实降级（跨 run 压缩仍由 buildRunContext 承载）。
+	handlers := []adk.ChatModelAgentMiddleware{patch}
+	if summarizeTrigger > 0 {
+		if sum, serr := summarization.New(ctx, &summarization.Config{
+			Model:   cm,
+			Trigger: &summarization.TriggerCondition{ContextTokens: summarizeTrigger},
+		}); serr == nil {
+			handlers = append(handlers, sum)
+		} else {
+			_ = fmt.Errorf("summarization middleware unavailable: %v", serr)
+		}
 	}
 	inst, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{
 		Name:          name,
@@ -1996,12 +2013,26 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 		},
 		ModelRetryConfig:    modelRetryConfig(),
 		ModelFailoverConfig: mfc,
-		Handlers:            []adk.ChatModelAgentMiddleware{patch}, // REQ-454/M250
+		Handlers:            handlers,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create adk agent %q: %w", name, err)
 	}
 	return inst, nil
+}
+
+// summarizeTriggerTokens REQ-631-2cea/M439③：run 内压缩触发阈值——standard 档公式同源
+//（0=compact/full 或窗口解析失败不挂中间件；full 档 run 内不压缩沿「不限量=存量行为」口径）。
+func (a *Assembler) summarizeTriggerTokens(ctx context.Context, ag *store.Agent) int {
+	if ag == nil || ag.ContextMode == ContextModeCompact || ag.ContextMode == ContextModeFull {
+		return 0
+	}
+	maxOut := 0
+	if ag.MaxTokens != nil && *ag.MaxTokens > 0 {
+		maxOut = *ag.MaxTokens
+	}
+	win, _ := resolveContextWindowFor(a.Store, ag)
+	return StandardBudgetTokens(win, maxOut)
 }
 
 // patchedUnknownToolResult REQ-454/M250：悬空 ToolCalls 的合成结果——文案对齐 A1

@@ -121,7 +121,7 @@ func TestUnknownToolReceipt(t *testing.T) {
 		}}},
 		{Role: schema.Assistant, Content: "已确认时间，任务完成"},
 	}}
-	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 8, script, []einotool.BaseTool{lgTimeTool(t)}, nil)
+	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 8, script, []einotool.BaseTool{lgTimeTool(t)}, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestMaxIterWrapUp(t *testing.T) {
 	conv, ag := tlConv(t, s)
 	// 主模型：永远要求调工具（耗尽 MaxIterations=1）
 	main := lgToolCallModel{tool: "lg_time"}
-	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 1, main, []einotool.BaseTool{lgTimeTool(t)}, nil)
+	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 1, main, []einotool.BaseTool{lgTimeTool(t)}, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestMaxIterWrapUpFallback(t *testing.T) {
 	s := tlService(t)
 	conv, ag := tlConv(t, s)
 	main := lgToolCallModel{tool: "lg_time"}
-	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 1, main, []einotool.BaseTool{lgTimeTool(t)}, nil)
+	inst, err := newChatModelAgent(context.Background(), "lg-root", "", "", 1, main, []einotool.BaseTool{lgTimeTool(t)}, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

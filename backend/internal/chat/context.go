@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/ontoagents/ontoagents/backend/internal/store"
@@ -42,6 +43,91 @@ const (
 	// 压缩决策：被裁前段低于该 token 数时不值得一次 LLM 摘要，直接裁剪。
 	compactionMinTokens = 1500
 )
+
+// REQ-631-2cea/M439：预算随模型窗口——只收录稳定公开数值的预设（模型名前缀→tokens），
+// 其余回落 128k 默认；连接显式声明（context_window_tokens）优先于预设。
+var contextWindowPresets = []struct {
+	prefix string
+	tokens int
+}{
+	{"claude-", 200000},
+	{"gemini", 1000000},
+}
+
+const (
+	defaultContextWindow = 128000
+	// contextOutputReserve 输出预留（W−输出预留−64k 项；123 号 §4.5① dsh compaction 同型）
+	contextOutputReserve = 65536
+	// defaultMaxOutput 输出预留缺省（agent.max_tokens 未配置时——与 anthropic 通道默认同源）
+	defaultMaxOutput = 16384
+)
+
+// StandardBudgetTokens REQ-631-2cea/M439①：standard 档预算公式
+// min(0.8×W, W−输出预留−64k)，下限 24000（不劣于存量固定值）。
+func StandardBudgetTokens(window, maxOut int) int {
+	if window <= 0 {
+		window = defaultContextWindow
+	}
+	if maxOut <= 0 {
+		maxOut = defaultMaxOutput
+	}
+	b := window * 4 / 5
+	if alt := window - maxOut - contextOutputReserve; alt < b {
+		b = alt
+	}
+	if b < budgetStandardTokens {
+		b = budgetStandardTokens
+	}
+	return b
+}
+
+// resolveContextWindow REQ-631-2cea/M439①：生效窗口解析——连接声明 > 模型名预设 > 128k。
+// 连接解析失败如实降级 fallback（不阻断运行）。
+func (s *Service) resolveContextWindow(agent *store.Agent) (int, string) {
+	return resolveContextWindowFor(s.Store, agent)
+}
+
+// resolveContextWindowFor 共享实现（Service 与 Assembler 双入口——chat 同包零重复）。
+func resolveContextWindowFor(st *store.Store, agent *store.Agent) (int, string) {
+	if st == nil || agent == nil {
+		return defaultContextWindow, "fallback"
+	}
+	var connID string
+	if agent.ModelConnID != nil && *agent.ModelConnID != "" {
+		connID = *agent.ModelConnID
+	} else if def, err := st.GetDefaultConnection("chat"); err == nil && def != nil {
+		connID = def.ID
+	}
+	if connID != "" {
+		if conn, err := st.GetConnection(connID); err == nil && conn != nil {
+			if conn.ContextWindowTokens != nil && *conn.ContextWindowTokens > 0 {
+				return *conn.ContextWindowTokens, "declared"
+			}
+			upper := strings.ToUpper(conn.ModelName)
+			for _, p := range contextWindowPresets {
+				if strings.HasPrefix(upper, strings.ToUpper(p.prefix)) {
+					return p.tokens, "preset"
+				}
+			}
+		}
+	}
+	return defaultContextWindow, "fallback"
+}
+
+// effectiveBudget REQ-631-2cea/M439①：档位→生效预算（standard 走公式；compact/full 沿存量）。
+func (s *Service) effectiveBudget(mode string, agent *store.Agent) (budget, window int, windowSrc string, maxOut int) {
+	if mode == ContextModeFull {
+		return 0, 0, "", 0
+	}
+	if mode == ContextModeCompact {
+		return budgetCompactTokens, 0, "", 0
+	}
+	if agent != nil && agent.MaxTokens != nil && *agent.MaxTokens > 0 {
+		maxOut = *agent.MaxTokens
+	}
+	window, windowSrc = resolveContextWindowFor(s.Store, agent)
+	return StandardBudgetTokens(window, maxOut), window, windowSrc, maxOut
+}
 
 // EffectiveContextMode REQ-393/M189：会话级上下文预算档合并序——会话覆盖 > Agent 级 > 全局默认
 // （standard；与 REQ-291 会话级模型覆盖/REQ-231 生效策略同构）。返回 (生效档, 来源)。
@@ -261,7 +347,12 @@ type contextResult struct {
 	Warnings    []string
 	PrunedCount int                 // REQ-311 A6：本次被裁/被压缩的消息条数（0=未发生）
 	Summarized  bool                // REQ-311 A6：是否走了 LLM 压缩摘要（false 且 PrunedCount>0=纯裁剪）
-	Compression *ContextCompression // REQ-311 A6：压缩/裁剪结构化明细（随末条 run.warning 透出）
+	Compression *ContextCompression // REQ-311 A6：压缩/裁剪结构化账（随末条 run.warning 透出）
+	// REQ-631-2cea/M439：预算随模型窗口——生效窗口与公式各项（context.stats 透出）
+	Window      int    // 0=full 档未解析
+	WindowSrc   string // declared（连接声明）| preset（模型名预设）| fallback（128k 默认）
+	MaxOut      int    // 输出预留（agent.max_tokens 或 16384 默认）
+	BudgetToken int    // 本次生效预算（standard=公式值；compact=6000；full=0）
 }
 
 // ContextCompression REQ-311 A6：压缩/裁剪结构化账（run.warning data.compression）。
@@ -290,8 +381,9 @@ func (s *Service) buildRunContext(ctx context.Context, conv *store.Conversation,
 	if agent != nil {
 		mode = agent.ContextMode
 	}
-	budget := ContextBudget(mode)
-	res := contextResult{Messages: hist}
+	// REQ-631-2cea/M439①：standard 档预算随模型窗口（声明>预设>128k；下限 24000 不劣于存量）
+	budget, win, winSrc, maxOut := s.effectiveBudget(mode, agent)
+	res := contextResult{Messages: hist, Window: win, WindowSrc: winSrc, MaxOut: maxOut, BudgetToken: budget}
 	if budget == 0 || estimateMessages(hist) <= budget {
 		return res, nil
 	}
@@ -346,7 +438,9 @@ func (s *Service) buildRunContext(ctx context.Context, conv *store.Conversation,
 	// REQ-396/M192：压缩策略解析——''=默认本 agent 模型 | off=关闭摘要仅剪枝 | <连接 id>=指定（低成本）连接
 	compactAgent, compactor := s.resolveCompactAgent(ctx, agent)
 	summarized := false
-	if !stateApplied && droppedTokens >= compactionMinTokens && compactAgent != nil && s.canSummarize(ctx, compactAgent) {
+	// REQ-631-2cea/M439②：移除 !stateApplied 守卫——已有摘要且仍超预算时**重合并**（旧摘要并入
+	// 被压段送摘要器、游标推进），治「首次摘要后后续溢出静默丢弃」（123 号 §1.1）。
+	if droppedTokens >= compactionMinTokens && compactAgent != nil && s.canSummarize(ctx, compactAgent) {
 		throughID := ""
 		for i := keepFrom - 1; i >= 0; i-- {
 			if curSrc[i] != "" {
@@ -355,7 +449,18 @@ func (s *Service) buildRunContext(ctx context.Context, conv *store.Conversation,
 			}
 		}
 		if throughID != "" {
-			if summary, serr := s.summarizeContext(ctx, compactAgent, dropped); serr == nil && summary != "" {
+			sumInput := dropped
+			mergeNote := ""
+			if stateApplied && conv.ContextState != "" {
+				var prev contextState
+				if json.Unmarshal([]byte(conv.ContextState), &prev) == nil && prev.Summary != "" {
+					// 以 user 角色承载（summarizeContext 序列化只认 user/assistant/tool——system 会被跳过）
+					sumInput = append([]*schema.Message{schema.UserMessage(
+						"既有压缩摘要（本次请合并更新而非照抄）：\n" + prev.Summary)}, dropped...)
+					mergeNote = "（含既有摘要重合并）"
+				}
+			}
+			if summary, serr := s.summarizeContext(ctx, compactAgent, sumInput); serr == nil && summary != "" {
 				st := contextState{Summary: summary, ThroughMessageID: throughID, CompactedAt: time.Now().UTC().Format(time.RFC3339)}
 				if b, jerr := json.Marshal(st); jerr == nil {
 					_ = s.Store.SaveContextState(conv.ID, string(b))
@@ -363,7 +468,7 @@ func (s *Service) buildRunContext(ctx context.Context, conv *store.Conversation,
 				res.Messages = append([]*schema.Message{schema.SystemMessage(
 					"以下是对本对话早期内容（截至此前）的压缩摘要，原文已归档：\n\n" + summary)}, kept...)
 				res.Warnings = append(res.Warnings, fmt.Sprintf(
-					"上下文压缩：已将早期 %d 条消息（约 %d tokens）压缩为摘要并持久化（后续轮次复用，不重复压缩）", len(dropped), droppedTokens))
+					"上下文压缩%s：已将早期 %d 条消息（约 %d tokens）压缩为摘要并持久化（游标推进，后续轮次复用）", mergeNote, len(dropped), droppedTokens))
 				summarized = true
 			}
 		}
@@ -420,7 +525,7 @@ func (s *Service) canSummarize(ctx context.Context, agent *store.Agent) bool {
 
 // summarizeContext 复用该 agent 的模型对被裁前段生成压缩摘要（固定八段式约束输出，参照 dsh compaction 纪律）。
 func (s *Service) summarizeContext(ctx context.Context, agent *store.Agent, dropped []*schema.Message) (string, error) {
-	cm, _, _, err := s.Assembler.buildModel(ctx, agent)
+	cm, err := s.summarizeModel(ctx, agent)
 	if err != nil {
 		return "", err
 	}
@@ -445,6 +550,16 @@ func (s *Service) summarizeContext(ctx context.Context, agent *store.Agent, drop
 		return "", err
 	}
 	return strings.TrimSpace(resp.Content), nil
+}
+
+// summarizeModel 摘要模型获取缝：生产=buildModel（REQ-396 策略连接）；单测注入桩
+//（REQ-631-2cea 沿 WrapUpModel 先例）。
+func (s *Service) summarizeModel(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error) {
+	if s.SummarizeModel != nil {
+		return s.SummarizeModel(ctx, agent)
+	}
+	cm, _, _, err := s.Assembler.buildModel(ctx, agent)
+	return cm, err
 }
 
 // trimMessagesToBudget 纯裁剪（对比窗格等不触发压缩摘要的场景）：保首条 user 与预算内最近消息。

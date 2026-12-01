@@ -303,6 +303,9 @@ type ModelConnection struct {
 	IsDefault  bool   `json:"is_default"`
 	// ProviderGroupID 供应商分组（REQ-148）：分组标识与 BaseURL 解耦，同一供应商可多实例
 	ProviderGroupID string `json:"provider_group_id,omitempty"`
+	// ContextWindowTokens REQ-631-2cea/M439：上下文窗口声明（tokens；NULL=未声明——
+	// 按模型名前缀预设表回落，未知→128k）。standard 档预算=min(0.8×W, W−输出预留−64k) 下限 24000。
+	ContextWindowTokens *int `json:"context_window_tokens,omitempty"`
 	// ProviderAlias 组别名的连接级快照（List/Get 联查 provider_group 计算返回，展示层用；请求携带会被忽略）
 	ProviderAlias string `json:"provider_alias,omitempty"`
 	CreatedAt     string `json:"created_at"`

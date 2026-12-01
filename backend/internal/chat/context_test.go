@@ -141,7 +141,9 @@ func TestBuildRunContextBudgetAndCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 120; i++ {
+	// REQ-631-2cea/M439：夹具按新公式校准——128k 回落窗口 standard 预算=min(102400, 46080)=46080，
+	// 160 对×约 300 tokens≈48000 超预算触发（原 120 对 36000 在新公式下不触发）
+	for i := 0; i < 160; i++ {
 		if _, err := st.InsertMessage(&store.Message{ConversationID: conv.ID, Role: "user", Content: strings.Repeat("问", 300)}); err != nil {
 			t.Fatal(err)
 		}
@@ -159,8 +161,8 @@ func TestBuildRunContextBudgetAndCompaction(t *testing.T) {
 	if len(cr.Warnings) == 0 {
 		t.Fatal("超预算应透出 run.warning 文案")
 	}
-	if estimateMessages(cr.Messages) > ContextBudget("") {
-		t.Fatalf("裁剪后仍超预算: %d", estimateMessages(cr.Messages))
+	if cr.BudgetToken == 0 || estimateMessages(cr.Messages) > cr.BudgetToken {
+		t.Fatalf("裁剪后仍超预算: %d > %d", estimateMessages(cr.Messages), cr.BudgetToken)
 	}
 
 	// full 档：全量重放（存量行为）

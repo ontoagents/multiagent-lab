@@ -13,17 +13,22 @@ func scanConn(row interface{ Scan(...any) error }) (*ModelConnection, error) {
 	var c ModelConnection
 	var enc []byte
 	var enabled, isDefault int
-	err := row.Scan(&c.ID, &c.Name, &c.ConnType, &c.Protocol, &c.BaseURL, &c.ModelName, &enc, &c.APIKeyHint, &enabled, &isDefault, &c.ProviderGroupID, &c.CreatedAt, &c.UpdatedAt)
+	var ctxWindow sql.NullInt64
+	err := row.Scan(&c.ID, &c.Name, &c.ConnType, &c.Protocol, &c.BaseURL, &c.ModelName, &enc, &c.APIKeyHint, &enabled, &isDefault, &c.ProviderGroupID, &c.ContextWindowTokens, &c.CreatedAt, &c.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	c.HasKey = len(enc) > 0
 	c.Enabled = enabled == 1
 	c.IsDefault = isDefault == 1
+	if ctxWindow.Valid && ctxWindow.Int64 > 0 {
+		v := int(ctxWindow.Int64)
+		c.ContextWindowTokens = &v
+	}
 	return &c, nil
 }
 
-const connCols = `id,name,conn_type,protocol,base_url,model_name,api_key_enc,api_key_hint,enabled,is_default,provider_group_id,created_at,updated_at`
+const connCols = `id,name,conn_type,protocol,base_url,model_name,api_key_enc,api_key_hint,enabled,is_default,provider_group_id,context_window_tokens,created_at,updated_at`
 
 // ListConnections 返回全部连接（含组别名快照 provider_alias，REQ-148 展示层用）。
 func (s *Store) ListConnections() ([]*ModelConnection, error) {
@@ -87,8 +92,9 @@ func (s *Store) GetConnectionRecord(id string) (*ConnectionRecord, error) {
 	var c ModelConnection
 	var enc []byte
 	var enabled, isDefault int
+	var ctxWindow sql.NullInt64
 	row := s.DB.QueryRow(`SELECT `+connCols+` FROM model_connection WHERE id = ?`, id)
-	err := row.Scan(&c.ID, &c.Name, &c.ConnType, &c.Protocol, &c.BaseURL, &c.ModelName, &enc, &c.APIKeyHint, &enabled, &isDefault, &c.ProviderGroupID, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.Name, &c.ConnType, &c.Protocol, &c.BaseURL, &c.ModelName, &enc, &c.APIKeyHint, &enabled, &isDefault, &c.ProviderGroupID, &ctxWindow, &c.CreatedAt, &c.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -97,6 +103,10 @@ func (s *Store) GetConnectionRecord(id string) (*ConnectionRecord, error) {
 	}
 	c.Enabled = enabled == 1
 	c.IsDefault = isDefault == 1
+	if ctxWindow.Valid && ctxWindow.Int64 > 0 {
+		v := int(ctxWindow.Int64)
+		c.ContextWindowTokens = &v
+	}
 	return &ConnectionRecord{Conn: &c, Encrypted: enc}, nil
 }
 
@@ -111,8 +121,9 @@ func (s *Store) CreateConnection(c *ModelConnection, enc []byte) (*ModelConnecti
 	if c.Protocol == "" {
 		c.Protocol = "openai_compat"
 	}
-	_, err := s.DB.Exec(`INSERT INTO model_connection (`+connCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		c.ID, c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, enc, c.APIKeyHint, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, now(), now())
+	// REQ-631-2cea/M439：占位符按列数程序化生成（14 列）——防手工计数错位（沿 agent 39 列先例）
+	_, err := s.DB.Exec(`INSERT INTO model_connection (`+connCols+`) VALUES (`+strings.Repeat("?,", 13)+"?"+`)`,
+		c.ID, c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, enc, c.APIKeyHint, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, c.ContextWindowTokens, now(), now())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return nil, ErrConflict
@@ -129,11 +140,11 @@ func (s *Store) UpdateConnection(c *ModelConnection, apiKeyEnc []byte) (*ModelCo
 		err error
 	)
 	if apiKeyEnc != nil {
-		res, err = s.DB.Exec(`UPDATE model_connection SET name=?,conn_type=?,protocol=?,base_url=?,model_name=?,api_key_enc=?,api_key_hint=?,enabled=?,is_default=?,provider_group_id=?,updated_at=? WHERE id=?`,
-			c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, apiKeyEnc, c.APIKeyHint, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, now(), c.ID)
+		res, err = s.DB.Exec(`UPDATE model_connection SET name=?,conn_type=?,protocol=?,base_url=?,model_name=?,api_key_enc=?,api_key_hint=?,enabled=?,is_default=?,provider_group_id=?,context_window_tokens=?,updated_at=? WHERE id=?`,
+			c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, apiKeyEnc, c.APIKeyHint, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, c.ContextWindowTokens, now(), c.ID)
 	} else {
-		res, err = s.DB.Exec(`UPDATE model_connection SET name=?,conn_type=?,protocol=?,base_url=?,model_name=?,enabled=?,is_default=?,provider_group_id=?,updated_at=? WHERE id=?`,
-			c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, now(), c.ID)
+		res, err = s.DB.Exec(`UPDATE model_connection SET name=?,conn_type=?,protocol=?,base_url=?,model_name=?,enabled=?,is_default=?,provider_group_id=?,context_window_tokens=?,updated_at=? WHERE id=?`,
+			c.Name, c.ConnType, c.Protocol, c.BaseURL, c.ModelName, boolInt(c.Enabled), boolInt(c.IsDefault), c.ProviderGroupID, c.ContextWindowTokens, now(), c.ID)
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {

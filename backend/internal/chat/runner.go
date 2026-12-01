@@ -33,6 +33,8 @@ type Service struct {
 	assembleOverride func(ctx context.Context, agent *store.Agent, conv *store.Conversation) (*BuildResult, error)
 	// WrapUpModel 迭代上限收尾模型缝（REQ-628-3f9a/M436②：单测注入桩；生产恒 nil 走 buildModel 同连接）
 	WrapUpModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
+	// SummarizeModel 跨 run 压缩摘要模型缝（REQ-631-2cea/M439：单测注入桩；生产恒 nil 走 buildModel）
+	SummarizeModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
 	Store       *store.Store
 	Assembler   *Assembler
 	KB          KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
@@ -468,7 +470,8 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 			s.persistRecallInjections(runCtx, conv, runID, src, histMsgs[len(histMsgs)-n:], emit)
 		}
 	}
-	budgetTokens := ContextBudget(ctxMode)
+	// REQ-631-2cea/M439①：预算随模型窗口（standard=声明/预设/128k 公式；compact/full 沿存量）
+	budgetTokens, ctxWindow, ctxWindowSrc, ctxMaxOut := s.effectiveBudget(ctxMode, agent)
 	// REQ-531/M338（P12）：注入预算复检——历史裁剪在 buildRunContext（注入前），召回注入发生在
 	// 裁剪之后不受 context_mode 约束（compact 档 6k 配 graphrag+community+伴生可叠加数 k tokens
 	// 无治理）。复检：历史+注入总 tokens 超预算 → 按注入条目**尾部优先**（最早注入先删——保留
@@ -510,6 +513,10 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 		"budget_mode":        contextModeLabel(ctxMode),
 		"budget_mode_source": ctxModeSrc,
 		"budget_tokens":      budgetTokens,
+		// REQ-631-2cea/M439①：窗口与公式各项透出（declared/preset/fallback）
+		"context_window":      ctxWindow,
+		"context_window_src":  ctxWindowSrc,
+		"max_output_reserved": ctxMaxOut,
 		"history_messages":   histCount,
 		"history_chars":      histChars,
 		"history_tokens":     estimateMessages(histMsgs[:min(histCount, len(histMsgs))]),
@@ -2137,7 +2144,25 @@ func (s *Service) recallKB(ctx context.Context, conv *store.Conversation, agent 
 // 原样保留；Eino 首条非 system 为 user 边界不受影响——注入恒在 user 之后）。失败仅告警不阻断
 // （与召回降级同口径）。meta 记 recall_source 供审计溯源。
 func (s *Service) persistRecallInjections(ctx context.Context, conv *store.Conversation, runID, src string, msgs []*schema.Message, emit EmitFn) {
+	// REQ-631-2cea/M439⑤：召回注入去累积——同内容 system 注入已在近期历史（尾部 40 条）存在
+	// 时不重复落库（治「同一记忆每轮累积一份」；steer 轮全量重建仍可见最近一份，REQ-516 语义保持）
+	recent, lerr := s.Store.ListMessages(conv.ID)
+	seen := map[string]bool{}
+	if lerr == nil {
+		if start := len(recent) - 40; start > 0 {
+			recent = recent[start:]
+		}
+		for _, m := range recent {
+			if m.Role == "system" {
+				seen[m.Content] = true
+			}
+		}
+	}
 	for _, m := range msgs {
+		if seen[m.Content] {
+			continue
+		}
+		seen[m.Content] = true
 		if _, ierr := s.Store.InsertMessage(&store.Message{
 			ConversationID: conv.ID, Role: "system", Content: m.Content,
 			Meta: `{"recall_source":"` + src + `"}`,
