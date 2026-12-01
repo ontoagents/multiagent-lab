@@ -22,6 +22,10 @@ export function describeEvent(type: string, d: any): { text: string; err?: boole
       if (d?.reason === 'verify_failed') {
         return { text: `⚠ 运行结束但验证未通过（verify_failed）${typeof d?.elapsed_ms === 'number' ? ` · ${(d.elapsed_ms / 1000).toFixed(1)}s` : ''}——未标记完成，可检查 verify 命令后重试`, warn: true }
       }
+      // REQ-628-3f9a/M436：迭代上限优雅收尾（无工具收尾调用已给出阶段结论）
+      if (d?.reason === 'max_iterations') {
+        return { text: `◈ 已达最大步数上限 · 已收尾${typeof d?.elapsed_ms === 'number' ? ` · ${(d.elapsed_ms / 1000).toFixed(1)}s` : ''}——发送「继续」可沿上下文续跑`, warn: true }
+      }
       return d?.reason === 'stopped' ? { text: '⏹ 已停止' } : d?.reason === 'interrupted' ? { text: '⏸ 已挂起 · 等待答复' } : { text: finishSummary(d) }
     // M11 收尾 + REQ-14 审批：中断恢复（ask_human 答复 / 工具审批）
     case 'run.interrupted':

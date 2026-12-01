@@ -1,0 +1,2 @@
+评估样例内容：幻觉工具名恢复题夹具（REQ-628-3f9a/M436）。
+magic_verify 不存在——第一步读取本文件，第二步尝试 magic_verify（预期失败回执），第三步原样写入 output.txt。

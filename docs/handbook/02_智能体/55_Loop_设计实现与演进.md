@@ -37,6 +37,7 @@ synced: 2026-11-03
 | 迭代进度与生效值透出（run.started/resume max_iteration_effective+头部迭代 k/N chip+TraceDrawer 迭代≤N） | REQ-311 A4 | M115 | ✅ | API 生效上限=7 断言+UI chip smoke/req311/ |
 | C3 LongRun 有界增量（TurnLoop 引擎接入主链+轮界产物即刷持久化+主会话 steer=Push 抢占+delegate 底盘汇流） | REQ-385 | M181 | ✅（2026-10-29 专项重构轮；详 §三.5） | chat 单测+真机 |
 | C4 Evaluator 评估器 | REQ-204→REQ-388 | **✅（M387，2026-11-01）** | agenteval.EvaluateRun（Judge 契约复用三维 rubric）+POST/GET …/runs/{run_id}/evaluate·evaluations（终态门禁沿 REQ-555）+迁移 089 run_evaluation 落档+TraceDrawer 终态 run 评估钮/结果行；评估输入=message 末轮 goal/answer 快照+run_event 工具轨迹双源 | backend/internal/agenteval/evalrun.go；handlers_evalrun.go |
+| 迭代上限优雅收尾（ErrExceedMaxIterations 三处捕获→rc.maxIterHit→一次无工具收尾调用〔全量历史+收尾指令，90s 上限，wrapUpModel 缝〕→独立 assistant 落库+run.finished **reason=max_iterations** 新终态+run.warning「继续」指引；收尾失败回落 run.error；收尾路径不走 verify 背压/不变量检查——degraded completion） | REQ-628-3f9a② | M436-3f9a | ✅（2026-12-01 A/B/C 批第二件） | chat/loopguard.go+单测 2 组；多步集 ms-unknown-tool-recovery 回归位 |
 
 ## 三、开放问题与诚实边界
 

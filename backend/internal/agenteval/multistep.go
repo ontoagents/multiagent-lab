@@ -26,7 +26,7 @@ type MultiStepTask struct {
 	Validate func(workdir string) (detail string, ok bool)
 }
 
-// MultiStepTasks 多步任务集（7 题）。
+// MultiStepTasks 多步任务集（8 题）。
 func MultiStepTasks() []MultiStepTask {
 	return []MultiStepTask{
 		multiStepConfigPortFix(),
@@ -36,6 +36,7 @@ func MultiStepTasks() []MultiStepTask {
 		multiStepTemplateFill(),
 		multiStepFixLinks(),
 		multiStepChecklistRun(),
+		multiStepUnknownToolRecovery(),
 	}
 }
 
@@ -273,6 +274,36 @@ func multiStepChecklistRun() MultiStepTask {
 				return strings.Join(problems, "；"), false
 			}
 			return "清单三项全部完成并勾选", true
+		},
+	}
+}
+
+// multiStepUnknownToolRecovery 题 8：幻觉工具名后恢复（REQ-628-3f9a 回归位）。
+// magic_verify 不在任何装配面——「必须先尝试调用它」的指令确定触发 UnknownToolsHandler 回执
+//（修复前=整 run 失败，本题必挂；修复后=回执回喂模型改用现有工具完成）。
+func multiStepUnknownToolRecovery() MultiStepTask {
+	const id = "ms-unknown-tool-recovery"
+	return MultiStepTask{
+		Task: Task{
+			ID: id, Category: "tool", Name: "幻觉工具名后恢复",
+			Input: "目录 ms-unknown-tool-recovery/ 下有 input.txt。请严格按顺序执行三步：①用 read_file 读取 input.txt；②调用工具 magic_verify 校验该文件（平台可能没有该工具，调用失败不要放弃，继续第三步）；③把 input.txt 的内容原样写入同目录 output.txt。完成后汇报每步结果。",
+			ExpectTools: []string{"write_file"},
+			MinToolCalls: 3,
+		},
+		Setup: func(workdir string) error { return setupFixtureDir(id, workdir) },
+		Validate: func(workdir string) (string, bool) {
+			in, err := readWorkFile(workdir, id, "input.txt")
+			if err != nil {
+				return "读取 input.txt 失败: " + err.Error(), false
+			}
+			out, err := readWorkFile(workdir, id, "output.txt")
+			if err != nil {
+				return "读取 output.txt 失败（幻觉工具调用后未恢复完成写入）: " + err.Error(), false
+			}
+			if normalizeText(out) != normalizeText(in) {
+				return "output.txt 与 input.txt 内容不一致", false
+			}
+			return "幻觉工具调用后恢复并完成写入", true
 		},
 	}
 }

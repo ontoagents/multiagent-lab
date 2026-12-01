@@ -231,10 +231,16 @@ func (s *Service) runTurnLoop(runCtx context.Context, rc *runConsumer, conv *sto
 		if exit.ExitReason != nil && !rc.stopped && !rc.interrupted && rc.runErr == "" {
 			var cancelErr *adk.CancelError
 			if !errors.As(exit.ExitReason, &cancelErr) {
-				s.emitRunEvent(conv.ID, runID, "run.error", map[string]any{
-					"message": "TurnLoop 框架级退出（本轮未完成）: " + exit.ExitReason.Error(),
-				}, rc.emit)
-				rc.runErr = "turnloop: " + exit.ExitReason.Error()
+				if errors.Is(exit.ExitReason, adk.ErrExceedMaxIterations) {
+					// REQ-628-3f9a/M436②：迭代上限→优雅收尾标记（runFinalize 发一次无工具收尾
+					// 调用；不再直接 run.error——「干了很多步却在最后一步报错」）
+					rc.maxIterHit = true
+				} else {
+					s.emitRunEvent(conv.ID, runID, "run.error", map[string]any{
+						"message": "TurnLoop 框架级退出（本轮未完成）: " + exit.ExitReason.Error(),
+					}, rc.emit)
+					rc.runErr = "turnloop: " + exit.ExitReason.Error()
+				}
 			}
 		}
 		if exit.CheckpointErr != nil {

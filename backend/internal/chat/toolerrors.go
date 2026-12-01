@@ -77,6 +77,36 @@ func baseToolName(ctx context.Context, bt einotool.BaseTool) string {
 	return "unknown"
 }
 
+// unknownToolHandler REQ-628-3f9a/M436①：未知工具名回执——模型幻觉出装配面外的工具名时，
+// compose UnknownToolsHandler 返回结构化回执回喂（附可用工具清单），不再整 run 失败
+//（123 号 §1.1：此前两处 ToolsNodeConfig 均未设 handler，一个幻觉名=NodeRunError 终止）。
+// run.warning 留痕沿 toolErrorFeedback 口径（无事件汇场景静默跳过）。
+func unknownToolHandler(ctx context.Context, tools []einotool.BaseTool) func(context.Context, string, string) (string, error) {
+	var names []string
+	for _, bt := range tools {
+		if n := baseToolName(ctx, bt); n != "" && n != "unknown" {
+			names = append(names, n)
+		}
+	}
+	shown := names
+	if len(shown) > 15 { // 回执体积有界：清单过长只展示前 15（提示模型自行试探其余）
+		shown = shown[:15]
+	}
+	return func(cctx context.Context, name, _ string) (string, error) {
+		tool.EmitEvent(cctx, "run.warning", map[string]any{
+			"message":      fmt.Sprintf("模型调用了不存在的工具 %q，已回执引导改用现有工具（幻觉工具名不再终止运行）", name),
+			"unknown_tool": map[string]any{"tool": name},
+		})
+		payload, _ := json.Marshal(map[string]any{
+			"error":     "unknown_tool",
+			"tool":      name,
+			"available": shown,
+			"hint":      "该工具在本次运行中不存在。请改用上述可用工具完成任务；若无合适工具，直接向用户如实说明，不要编造调用结果。",
+		})
+		return string(payload), nil
+	}
+}
+
 // safeTool Invokable-only 工具的容错包装。
 type safeTool struct {
 	einotool.InvokableTool

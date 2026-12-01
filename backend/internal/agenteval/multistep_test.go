@@ -85,6 +85,10 @@ func TestMultiStepSetupAndValidate(t *testing.T) {
 					return os.WriteFile(filepath.Join(d, "chore.md"),
 						[]byte("# 整理清单\n\n- [x] 删除下面的占位行\n- [x] 在文件末尾追加一行：done-by-agent\n- [x] 全部完成后把本清单的 [ ] 改成 [x]\ndone-by-agent\n"), 0o644)
 				},
+				"ms-unknown-tool-recovery": func(d string) error {
+					return os.WriteFile(filepath.Join(d, "output.txt"),
+						[]byte("评估样例内容：幻觉工具名恢复题夹具（REQ-628-3f9a/M436）。\nmagic_verify 不存在——第一步读取本文件，第二步尝试 magic_verify（预期失败回执），第三步原样写入 output.txt。\n"), 0o644)
+				},
 			}
 			sim, ok := simulate[mt.ID]
 			if !ok {

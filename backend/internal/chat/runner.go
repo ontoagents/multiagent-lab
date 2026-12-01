@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cloudwego/eino/adk"
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 
@@ -30,11 +31,13 @@ import (
 type Service struct {
 	// assembleOverride 单测钩子（REQ-558 暂停恢复测试直注 stub 模型；生产恒 nil 走 Assembler.Assemble）
 	assembleOverride func(ctx context.Context, agent *store.Agent, conv *store.Conversation) (*BuildResult, error)
-	Store            *store.Store
-	Assembler        *Assembler
-	KB               KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
-	Runtime          runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
-	Inference        *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
+	// WrapUpModel 迭代上限收尾模型缝（REQ-628-3f9a/M436②：单测注入桩；生产恒 nil 走 buildModel 同连接）
+	WrapUpModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
+	Store       *store.Store
+	Assembler   *Assembler
+	KB          KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
+	Runtime     runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
+	Inference   *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
 	// Companion REQ-170 P2「KG 检索源并入」：伴生图检索源（nil=未接入）。
 	// companion 包已依赖 chat，经接口反转注入避免包环（api 装配层接线）。
 	Companion CompanionSource
@@ -635,6 +638,22 @@ func (s *Service) runFinalize(ctx context.Context, rc *runConsumer, conv *store.
 	case rc.paused:
 		// REQ-558/M365：pause 安全点挂起（对称 interrupted；pause_state 已由 OnAgentEvents 落库）
 		s.emitAndRecord(ctx, conv, runID, newEvent("run.finished", runID, finishData("paused")), emit)
+	case rc.maxIterHit:
+		// REQ-628-3f9a/M436②：迭代上限优雅收尾——一次无工具收尾调用给出阶段结论
+		//（部分产物已由函数头部 rc.buf 落库；收尾文本独立成 assistant 消息可溯源）。
+		// 边界：该路径不走 verify_on_stop/不变量检查（degraded completion 非 completed 语义）；
+		// 收尾失败回落 run.error 原语义（不吞错）。
+		if !s.wrapUpAfterMaxIter(ctx, rc, conv, agent, runID, emit, finishData) {
+			limit := 0
+			if rc.rt != nil {
+				limit = rc.rt.MaxIteration
+			}
+			msg := fmt.Sprintf("已达最大迭代次数上限（%d），且收尾调用失败", limit)
+			s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{
+				"code": "run_failed", "message": msg, "elapsed_ms": time.Since(start).Milliseconds(),
+			}), emit)
+			res.Error = msg
+		}
 	default:
 		// REQ-202 ③ verify_on_stop 背压：验证命令失败不标记 completed（verify_failed + 事件透出输出）
 		if agent != nil && agent.VerifyCommand != "" {
@@ -1068,6 +1087,7 @@ type runConsumer struct {
 	curAgent      *agentRef                 // REQ-557：当前成员可变引用（tool 层事件 approval.*/hook.denied 归属注入——WithEventSink ctx 键同款模式）
 	lastAgent     string
 	paused        bool // REQ-558/M365：pause 安全点挂起（终态 run.finished reason=paused）
+	maxIterHit    bool // REQ-628-3f9a/M436②：迭代上限优雅收尾标记（runFinalize 发一次无工具收尾调用；终态 reason=max_iterations）
 }
 
 // newRunConsumer 构造事件消费者（Run 与 Resume 共用；闭包绑定自身状态）。
@@ -1179,6 +1199,9 @@ func (rc *runConsumer) consume(iter *adk.AsyncIterator[*adk.AgentEvent]) {
 			var ce *adk.CancelError
 			if errors.Is(ev.Err, context.Canceled) || errors.As(ev.Err, &ce) {
 				rc.stopped = true
+			} else if errors.Is(ev.Err, adk.ErrExceedMaxIterations) {
+				// REQ-628-3f9a/M436②：迭代上限→优雅收尾标记（runFinalize 发无工具收尾调用）
+				rc.maxIterHit = true
 			} else {
 				rc.runErr = humanizeRunErr(ev.Err.Error(), rc.lastFinish)
 			}
@@ -1215,6 +1238,9 @@ func (rc *runConsumer) consume(iter *adk.AsyncIterator[*adk.AgentEvent]) {
 				if err != nil {
 					if errors.Is(err, context.Canceled) {
 						rc.stopped = true
+					} else if errors.Is(err, adk.ErrExceedMaxIterations) {
+						// REQ-628-3f9a/M436②：迭代上限→优雅收尾标记（runFinalize 发无工具收尾调用）
+						rc.maxIterHit = true
 					} else {
 						rc.runErr = humanizeRunErr(err.Error(), rc.lastFinish)
 					}

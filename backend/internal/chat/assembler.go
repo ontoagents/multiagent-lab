@@ -1101,7 +1101,11 @@ func (a *Assembler) assemblePlanExecute(ctx context.Context, coord *store.Agent,
 	executor, err := planexecute.NewExecutor(ctx, &planexecute.ExecutorConfig{
 		Model: em,
 		ToolsConfig: adk.ToolsConfig{
-			ToolsNodeConfig:    compose.ToolsNodeConfig{Tools: etb.Tools},
+			ToolsNodeConfig: compose.ToolsNodeConfig{
+				Tools: etb.Tools,
+				// REQ-628-3f9a/M436①：未知工具名回执回喂（与 newChatModelAgent 同口径）
+				UnknownToolsHandler: unknownToolHandler(ctx, etb.Tools),
+			},
 			EmitInternalEvents: true,
 		},
 		MaxIterations: normalizeMaxIter(exec.MaxIteration),
@@ -1943,7 +1947,11 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 		Model:         cm,
 		MaxIterations: normalizeMaxIter(maxIter),
 		ToolsConfig: adk.ToolsConfig{
-			ToolsNodeConfig: compose.ToolsNodeConfig{Tools: tools},
+			ToolsNodeConfig: compose.ToolsNodeConfig{
+				Tools: tools,
+				// REQ-628-3f9a/M436①：未知工具名回执回喂（幻觉工具名不再整 run 失败）
+				UnknownToolsHandler: unknownToolHandler(ctx, tools),
+			},
 			// agent_as_tool / transfer 模式下内层 Agent 事件流出（subagent 事件时间线，M4）
 			EmitInternalEvents: true,
 		},

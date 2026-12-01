@@ -74,6 +74,7 @@ harness = 模型之外「怎么把事做安全、做扎实」的一层。五层�
 | 工具失败容错回喂（执行失败不炸 run——错误转结构化 JSON tool result 回喂〔hint 含截断调参指引〕+run.warning 留痕；中断类〔审批/ask_human〕与 context.Canceled 原样透传保挂起/停止语义；流式工具保 StreamableTool 断言、调用期与流中途错误同口径；沿 REQ-319 A1 委派降级先例推广到全部工具；TodoCard 超长清单限高+折叠同轮） | 报障迭代 2026-10-20 | — | ✅ | chat 单测 6 组+UI headless 10/10 smoke/toolerr-iter/ |
 | 工具事件契约规范单点（chat/toolevents.go NormalizeExternalToolEvent 挂 external.go adaptEmit——外部三适配器 name/args 历史键归一为进程内同形 tool_name/arguments〔不留旧键别名〕+三适配器 tool_call_id 透传；外部后端工具调用自此计入轨迹面板配对与 agenteval 轨迹断言——T1「零工具调用」测量假象根治面之一） | REQ-627-2881① | M435-2881 | ✅（2026-12-01 A/B/C 批首件；规范化 8 例单测） | chat/inference/agenteval 三包绿 |
 | agenteval 多步任务集+度量护栏（7 题夹具集〔testdata/multistep/，Setup 幂等装配 ms-\<id\>/ 子目录+Validate 确定性文件校验〕+Task.MinToolCalls≥3 硬断言〔min_tools 判定〕+FileCheck 一票否决〔确定性校验优先于 Judge〕+AGENTEVAL_SET=seed\|multistep\|all/AGENTEVAL_WORKDIR/Judge 超时 120s 默认〔治 judge 挂死 600s〕+t1-ab.sh 泛化 B 臂可选；补齐前真机基线待凭证窗口——20 号 4.298） | REQ-627-2881②③ | M435-2881 | ✅（2026-12-01） | agenteval 单测 5 组+三包绿 |
+| 未知工具名回执回喂（两处 ToolsNodeConfig 设 compose UnknownToolsHandler〔newChatModelAgent+plan_execute 执行器〕——幻觉工具名返回 {unknown_tool+available≤15+hint} 结构化回执回喂+run.warning 留痕，不再 NodeRunError 终止整 run；多步集 ms-unknown-tool-recovery 题=确定触发回执路径的回归位） | REQ-628-3f9a① | M436-3f9a | ✅（2026-12-01） | chat 单测 TestUnknownToolReceipt |
 | 执行期超时统一入口+连接器周期探测 | 51 号 W6 | — | ⏳ 需求池观察条目 | — |
 
 ## 二.5 体检结论归档（51 号 → 指针）
