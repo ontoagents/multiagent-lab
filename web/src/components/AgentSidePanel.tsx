@@ -1332,6 +1332,16 @@ function AgentConfigForm({
                   >
                     <Input allowClear disabled={isBuiltin || isExternalBackend} placeholder="如 go build ./...（空=不验证）" />
                   </Form.Item>
+                  {/* REQ-630-041f/M438：主机命令执行显式开关（默认关；**非沙箱**——风险说明在 tooltip，开启路径可见） */}
+                  <Form.Item
+                    name="host_exec"
+                    label="主机命令执行"
+                    className="item-inline"
+                    valuePropName="checked"
+                    tooltip={isBuiltin ? '内置助手不开放主机命令执行' : isExternalBackend ? '由外部 harness 自治，平台侧开关不生效' : '开启后装配 run_command 与 job_output/job_status/job_kill（宿主机直接执行——非沙箱隔离；仅绑定目录内，danger/all 审批逐调用+cmdGuard 危险命令拦截；退出码作数据返回、超时转后台、输出完整落盘）。默认关，请仅在信任本机环境的任务开启。'}
+                  >
+                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || isExternalBackend} />
+                  </Form.Item>
                   {sec('工具调用人工审批')}
                   <Form.Item
                     name="tool_approval"

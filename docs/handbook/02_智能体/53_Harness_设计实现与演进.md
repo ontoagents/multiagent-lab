@@ -76,6 +76,7 @@ harness = 模型之外「怎么把事做安全、做扎实」的一层。五层�
 | agenteval 多步任务集+度量护栏（7 题夹具集〔testdata/multistep/，Setup 幂等装配 ms-\<id\>/ 子目录+Validate 确定性文件校验〕+Task.MinToolCalls≥3 硬断言〔min_tools 判定〕+FileCheck 一票否决〔确定性校验优先于 Judge〕+AGENTEVAL_SET=seed\|multistep\|all/AGENTEVAL_WORKDIR/Judge 超时 120s 默认〔治 judge 挂死 600s〕+t1-ab.sh 泛化 B 臂可选；补齐前真机基线待凭证窗口——20 号 4.298） | REQ-627-2881②③ | M435-2881 | ✅（2026-12-01） | agenteval 单测 5 组+三包绿 |
 | 未知工具名回执回喂（两处 ToolsNodeConfig 设 compose UnknownToolsHandler〔newChatModelAgent+plan_execute 执行器〕——幻觉工具名返回 {unknown_tool+available≤15+hint} 结构化回执回喂+run.warning 留痕，不再 NodeRunError 终止整 run；多步集 ms-unknown-tool-recovery 题=确定触发回执路径的回归位） | REQ-628-3f9a① | M436-3f9a | ✅（2026-12-01） | chat 单测 TestUnknownToolReceipt |
 | 文件编辑与读取基础件（edit_file 字面精确编辑〔唯一匹配/多命中 line_hint 回执零写入/replace_all/写类 danger 档〕+read_file 行分页〔offset/limit ≤2000 行且 ≤50KB+续读提示，work_dir 与项目两形态〕+grep 250 命中跳 dist+glob 1000；实现取舍=自研薄原语非 Eino filesystem——审批/hooks 管线同构优先，123 号 §4.3④ 如实） | REQ-629-178f | M437-178f | ✅（2026-12-01） | tool 包单测 6 组 |
+| 主机命令执行（显式开关）——run_command 进程内形态〔agent.host_exec 默认关+绑定目录+审批 danger/all 三前置；120s/600s；退出码数据化 [exit code: N]；保尾 64000+完整落盘 .ontoagents/jobs/；超时 124 转后台；shell 自适应 sh-c·cmd /C〕+job_output/job_status/job_kill 后台三工具〔进程内存态 lost 如实〕+装配双形态 switch〔沙箱世界零变化；主机形态非沙箱诚实 warning〕+进程组助手 tool 包复刻；**不是沙箱不宣称隔离**（开关+审批+cmdGuard 兜底） | REQ-630-041f | M438-041f | ✅（2026-12-01） | 迁移 091+tool 单测 5 组+chat 装配闸 |
 | 执行期超时统一入口+连接器周期探测 | 51 号 W6 | — | ⏳ 需求池观察条目 | — |
 
 ## 二.5 体检结论归档（51 号 → 指针）

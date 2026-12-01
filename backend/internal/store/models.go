@@ -68,6 +68,10 @@ type Agent struct {
 	// 开启时会话挂载本体时装配层并入 facade 13 件扩展工具（spec CRUD/校验/CQ 基准）；
 	// 原 6 查询工具挂载即并入的既有语义不变。写类 upsert/delete 入 danger 档审批。
 	OntoOps bool `json:"onto_ops"`
+	// REQ-630-041f/M438：主机命令执行显式开关（false=关〔缺省，存量零变化〕| true=进程内
+	// 装配 run_command/job_* 四工具）。**不是沙箱**：仅开关+绑定目录+审批 danger/all 三前置+
+	// cmdGuard 兜底；沙箱执行世界（SANDBOX_EXEC_WORLD）既有口径完全不受本开关影响。
+	HostExec bool `json:"host_exec"`
 	// REQ-452/M248：备援模型连接清单（JSON 数组）——主连接持续失败时按序切换
 	// （adk ModelFailoverConfig；空数组=不启用，存量零回归）。切换即 run.warning 诚实标注。
 	ModelFailoverConnIDs []string `json:"model_failover_conn_ids"`

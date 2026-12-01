@@ -1649,15 +1649,19 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 			tb.SourceOf[mk.name] = "builtin"
 		}
 	}
-	// 5.55) run_command：三前置（沙箱世界/绑定目录/审批档）
-	if tool.SandboxExecWorld() {
-		execRoot := a.resolveWorkRoot(sc, ag)
-		execApproval := ag.ToolApproval
-		if sc.ToolApprovalOverride == "on" {
-			execApproval = "all"
-		} else if sc.ToolApprovalOverride == "off" {
-			execApproval = ""
-		}
+	// 5.55) run_command：三前置（沙箱世界/绑定目录/审批档）。
+	// REQ-630-041f/M438：沙箱世界口径完全不变；世界外新增主机形态——agent.host_exec 显式开关
+	// （默认关）+绑定目录+审批 danger/all 同样三前置；**主机形态不是沙箱**（开关+审批+cmdGuard
+	// 兜底，不宣称隔离），装配时 run.warning 诚实标注形态。
+	execRoot := a.resolveWorkRoot(sc, ag)
+	execApproval := ag.ToolApproval
+	if sc.ToolApprovalOverride == "on" {
+		execApproval = "all"
+	} else if sc.ToolApprovalOverride == "off" {
+		execApproval = ""
+	}
+	switch {
+	case tool.SandboxExecWorld():
 		switch {
 		case execRoot == "":
 			tb.Warnings = append(tb.Warnings, "run_command 未装配：work_dir 未配置（三前置之绑定目录缺失）")
@@ -1668,6 +1672,40 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 				if _, dup := tb.SourceOf["run_command"]; !dup {
 					tb.Tools = append(tb.Tools, bt)
 					tb.SourceOf["run_command"] = "builtin"
+				}
+			} else {
+				tb.Warnings = append(tb.Warnings, "run_command 工具实例化失败: "+rerr.Error())
+			}
+		}
+	case ag.HostExec: // 主机形态（REQ-630）
+		switch {
+		case execRoot == "":
+			tb.Warnings = append(tb.Warnings, "run_command 未装配：work_dir 未配置（主机执行需绑定目录）")
+		case execApproval != "danger" && execApproval != "all":
+			tb.Warnings = append(tb.Warnings, "run_command 未装配：审批档未启用（主机执行需 danger/all）")
+		default:
+			if bt, rerr := tool.NewRunCommandTool(tool.RunCommandDeps{WorkDir: execRoot, HostExec: true}); rerr == nil {
+				if _, dup := tb.SourceOf["run_command"]; !dup {
+					tb.Tools = append(tb.Tools, bt)
+					tb.SourceOf["run_command"] = "builtin"
+					tb.Warnings = append(tb.Warnings, "主机命令执行已启用（host_exec）——run_command 在宿主机直接执行（非沙箱），danger/all 档逐调用审批+cmdGuard 兜底")
+					for _, jt := range []struct {
+						name string
+						new  func() (einotool.BaseTool, error)
+					}{
+						{"job_output", tool.NewJobOutputTool},
+						{"job_status", tool.NewJobStatusTool},
+						{"job_kill", tool.NewJobKillTool},
+					} {
+						if jtbt, jerr := jt.new(); jerr == nil {
+							if _, jdup := tb.SourceOf[jt.name]; !jdup {
+								tb.Tools = append(tb.Tools, jtbt)
+								tb.SourceOf[jt.name] = "builtin"
+							}
+						} else {
+							tb.Warnings = append(tb.Warnings, jt.name+" 工具实例化失败: "+jerr.Error())
+						}
+					}
 				}
 			} else {
 				tb.Warnings = append(tb.Warnings, "run_command 工具实例化失败: "+rerr.Error())

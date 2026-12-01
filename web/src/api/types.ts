@@ -62,6 +62,9 @@ export interface Agent {
   /** REQ-366/M164：本体操作工具能力开关（false=关 | true=开启）——开启时挂载本体的会话
    *  装配自动并入 facade 13 件扩展工具（spec CRUD/校验/CQ 基准）；写类入 danger 档审批 */
   onto_ops?: boolean
+  /** REQ-630-041f/M438：主机命令执行显式开关（false=关〔默认，存量零变化〕| true=进程内装配
+   *  run_command/job_* 四工具）——**非沙箱**：仅开关+绑定目录+审批 danger/all 三前置+cmdGuard 兜底 */
+  host_exec?: boolean
   created_at: string
   updated_at: string
 }
