@@ -65,6 +65,8 @@ export interface Agent {
   /** REQ-630-041f/M438：主机命令执行显式开关（false=关〔默认，存量零变化〕| true=进程内装配
    *  run_command/job_* 四工具）——**非沙箱**：仅开关+绑定目录+审批 danger/all 三前置+cmdGuard 兜底 */
   host_exec?: boolean
+  /** REQ-632-98e1/M440：平台基础 harness 提示词开关（缺省开——系统提示词前置平台内置四段；false=回归存量） */
+  use_base_prompt?: boolean
   created_at: string
   updated_at: string
 }

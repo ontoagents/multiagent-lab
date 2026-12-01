@@ -72,6 +72,10 @@ type Agent struct {
 	// 装配 run_command/job_* 四工具）。**不是沙箱**：仅开关+绑定目录+审批 danger/all 三前置+
 	// cmdGuard 兜底；沙箱执行世界（SANDBOX_EXEC_WORLD）既有口径完全不受本开关影响。
 	HostExec bool `json:"host_exec"`
+	// REQ-632-98e1/M440：平台基础 harness 提示词开关（nil=缺省开〔迁移 093 与三态缺省〕）；
+	// false=关闭回归存量。AGENTS.md 链不依赖本开关。三态指针——API create/update 缺省
+	// 字段不得写成关闭（bool 零值语义与「默认开」冲突，沿 Temperature/MaxTokens 指针先例）。
+	UseBasePrompt *bool `json:"use_base_prompt"`
 	// REQ-452/M248：备援模型连接清单（JSON 数组）——主连接持续失败时按序切换
 	// （adk ModelFailoverConfig；空数组=不启用，存量零回归）。切换即 run.warning 诚实标注。
 	ModelFailoverConnIDs []string `json:"model_failover_conn_ids"`
@@ -317,3 +321,6 @@ type ModelConnection struct {
 	// 支撑「供应商 → 多模型」语义：Key 归属供应商，组内模型连接经此共享同一密文。
 	CopyKeyFrom string `json:"copy_key_from,omitempty"`
 }
+
+// BasePromptOn REQ-632-98e1/M440：基础提示词开关语义（nil=缺省开）。
+func (a *Agent) BasePromptOn() bool { return a.UseBasePrompt == nil || *a.UseBasePrompt }

@@ -1342,6 +1342,16 @@ function AgentConfigForm({
                   >
                     <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || isExternalBackend} />
                   </Form.Item>
+                  {/* REQ-632-98e1/M440：平台基础 harness 提示词开关（缺省开——instructionSegments source=base_prompt 可见） */}
+                  <Form.Item
+                    name="use_base_prompt"
+                    label="平台基础提示词"
+                    className="item-inline"
+                    valuePropName="checked"
+                    tooltip={isBuiltin ? '内置助手固定带平台基础提示词' : '系统提示词前置平台内置四段（环境/工具纪律/输出纪律/平台资产入口，带版本号）——装配透镜 source=base_prompt 可见；关闭回归存量（用户指令逐字不变）。AGENTS.md 项目指令不受本开关影响。'}
+                  >
+                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin} />
+                  </Form.Item>
                   {sec('工具调用人工审批')}
                   <Form.Item
                     name="tool_approval"

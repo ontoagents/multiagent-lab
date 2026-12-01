@@ -1912,6 +1912,9 @@ func ontoOpsDiscipline(ag *store.Agent) string {
 // 并给出绑定目录的绝对路径（与工具根解析同一归一化规则）。
 func (a *Assembler) composeInstructionWithScope(ag *store.Agent, sc assembleScope) string {
 	inst := a.composeInstruction(ag)
+	// REQ-632-98e1/M440：基础 harness 提示词前置（agent.use_base_prompt 默认开）+ AGENTS.md 链
+	// （绑定目录内 AGENTS.md，65536 字节预算）——用户指令逐字保留其后
+	inst = applyBasePromptAndAgentsMD(ag, inst, a.resolveWorkRoot(sc, ag))
 	// REQ-360/M161：对话建本体能力开关 on 时注入内置纪律段（source=onchat，单 Agent/协调者/成员三路径共用）
 	inst += onchatDiscipline(ag)
 	// REQ-366/M164：本体操作能力开关 on 时注入内置纪律段（source=onto_ops，三路径共用）
@@ -2267,6 +2270,8 @@ func instructionSegments(inst string) []map[string]any {
 	}
 	marks := make([]mark, 0, 5)
 	for _, h := range []struct{ source, head string }{
+		{"base_prompt", "\n# 平台执行约定（平台内置 " + basePromptVersion + "）"}, // REQ-632-98e1/M440
+		{"agentsmd", "\n# 项目指令（AGENTS.md）"},
 		{"skills", "\n# 启用技能（正文按需加载）"},
 		{"project_dir", "\n# 项目本地目录"},
 		{"ontology_guide", "\n# 本体运行方案指引"},
