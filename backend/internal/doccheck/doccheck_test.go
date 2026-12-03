@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const repoRoot = "../../../"
@@ -471,6 +472,42 @@ func TestHandbookStructure(t *testing.T) {
 }
 
 // parseFrontmatter 解析 md 文件头部 `---` 包围的 key: value 块（缺块返回空 map）。
+// TestLedgerRowBudget ⑩（2026-12-03 账本行预算——纪律 8/10「详录单源＋行预算」增补的机制化）：
+// ①01/02/18 迭代表行（`| v版本 | 日期 |…`）自 2026-12-04（生效日；存量与生效日前行豁免，不做一次性巨 diff）
+// 起长度 ≤200 rune——超出内容属详录（需求叙事=01 批节、验证=20 号、过程=commit message），账本行只放
+// 「一句话＋REQ/M＋指针」；②19 号任意单行 ≤2000 rune（统计链滚动保留近 10 条事件，更早沿革迁 18 号
+// 迭代表附录）。20 号为验证详录正源，不设行预算（体量按年切仓治理，docsize.sh 阈值提醒）。
+func TestLedgerRowBudget(t *testing.T) {
+	const cutoff = "2026-12-04"
+	const budget = 200
+	for _, doc := range []string{
+		"docs/01_智能体_需求文档_PRD.md",
+		"docs/02_智能体_技术方案设计.md",
+		"docs/18_REQ编号注册表.md",
+	} {
+		for i, line := range strings.Split(readRepo(t, doc), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "| v") {
+				continue
+			}
+			cells := strings.Split(trimmed, "|")
+			if len(cells) < 3 {
+				continue
+			}
+			date := strings.TrimSpace(cells[2])
+			if date >= cutoff && utf8.RuneCountInString(line) > budget {
+				t.Errorf("%s:%d 迭代表行 %d rune 超预算 %d（自 %s 生效）——详录写批节/20 号/commit，行内只留一句话＋REQ/M＋指针",
+					doc, i+1, utf8.RuneCountInString(line), budget, cutoff)
+			}
+		}
+	}
+	for i, line := range strings.Split(readRepo(t, "docs/19_REQ状态索引.md"), "\n") {
+		if n := utf8.RuneCountInString(line); n > 2000 {
+			t.Errorf("docs/19_REQ状态索引.md:%d 行 %d rune 超上限 2000——统计链滚动保留近 10 条，更早沿革迁 18 号迭代表附录", i+1, n)
+		}
+	}
+}
+
 func parseFrontmatter(text string) map[string]string {
 	fields := map[string]string{}
 	lines := strings.Split(text, "\n")
