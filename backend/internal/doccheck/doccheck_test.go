@@ -378,10 +378,11 @@ func TestConflictMarkerResidue(t *testing.T) {
 
 // handbookDirs docs/handbook 七个子区（REQ-570 四区收敛，2026-11-01）。
 var handbookDirs = []string{
-	"01_整体设计", "02_智能体", "03_项目", "04_本体", "05_知识库", "06_技能", "07_设置",
+	"01_整体设计", "02_智能体", "03_工作方式类", "04_本体", "05_知识库", "06_技能", "07_设置",
 }
 
-// handbookCanonicalDocs 24 档现状档（清单权威=113 号 §5.1；批次 1 frontmatter 四字段基线）。
+// handbookCanonicalDocs 25 档现状档（113 号 §5.1 清单＋2026-12-03 工作方式类重组：03 区更名并
+// 建模块子目录、新增 00_工作方式类 区导读；批次 1 frontmatter 四字段基线）。
 var handbookCanonicalDocs = []string{
 	"01_整体设计/00_整体设计.md",
 	"01_整体设计/16_部署与运行.md",
@@ -394,8 +395,9 @@ var handbookCanonicalDocs = []string{
 	"02_智能体/54_Context_设计实现与演进.md",
 	"02_智能体/55_Loop_设计实现与演进.md",
 	"02_智能体/56_Graph_设计实现与演进.md",
-	"03_项目/00_项目模块.md",
-	"03_项目/01_工作区.md",
+	"03_工作方式类/00_工作方式类.md",
+	"03_工作方式类/01_项目/00_项目模块.md",
+	"03_工作方式类/02_工作区/01_工作区.md",
 	"04_本体/00_本体模块.md",
 	"04_本体/01_学习中心.md",
 	"04_本体/02_构建.md",
@@ -411,9 +413,9 @@ var handbookCanonicalDocs = []string{
 
 // TestHandbookStructure ⑦（2026-11-01 四区收敛 REQ-570 批次 1.5）：docs/handbook 结构项——
 // **只查结构、不查内容一致性**（113 号 §3.7 口径收窄拍板）：①7 个子区目录与其 00 导读在位；
-// ②24 档现状档 frontmatter 四字段 module/topic/desc/synced 非空且 synced 为 YYYY-MM-DD
-// （README 豁免——handbook/README.md 不带 frontmatter）；③全档数下限 25（24 现状档+README，
-// 92 号/01_知识库 等新增档允许增长、不允许塌缩）。
+	// ②25 档现状档 frontmatter 四字段 module/topic/desc/synced 非空且 synced 为 YYYY-MM-DD
+	// （README 豁免——handbook/README.md 不带 frontmatter）；③全档数下限 25（现状档递归计数+README，
+	// 2026-12-03 起递归含模块子目录〔03_工作方式类/01_项目、02_工作区〕；新增档允许增长、不允许塌缩）。
 func TestHandbookStructure(t *testing.T) {
 	// ①七子区与 00 导读在位
 	for _, d := range handbookDirs {
@@ -445,25 +447,26 @@ func TestHandbookStructure(t *testing.T) {
 			t.Errorf("docs/handbook/%s synced 应为 YYYY-MM-DD：%q", rel, fields["synced"])
 		}
 	}
-	// ③全档数下限：README + 24 现状档（子区一层扁平结构，新增档只增不减）
+	// ③全档数下限：README + 现状档（2026-12-03 起递归计数含模块子目录；新增档只增不减）
 	readme, err := os.Stat(filepath.Join(repoRoot, "docs/handbook", "README.md"))
 	if err != nil || readme.IsDir() {
 		t.Errorf("docs/handbook/README.md 缺失（豁免 frontmatter 但档案必须在位）")
 	}
 	count := 1 // README.md
 	for _, d := range handbookDirs {
-		entries, err := os.ReadDir(filepath.Join(repoRoot, "docs/handbook", d))
-		if err != nil {
-			continue // ① 已 Fatal
-		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+		root := filepath.Join(repoRoot, "docs/handbook", d)
+		_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return nil // ① 已对目录在位做过 Fatal
+			}
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
 				count++
 			}
-		}
+			return nil
+		})
 	}
 	if count < 25 {
-		t.Errorf("docs/handbook 档数 %d 低于下限 25（24 现状档+README）——疑似现状档误删", count)
+		t.Errorf("docs/handbook 档数 %d 低于下限 25（现状档递归计数+README）——疑似现状档误删", count)
 	}
 }
 
