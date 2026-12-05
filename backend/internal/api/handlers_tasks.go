@@ -63,9 +63,6 @@ type taskReq struct {
 	Start         bool     `json:"start"`
 }
 
-// teamTaskNotRunnable 团队任务的运行（负责人=项目的会话绑定与协调者自动回喂）随 REQ-640 交付。
-const teamTaskNotRunnable = "团队任务的运行随 REQ-640 交付，当前仅支持智能体任务启动"
-
 // normalizeTaskWorkDir 任务工作目录入库前归一化（~ 展开 / Windows 盘符归一，沿 normalizeProjectLocalDir
 // 同口径）：空=未填（用智能体默认目录）；归一化后仍非绝对路径 → 400。
 func normalizeTaskWorkDir(dir string) (string, error) {
@@ -88,11 +85,6 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	workDir, err := normalizeTaskWorkDir(req.WorkDir)
 	if err != nil {
 		writeErr(w, err)
-		return
-	}
-	// 建即跑的启动失败校验前置到建任务之前（不让「任务已建但起不来」半途而废）
-	if req.Start && req.AssigneeType == store.AssigneeProject {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": teamTaskNotRunnable})
 		return
 	}
 	created, err := s.Store.CreateTask(&store.Task{

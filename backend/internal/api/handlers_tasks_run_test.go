@@ -95,15 +95,24 @@ func TestTaskRunAPI(t *testing.T) {
 		return got.Status, got.WaitingKind
 	}
 
-	// ① 建即跑的前置校验：团队任务 400 且不建任务；相对路径目录 400
-	if code, _, _ := do("POST", "/api/tasks", map[string]any{"engineering_id": eng.ID, "title": "团队", "assignee_type": "project", "assignee_id": proj.ID, "start": true}); code != 400 {
-		t.Fatalf("建即跑团队任务应 400: %d", code)
+	// ① 建即跑的前置校验：无成员团队的团队任务 400（REQ-640 起团队任务可运行——运行目标解析失败
+	// 仍 400，任务停在 todo 不悬置「进行中」）；相对路径目录 400
+	if code, body, _ := do("POST", "/api/tasks", map[string]any{"engineering_id": eng.ID, "title": "团队", "assignee_type": "project", "assignee_id": proj.ID, "start": true}); code != 400 {
+		t.Fatalf("建即跑团队任务（无成员）应 400: %d body=%s", code, body)
 	}
 	if code, _, _ := do("POST", "/api/tasks", map[string]any{"engineering_id": eng.ID, "title": "x", "work_dir": "relative/dir"}); code != 400 {
 		t.Fatalf("相对路径目录应 400: %d", code)
 	}
-	if code, _, got := do("GET", "/api/tasks?engineering_id="+eng.ID, nil); code != 200 || len(arr(got)) != 0 {
-		t.Fatalf("前置校验失败不应留下任务: %d %v", code, got)
+	if code, _, got := do("GET", "/api/tasks?engineering_id="+eng.ID, nil); code != 200 || len(arr(got)) != 1 {
+		t.Fatalf("团队任务应已建（todo 悬置已避免）: %d %v", code, got)
+	} else if obj(arr(got)[0])["status"] != "todo" {
+		t.Fatalf("解析失败任务应停在 todo: %v", obj(arr(got)[0]))
+	} else {
+		// 清掉占位任务再进后续用例
+		tid := obj(arr(got)[0])["id"].(string)
+		if code, _, _ := do("DELETE", "/api/tasks/"+tid, nil); code != 200 {
+			t.Fatalf("占位任务清理应 200: %d", code)
+		}
 	}
 
 	// ② 建任务（不启动）→ 详情回执：未启动无会话，工程与生效目录就位
@@ -158,12 +167,20 @@ func TestTaskRunAPI(t *testing.T) {
 		t.Fatalf("状态记录失真: %+v", logs)
 	}
 
-	// ④ 会话列表：智能体任务会话默认隐藏，include_task_bound=true 可见
-	if code, _, got := do("GET", "/api/conversations", nil); code != 200 || len(arr(got)) != 0 {
-		t.Fatalf("任务会话默认不应出现在列表: %d %v", code, got)
+	// ④ 会话列表：智能体任务会话默认隐藏，include_task_bound=true 可见；
+	// 团队任务会话（scope=project，①无成员启动尝试的遗留）不受 D11 影响，照常可见
+	if code, _, got := do("GET", "/api/conversations", nil); code != 200 {
+		t.Fatalf("会话列表应 200: %d", code)
+	} else {
+		for _, c := range arr(got) {
+			m := obj(c)
+			if m["scope"] == "agent" && m["task_id"] != nil {
+				t.Fatalf("智能体任务会话默认不应出现在列表（D11）: %v", m)
+			}
+		}
 	}
-	if code, _, got := do("GET", "/api/conversations?include_task_bound=true", nil); code != 200 || len(arr(got)) != 1 {
-		t.Fatalf("显式包含应可见: %d %v", code, got)
+	if code, _, got := do("GET", "/api/conversations?include_task_bound=true", nil); code != 200 || len(arr(got)) != 2 {
+		t.Fatalf("显式包含应可见（智能体任务会话＋团队任务会话）: %d %v", code, got)
 	}
 
 	// ⑤ 详情回执（已启动）：会话随详情返回，记忆作用域=工程

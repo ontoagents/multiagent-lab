@@ -40,9 +40,12 @@ type DelegateManager struct {
 	StartRun func(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID, input string) (string, error)
 	// StopRun 停止某会话进行中的运行（生产=chat.Service.Stop；测试=桩可空）。
 	StopRun func(conversationID string) bool
+	// OnParentIdle REQ-640-e9c6/M448-e9c6：父会话名下委派全部到终态时回调（协调者自动回喂的
+	// 触发点——api 侧按回喂四规则校验后发起协调者运行）。生产装配一次、运行期只读；nil=不回调。
+	OnParentIdle func(parentConversationID string)
 
-	mu    sync.Mutex
-	live  map[string]func() // delegateID → 打断钩子（cancel 当前轮 ctx）
+	mu   sync.Mutex
+	live map[string]func() // delegateID → 打断钩子（cancel 当前轮 ctx）
 }
 
 // NewDelegateManager 构造。
@@ -145,6 +148,7 @@ func (m *DelegateManager) runLoop(delegateID string, child *store.Conversation, 
 		})
 		// 收束判定：无新插话即结束；有插话 → 续跑轮（插话在循环头取走）
 		if !steered {
+			m.notifyParentIdle(m.parentOf(delegateID))
 			return
 		}
 		m.emitDelegateEvent(m.parentOf(delegateID), runID, "steered", map[string]any{
@@ -164,6 +168,49 @@ func (m *DelegateManager) finish(delegateID string, child *store.Conversation, s
 	m.emitDelegateEvent(d.ParentConversationID, d.RunID, status, map[string]any{
 		"delegate_id": delegateID, "member": d.MemberName, "result_head": digest, "error": msg,
 	})
+	m.notifyParentIdle(d.ParentConversationID)
+}
+
+// notifyParentIdle 父会话空闲回调（回调自身规则在 api 侧，此处只兜 panic）。
+func (m *DelegateManager) notifyParentIdle(parentConvID string) {
+	if parentConvID == "" || m.OnParentIdle == nil {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[delegate] parent idle 回调 panic（已兜）: %v", r)
+		}
+	}()
+	m.OnParentIdle(parentConvID)
+}
+
+// StopAllForParent 停掉父会话名下全部运行中委派（REQ-640-e9c6：取消/停止任务时连带停委派）。
+// 返回停止的委派数（live 取消走 runLoop 收尾归 stopped；无 live 钩子则 StopRun 子会话并落档）。
+func (m *DelegateManager) StopAllForParent(parentConvID string) int {
+	ds, err := m.Store.ListDelegatesByParent(parentConvID)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, d := range ds {
+		if d.Status != "running" {
+			continue
+		}
+		m.mu.Lock()
+		cancel := m.live[d.ID]
+		delete(m.live, d.ID)
+		m.mu.Unlock()
+		if cancel != nil {
+			cancel() // runLoop 收尾 finish 归 stopped（留档可冷恢复）
+			n++
+			continue
+		}
+		if m.StopRun != nil && m.StopRun(d.ChildConversationID) {
+			_ = m.Store.UpdateDelegateStatus(d.ID, "stopped", "", "所属任务停止")
+			n++
+		}
+	}
+	return n
 }
 
 // parentOf 委派归属父会话（事件投递用；查不到返回空串跳过）。

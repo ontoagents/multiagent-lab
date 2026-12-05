@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Breadcrumb, Button, Dropdown, Splitter, Typography } from 'antd'
 import { DownOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Conversation, Project, Engineering } from '../api/types'
+import type { Agent, Conversation, Project, Engineering, Task } from '../api/types'
 import { useUI } from '../store/ui'
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember } from '../lib/layout'
 import { pushRecent } from '../lib/recent' // REQ-616-aa64/M424-aa64 A7（121 号 R3）
@@ -30,6 +30,7 @@ export default function ProjectsPage() {
   const [convs, setConvs] = useState<Conversation[]>([])
   // 归属 chip 名称解析（REQ-614-9fb4 R1②：⌂ 工程《X》chip——清单拉取失败静默=chip 回落显 id）
   const [workspaces, setEngineerings] = useState<Engineering[]>([])
+  const [tasks, setTasks] = useState<Task[]>([]) // REQ-640：项目页任务徽标标题解析
   // REQ-536/M390 现场恢复：选中项目进 sessionStorage（eino.project.active）
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
     try {
@@ -119,6 +120,7 @@ export default function ProjectsPage() {
     api.listConversations().then(setConvs).catch(() => setConvs([]))
     // REQ-614-9fb4 R1②：归属 chip 名称解析清单（全量；失败静默=chip 回落显 id）
     api.listEngineerings().then(setEngineerings).catch(() => setEngineerings([]))
+    api.listTasks({ top: false }).then(setTasks).catch(() => setTasks([]))
   }
 
   useEffect(reload, [dataVersion])
@@ -184,6 +186,7 @@ export default function ProjectsPage() {
           agents={[]}
           projects={projects}
           engineerings={workspaces}
+          tasks={tasks}
           conversations={convs}
           activeAgentId={null}
           activeProjectId={activeProjectId}

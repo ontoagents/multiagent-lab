@@ -208,6 +208,9 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	taskObs := chat.NewTaskRunObserver(st)
 	chatSvc.RunObservers = append(chatSvc.RunObservers, taskObs)
 	taskObs.ReconcileOnStart()
+	// REQ-640-e9c6/M448-e9c6：协调者自动回喂——父会话名下委派全部到终态时按回喂四规则校验并发起
+	// 协调者运行（仅任务绑定会话启用 D7，存量零变化）
+	s.Delegates.OnParentIdle = s.wakeTaskCoordinator
 	// REQ-387/M183：A2A 任务启动对账——悬挂 working 标 failed（重启中断诚实报错重新委派）
 	if n, err := st.MarkOrphanA2ATasks(); err == nil && n > 0 {
 		log.Printf("[a2a] 启动对账：%d 条悬挂任务标 failed（重启中断，可重新委派）", n)

@@ -37,3 +37,14 @@ export function gotoConversation(conv: Pick<Conversation, 'id' | 'scope'> & Part
     setPage('agents')
   }
 }
+
+/** REQ-638-cf06/M446-cf06 §6 深链：打开任务详情（工程页挂载消费 eino.focus.task）。
+ *  项目页任务徽标（REQ-640）、侧栏「等你」入口等跨模块跳任务统一走此协议。 */
+export function gotoTask(taskId: string) {
+  const setPage = useUI.getState().setPage
+  try {
+    sessionStorage.setItem('eino.focus.task', taskId)
+  } catch { /* 配额满静默 */ }
+  setPage('engineerings')
+  window.dispatchEvent(new CustomEvent('eino:goto.task'))
+}

@@ -9,7 +9,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Engineering, KnowledgeBase, RuntimeProfile, Task, TaskDeliverable, TaskDetailResp, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Task, TaskDeliverable, TaskDetailResp, TaskStatus, TaskTimelineItem } from '../api/types'
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -133,7 +133,9 @@ export default function EngineeringPage() {
   }
   const [panelView, setPanelView] = useState<EngineeringPanelView>('config')
 
+  const [projects, setProjects] = useState<Project[]>([])
   const reload = () => {
+    api.listProjects().then(setProjects).catch(() => setProjects([]))
     api.listEngineerings().then((ws) => {
       setEngineerings(ws)
       setLoadErr(null)
@@ -185,7 +187,7 @@ export default function EngineeringPage() {
   }
 
   /** 一句话建任务（TaskBoard 快捷建提交）：负责人缺省=工程默认智能体；「问一句」=auto＋建即跑 */
-  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; workDir?: string; auto?: boolean }) => {
+  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean }) => {
     if (!activeEngineering) {
       showToast('先在左侧选择一个工程，再建任务', 'err')
       return
@@ -196,7 +198,7 @@ export default function EngineeringPage() {
         title,
         acceptance: opts.acceptance ?? [],
         assignee_id: opts.assigneeId || undefined,
-        assignee_type: 'agent',
+        assignee_type: opts.assigneeType ?? 'agent',
         confirm_mode: opts.auto ? 'auto' : 'manual',
         work_dir: opts.workDir || '',
       })
@@ -308,6 +310,7 @@ export default function EngineeringPage() {
                 taskId={activeTask.id}
                 agents={agents}
                 engineerings={engineerings}
+                projects={projects}
                 dataVersion={dataVersion}
                 launchTask={launchTask}
                 onChanged={() => {
@@ -328,6 +331,7 @@ export default function EngineeringPage() {
                     eng={activeEngineering}
                     tasks={engTasks}
                     agents={agents}
+                    projects={projects}
                     agentName={agentName}
                     statusFilter={statusFilter}
                     onStatusFilter={setStatusFilter}
@@ -471,6 +475,7 @@ function DeliverableCard({
 function TaskCard({
   task,
   agentName,
+  projectName,
   onOpen,
   onLaunch,
   onStop,
@@ -479,6 +484,7 @@ function TaskCard({
 }: {
   task: Task
   agentName: (id: string) => string
+  projectName: (id: string) => string
   onOpen: () => void
   onLaunch: () => void
   onStop: () => void
@@ -511,7 +517,7 @@ function TaskCard({
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
         <Typography.Text type="secondary" style={{ fontSize: 11, marginRight: 'auto' }}>
-          {task.assignee_type === 'agent' ? `@ ${agentName(task.assignee_id)}` : '团队'}
+          {task.assignee_type === 'agent' ? `@ ${agentName(task.assignee_id)}` : `团队《${projectName(task.assignee_id)}》`}
         </Typography.Text>
         {task.status === 'todo' && (
           <>
@@ -542,6 +548,7 @@ function TaskBoard({
   eng,
   tasks,
   agents,
+  projects,
   agentName,
   statusFilter,
   onStatusFilter,
@@ -557,6 +564,8 @@ function TaskBoard({
   eng: Engineering
   tasks: Task[]
   agents: Agent[]
+  /** 团队负责人候选（REQ-640：负责人可选项目——跨工程全部项目可选） */
+  projects: Project[]
   agentName: (id: string) => string
   statusFilter: TaskStatus | null
   onStatusFilter: (s: TaskStatus | null) => void
@@ -565,7 +574,7 @@ function TaskBoard({
   kw: string
   onKw: (v: string) => void
   onOpenTask: (id: string) => void
-  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; workDir?: string; auto?: boolean }) => void
+  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean }) => void
   launchTask: (taskId: string, onDone?: () => void) => { abort: () => void; done: Promise<void> }
   onChanged: () => void
 }) {
@@ -575,6 +584,7 @@ function TaskBoard({
   const [auto, setAuto] = useState(false)
   const [acceptanceText, setAcceptanceText] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
+  const [assigneeType, setAssigneeType] = useState<'agent' | 'project'>('agent')
   const [workDir, setWorkDir] = useState('')
   const [creating, setCreating] = useState(false)
   const inputRef = useRef<InputRef>(null)
@@ -590,6 +600,7 @@ function TaskBoard({
       await onQuickCreate(t, {
         acceptance: acceptanceText.split('\n').map((s) => s.trim()).filter(Boolean),
         assigneeId,
+        assigneeType,
         workDir,
         auto,
       })
@@ -646,6 +657,7 @@ function TaskBoard({
     })
   }
 
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
   const kwTrim = kw.trim().toLowerCase()
   const visible = tasks.filter((t) => {
     if (t.status === 'cancelled') return false // 已取消不占看板列（详情可查证）
@@ -703,8 +715,16 @@ function TaskBoard({
                 allowClear
                 placeholder="负责人（缺省=工程默认智能体）"
                 value={assigneeId || undefined}
-                onChange={(v) => setAssigneeId(v ?? '')}
-                options={agents.map((a) => ({ value: a.id, label: a.is_builtin ? `${a.name}（内置）` : a.name }))}
+                onChange={(v) => {
+                  setAssigneeId(v ?? '')
+                  // 选中的是项目 → 负责人类型=团队（REQ-640：执行环境来自该项目，D8）
+                  setAssigneeType(projects.some((p) => p.id === v) ? 'project' : 'agent')
+                }}
+                options={[
+                  ...agents.map((a) => ({ value: a.id, label: a.is_builtin ? `${a.name}（内置）` : a.name })),
+                  // REQ-640：负责人=项目（团队）——跨工程全部项目可选；执行环境来自该项目（D8）
+                  ...projects.map((p) => ({ value: p.id, label: `团队《${p.name}》` })),
+                ]}
                 data-testid="eng-task-quick-assignee"
               />
               <Input
@@ -775,6 +795,7 @@ function TaskBoard({
                       key={t.id}
                       task={t}
                       agentName={agentName}
+                      projectName={projectName}
                       onOpen={() => onOpenTask(t.id)}
                       onLaunch={() => launchTask(t.id)}
                       onStop={() => doStop(t)}
@@ -799,6 +820,7 @@ function TaskDetail({
   taskId,
   agents,
   engineerings,
+  projects,
   dataVersion,
   launchTask,
   onChanged,
@@ -807,6 +829,7 @@ function TaskDetail({
   taskId: string
   agents: Agent[]
   engineerings: Engineering[]
+  projects: Project[]
   /** 页面数据版本（任务详情启动运行后状态由钩子异步回执——bumpData 即随轮刷新，不等用户动作） */
   dataVersion: number
   launchTask: (taskId: string, onDone?: () => void) => { abort: () => void; done: Promise<void> }
@@ -823,6 +846,7 @@ function TaskDetail({
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectText, setRejectText] = useState('')
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id
+  const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
 
   const load = () => {
     api.getTask(taskId).then(setDetail).catch((e) => showToast(e.message, 'err'))
@@ -896,9 +920,14 @@ function TaskDetail({
             </div>
           )}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            负责人：{t.assignee_type === 'agent' ? agentName(t.assignee_id) : '团队（项目）'} · 工程：{engName}
+            负责人：{t.assignee_type === 'agent' ? agentName(t.assignee_id) : `团队《${projectName(t.assignee_id)}》`} · 工程：{engName}
             {t.confirm_mode === 'auto' ? ' · 问一句（免确认）' : ''}
           </Typography.Text>
+          {t.assignee_type === 'project' && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              执行环境来自团队《{projectName(t.assignee_id)}》（成员/协调者/项目绑定目录；项目归属工程则继承其默认值）
+            </Typography.Text>
+          )}
           <div style={{ fontSize: 12, color: 'var(--c-ink-2)', background: 'var(--c-bg-soft, #f6f7fb)', borderRadius: 8, padding: '8px 10px' }} data-testid="task-context">
             <div style={{ fontWeight: 600, marginBottom: 4 }}>本次执行上下文</div>
             <div>生效目录：{detail.context.work_dir_effective || '（智能体默认目录）'}</div>
@@ -978,6 +1007,11 @@ function TaskDetail({
                         {it.run_id ? ` · run ${it.run_id.slice(0, 8)}` : ''}
                         {it.run.started_at ? ` · ${it.run.started_at.slice(0, 19).replace('T', ' ')}` : ''}
                       </Typography.Text>
+                      {(it.run.members ?? []).length > 0 && (
+                        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 2 }} data-testid={`timeline-members-${it.run_id}`}>
+                          成员分工：{(it.run.members ?? []).map((m) => `${m.agent} ${m.total_tokens}t`).join(' · ')}
+                        </Typography.Text>
+                      )}
                     </span>
                   )}
                   {it.kind === 'deliverable' && it.deliverable && (

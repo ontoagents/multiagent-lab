@@ -268,6 +268,8 @@ export interface Conversation {
   /** REQ-548/M355 工程归属（REQ-638-cf06 T3 wire 键自 workspace_id 切换；NULL=无归属；删工程 SET NULL）。
    *  非空且 scope=agent = 任务绑定会话（智能体页隐藏，D11） */
   engineering_id?: string | null
+  /** 任务反向指针（REQ-636/637；非空=任务绑定会话——运行联动与项目页任务徽标依据） */
+  task_id?: string | null
   title: string
   kb_id: string | null
   enable_kb: boolean
@@ -890,13 +892,14 @@ export interface TaskTimelineItem {
   run_id?: string
   status?: TaskStatusLog
   comment?: TaskComment
-  /** 运行卡（REQ-639：run.started→终态聚合） */
+  /** 运行卡（REQ-639：run.started→终态聚合；REQ-640：members=团队委派链成员分工） */
   run?: {
     started_at: string
     finished_at?: string
     reason?: string
     elapsed_ms?: number
     total_tokens?: number
+    members?: { agent: string; total_tokens: number }[]
   }
   deliverable?: TaskDeliverable
 }

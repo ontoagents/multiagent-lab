@@ -22,36 +22,46 @@ func (s *Server) resolveRunTarget(r *http.Request) (*store.Conversation, *store.
 	if err != nil {
 		return nil, nil, "", err
 	}
+	agent, projectName, err := s.runTargetAgent(conv)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return conv, agent, projectName, nil
+}
+
+// runTargetAgent 会话→运行智能体解析（REQ-640-e9c6/M448-e9c6 起任务运行的团队分支复用：
+// 项目会话取协调者，缺省第一个成员）。
+func (s *Server) runTargetAgent(conv *store.Conversation) (*store.Agent, string, error) {
 	if conv.Scope == "agent" {
 		if conv.AgentID == nil {
-			return nil, nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to an agent"}
+			return nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to an agent"}
 		}
 		agent, err := s.Store.GetAgent(*conv.AgentID)
 		if err != nil {
-			return nil, nil, "", err
+			return nil, "", err
 		}
-		return conv, agent, "", nil
+		return agent, "", nil
 	}
 	// 项目会话：解析运行成员——主智能体优先，缺省取第一个成员
 	if conv.ProjectID == nil || *conv.ProjectID == "" {
-		return nil, nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to a project"}
+		return nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to a project"}
 	}
 	p, err := s.Store.GetProject(*conv.ProjectID)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, "", err
 	}
 	agentID := p.Coordinator
 	if agentID == "" && len(p.AgentIDs) > 0 {
 		agentID = p.AgentIDs[0]
 	}
 	if agentID == "" {
-		return nil, nil, "", &store.HTTPError{Status: 400, Msg: "项目还没有成员智能体，请先在项目配置中添加成员"}
+		return nil, "", &store.HTTPError{Status: 400, Msg: "项目还没有成员智能体，请先在项目配置中添加成员"}
 	}
 	agent, err := s.Store.GetAgent(agentID)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, "", err
 	}
-	return conv, agent, p.Name, nil
+	return agent, p.Name, nil
 }
 
 // resolveMentionTargets REQ-623/M433：@ 点名目标解析——结构化 mention_agent_ids 优先

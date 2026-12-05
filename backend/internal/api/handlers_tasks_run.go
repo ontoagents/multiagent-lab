@@ -82,7 +82,9 @@ func (s *Server) startTask(w http.ResponseWriter, r *http.Request) {
 // ensureTaskConversation 取任务的绑定会话（124 号 §4.3 D2：任务与执行会话一对一）——首次启动创建并
 // 绑定；绑定会话已被删除则重建（历史随会话删除——用户操作）。同任务的并发启动以先绑上者为准。
 // 智能体任务：scope=agent，agent_id=负责人，engineering_id=任务所属工程，标题=任务标题；创建时继承
-// 工程默认（CreateConversation 写时复制）。
+// 工程默认（CreateConversation 写时复制）。团队任务（REQ-640-e9c6/M448-e9c6）：scope=project，
+// project_id=负责人项目，标题=任务标题；**不强带任务所属工程默认**（D8——会话归属互斥，项目保留
+// 会话形式；项目归属工程则照旧转发默认值，CreateConversation 既有逻辑）。
 func (s *Server) ensureTaskConversation(task *store.Task) (*store.Conversation, error) {
 	if task.ConversationID != "" {
 		conv, err := s.Store.GetConversation(task.ConversationID)
@@ -102,9 +104,17 @@ func (s *Server) ensureTaskConversation(task *store.Task) (*store.Conversation, 
 			return conv, nil
 		}
 	}
-	conv, err := s.Store.CreateConversation(&store.Conversation{
-		Scope: "agent", AgentID: &task.AssigneeID, EngineeringID: &task.EngineeringID, Title: task.Title,
-	})
+	var conv *store.Conversation
+	var err error
+	if task.AssigneeType == store.AssigneeProject {
+		conv, err = s.Store.CreateConversation(&store.Conversation{
+			Scope: "project", ProjectID: &task.AssigneeID, Title: task.Title,
+		})
+	} else {
+		conv, err = s.Store.CreateConversation(&store.Conversation{
+			Scope: "agent", AgentID: &task.AssigneeID, EngineeringID: &task.EngineeringID, Title: task.Title,
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -137,11 +147,14 @@ func (s *Server) launchTask(w http.ResponseWriter, task *store.Task, p taskLaunc
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "任务已取消——不能再发起运行"})
 		return
 	}
-	if task.AssigneeType != store.AssigneeAgent {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": teamTaskNotRunnable})
+	conv, err := s.ensureTaskConversation(task)
+	if err != nil {
+		writeErr(w, err)
 		return
 	}
-	conv, err := s.ensureTaskConversation(task)
+	// 运行目标先解析（智能体任务=负责人；团队任务=项目协调者，REQ-640-e9c6/M448-e9c6）——
+	// 失败在写状态机之前 400（任务停在 todo，不留「进行中却起不来」的悬置态）
+	agent, _, err := s.runTargetAgent(conv)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -170,21 +183,12 @@ func (s *Server) launchTask(w http.ResponseWriter, task *store.Task, p taskLaunc
 			input = taskResumeInstruction // 会话已有历史（停止后重启）：续跑口吻
 		}
 	}
-	s.streamTaskRun(w, task, conv, runID, input, p.debug, p.debugPersist)
+	s.streamTaskRun(w, task, conv, agent, runID, input, p.debug, p.debugPersist)
 }
 
 // streamTaskRun 任务运行的 SSE 段（与 runConversation 同管线）：meta → 发起运行（暂停会话走续跑）→
-// 运行前失败补记 run.error → 收尾四钩子。
-func (s *Server) streamTaskRun(w http.ResponseWriter, task *store.Task, conv *store.Conversation, runID, input string, debug int, debugPersist bool) {
-	if conv.AgentID == nil {
-		writeErr(w, &store.HTTPError{Status: http.StatusBadRequest, Msg: "任务会话未绑定智能体"})
-		return
-	}
-	agent, err := s.Store.GetAgent(*conv.AgentID)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
+// 运行前失败补记 run.error → 收尾四钩子。agent 由 launchTask 预解析（团队任务=项目协调者）。
+func (s *Server) streamTaskRun(w http.ResponseWriter, task *store.Task, conv *store.Conversation, agent *store.Agent, runID, input string, debug int, debugPersist bool) {
 	agent = chat.ApplyConversationModelOverride(conv, agent) // REQ-291：会话级模型覆盖
 	sr, err := newSSERun(w)
 	if err != nil {
@@ -251,10 +255,6 @@ func (s *Server) commentTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, c)
-		return
-	}
-	if task.AssigneeType != store.AssigneeAgent {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": teamTaskNotRunnable})
 		return
 	}
 	if task.Status == store.TaskDone || task.Status == store.TaskCancelled {
@@ -354,8 +354,9 @@ func (s *Server) rejectTask(w http.ResponseWriter, r *http.Request) {
 	s.launchTask(w, task, taskLaunch{event: store.EvUserReject, comment: req.Content, input: req.Content, debug: req.DebugLevel, debugPersist: req.DebugPersist})
 }
 
-// stopTask POST /api/tasks/{id}/stop——停止当前运行（无运行返回 stopped=false）。任务回「待开始」由
-// 运行终态事件经钩子落定（异步）——前端按 in_progress 轮询刷新。
+// stopTask POST /api/tasks/{id}/stop——停止当前运行与名下运行中的后台委派（REQ-640-e9c6：
+// 停任务连带停委派，stopped 留档可冷恢复）。任务回「待开始」由运行终态事件经钩子落定（异步）
+// ——前端按 in_progress 轮询刷新。
 func (s *Server) stopTask(w http.ResponseWriter, r *http.Request) {
 	task, err := s.Store.GetTask(r.PathValue("id"))
 	if err != nil {
@@ -365,6 +366,9 @@ func (s *Server) stopTask(w http.ResponseWriter, r *http.Request) {
 	stopped := false
 	if task.ConversationID != "" {
 		stopped = s.Chat.Stop(task.ConversationID)
+		if s.Delegates != nil {
+			s.Delegates.StopAllForParent(task.ConversationID)
+		}
 	}
 	latest, err := s.Store.GetTask(task.ID)
 	if err != nil {
@@ -374,8 +378,8 @@ func (s *Server) stopTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"stopped": stopped, "task": latest})
 }
 
-// cancelTask POST /api/tasks/{id}/cancel——取消任务（任意状态；幂等）：先停活跃运行再转已取消。
-// 停止产生的终态事件晚到时被已取消态吸收，不回退状态。
+// cancelTask POST /api/tasks/{id}/cancel——取消任务（任意状态；幂等）：先停活跃运行与名下后台委派
+// 再转已取消。停止产生的终态事件晚到时被已取消态吸收，不回退状态。
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	task, err := s.Store.GetTask(r.PathValue("id"))
 	if err != nil {
@@ -384,6 +388,9 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if task.ConversationID != "" {
 		s.Chat.Stop(task.ConversationID)
+		if s.Delegates != nil {
+			s.Delegates.StopAllForParent(task.ConversationID)
+		}
 	}
 	t, _, err := s.Store.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvUserCancel}, store.ActorUser, "")
 	if err != nil {
@@ -406,13 +413,21 @@ type taskTimelineItem struct {
 	Deliverable json.RawMessage      `json:"deliverable,omitempty"`
 }
 
-// taskRunCard 运行卡（绑定会话 run.started→终态聚合；124 号 §4.4：摘要、耗时、用量）。
+// taskRunCard 运行卡（绑定会话 run.started→终态聚合；124 号 §4.4：摘要、耗时、用量、成员分工）。
 type taskRunCard struct {
 	StartedAt  string `json:"started_at"`
 	FinishedAt string `json:"finished_at,omitempty"`
 	Reason     string `json:"reason,omitempty"` // completed/interrupted/stopped/paused/verify_failed/max_iterations/error
 	ElapsedMs  int64  `json:"elapsed_ms,omitempty"`
 	TotalToken int    `json:"total_tokens,omitempty"`
+	// Members 成员分工（REQ-557 usage_by_agent——团队任务协调者委派链的成员维度归因）
+	Members []TaskRunMember `json:"members,omitempty"`
+}
+
+// TaskRunMember 成员分工行。
+type TaskRunMember struct {
+	Agent       string `json:"agent"`
+	TotalTokens int    `json:"total_tokens"`
 }
 
 // taskTimeline GET /api/tasks/{id}/timeline——合并时间线，时间倒序（124 号 §4.4 四类条目：
@@ -511,6 +526,7 @@ func (s *Server) runCards(convID string) []timelineRunCard {
 					Usage     struct {
 						TotalTokens int `json:"total_tokens"`
 					} `json:"usage"`
+					Members []TaskRunMember `json:"usage_by_agent"`
 				}
 				var env struct {
 					Data struct {
@@ -519,10 +535,15 @@ func (s *Server) runCards(convID string) []timelineRunCard {
 						Usage     struct {
 							TotalTokens int `json:"total_tokens"`
 						} `json:"usage"`
+						Members []TaskRunMember `json:"usage_by_agent"`
 					} `json:"data"`
 				}
 				_ = json.Unmarshal([]byte(e.Data), &top)
 				_ = json.Unmarshal([]byte(e.Data), &env)
+				members := top.Members
+				if len(members) == 0 {
+					members = env.Data.Members
+				}
 				c.ElapsedMs = top.ElapsedMs
 				if c.ElapsedMs == 0 {
 					c.ElapsedMs = env.Data.ElapsedMs
@@ -531,6 +552,7 @@ func (s *Server) runCards(convID string) []timelineRunCard {
 				if c.TotalToken == 0 {
 					c.TotalToken = env.Data.Usage.TotalTokens
 				}
+				c.Members = members
 				if e.Type == "run.error" {
 					reasons[e.RunID] = "error"
 				} else {

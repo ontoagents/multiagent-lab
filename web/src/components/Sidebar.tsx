@@ -20,7 +20,7 @@ import { useUI } from '../store/ui'
 import { confirmAction } from '../lib/antd'
 import { CollapsedRail, SidebarCollapseButton, useSidebarCollapse } from '../lib/sidebar'
 import { getRecent, pushRecent, RECENT_EVENT, type RecentKind } from '../lib/recent' // REQ-616-aa64/M424-aa64 A7（121 号 R3）
-import { gotoConversation } from '../lib/deepLink' // REQ-616-aa64/M424-aa64 D1（121 号 R3）：跨模块命中分流打开
+import { gotoConversation, gotoTask } from '../lib/deepLink' // REQ-616-aa64/M424-aa64 D1（121 号 R3）：跨模块命中分流打开；REQ-640 任务徽标跳任务
 import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句单源——两模块空态落点；新句随 REQ-641 语义收口）
 import NameModal from './NameModal'
 
@@ -102,7 +102,8 @@ export default function Sidebar({
   projects: Project[]
   /** mode=engineering：工程节点清单（REQ-638-cf06）；mode=project：归属 chip 名称解析清单 */
   engineerings?: Engineering[]
-  /** mode=engineering：全部顶层任务（EngineeringPage 一次拉取传入——树按工程分组，免逐节点请求） */
+  /** mode=engineering：全部顶层任务（EngineeringPage 一次拉取传入——树按工程分组，免逐节点请求）；
+   *  mode=project：任务标题解析表（task_id→title，REQ-640 项目页「任务《标题》的执行」徽标） */
   tasks?: Task[]
   conversations: Conversation[]
   activeAgentId: string | null
@@ -158,6 +159,8 @@ export default function Sidebar({
     for (const c of conversations) m[c.id] = c.title
     return m
   }, [conversations])
+  // REQ-640：项目页任务徽标标题解析（tasks 清单按 task_id 查标题；未命中回落 id）
+  const taskTitleOf = (taskID: string) => tasks.find((t) => t.id === taskID)?.title ?? taskID
 
   // ---- REQ-616-aa64/M424-aa64 A7（121 号 R3）：⭐ 最近打开虚拟分组（项目模块树顶）----
   // 共用同一 lib/recent.ts（各自独立键）；REQ-622-9268/M432-9268：工程（原工作区）模块树退役本分组。
@@ -595,7 +598,22 @@ export default function Sidebar({
                         // （存量直挂经迁移 096 回落后此形态仅任务会话，而任务会话已从列表剔除（D11）——
                         // chip 保留为过渡，标注清理随 REQ-641）
                         label:
-                          mode === 'agent' && c.engineering_id ? (
+                          mode === 'project' && c.task_id ? (
+                            // REQ-640-e9c6/M448-e9c6 §4.6：项目页任务绑定会话「任务《标题》的执行」徽标
+                            // （点击跳工程页任务详情；stopPropagation 不触发行选中）
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title || '未命名对话'}</span>
+                              <button
+                                type="button"
+                                className="proj-ws-chip"
+                                data-testid={`proj-task-chip-${c.id}`}
+                                title={`任务《${taskTitleOf(c.task_id)}》的执行——点击到工程页打开任务`}
+                                onClick={(e) => { e.stopPropagation(); gotoTask(c.task_id!) }}
+                              >
+                                ▸ 任务《{taskTitleOf(c.task_id)}》
+                              </button>
+                            </span>
+                          ) : mode === 'agent' && c.engineering_id ? (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title || '未命名对话'}</span>
                               <button
