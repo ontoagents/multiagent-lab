@@ -11,8 +11,8 @@ import (
 
 // ---- Conversations ----
 
-// listConversations GET /api/conversations?scope=&agent_id=&project_id=&engineering_id=——会话列表。
-// 查询参 engineering_id 为正名（REQ-638-cf06 T3 wire 键切换）；workspace_id 作输入别名保留至 REQ-641。
+// listConversations GET /api/conversations?scope=&agent_id=&project_id=&engineering_id=——会话列表
+// （旧查询参 workspace_id 别名已随 REQ-641-0c2d 摘除）。
 // REQ-637-6740/D11：智能体任务会话默认不出现在列表（任务会话在智能体页隐藏，由任务详情「展开过程」
 // 承载）；include_task_bound=true 显式包含（定时续跑列表等需要全量会话的调用方）。团队任务会话
 // 是项目会话，照常显示。
@@ -22,7 +22,7 @@ func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 		Scope:            q.Get("scope"),
 		AgentID:          q.Get("agent_id"),
 		ProjectID:        q.Get("project_id"),
-		EngineeringID:    queryAlias(q, "engineering_id", "workspace_id"),
+		EngineeringID:    q.Get("engineering_id"),
 		ExcludeTaskBound: q.Get("include_task_bound") != "true",
 	})
 	if err != nil {
@@ -64,7 +64,7 @@ func (s *Server) getConversation(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateConversation(w http.ResponseWriter, r *http.Request) {
 	var c store.Conversation
-	if err := decodeJSONAlias(r, &c, wsKeyAlias); err != nil { // REQ-638-cf06 T3：旧键输入别名
+	if err := decodeJSON(r, &c); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -287,24 +287,3 @@ func (s *Server) searchMessages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"hits": hits})
 }
 
-// engineeringDirectDefaultsCount REQ-583/M398 第一小步：GET /api/engineerings/{id}/direct-defaults-count
-// → {total, stale}（零写操作——「区内 N 个直挂会话中 M 个仍为创建时默认值」作用范围提示数据源）。
-func (s *Server) engineeringDirectDefaultsCount(w http.ResponseWriter, r *http.Request) {
-	total, stale, err := s.Store.CountStaleDirectDefaults(r.PathValue("id"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": total, "stale": stale})
-}
-
-// applyEngineeringDefaultsDirect REQ-583/M398 第二小步：POST /api/engineerings/{id}/apply
-// 沿 REQ-550 applyProjectEngineering 同构（幂等；只覆写仍处创建时继承值的行；用户显式动作）。
-func (s *Server) applyEngineeringDefaultsDirect(w http.ResponseWriter, r *http.Request) {
-	n, err := s.Store.ApplyEngineeringDefaultsToDirectConversations(r.PathValue("id"))
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"updated": n})
-}

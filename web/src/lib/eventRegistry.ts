@@ -134,7 +134,7 @@ export function describeEvent(type: string, d: any): { text: string; err?: boole
       }
       // REQ-576/M391：工作区记忆来源单列（runner 发 count 非 hits——读错字段曾显「知识召回 · 0 条」假象）
       if (d?.source === 'memory') {
-        return { text: `🧠 工作区记忆 · ${typeof d?.count === 'number' ? d.count : 0} 条` }
+        return { text: `🧠 工程记忆 · ${typeof d?.count === 'number' ? d.count : 0} 条` }
       }
       const n = Array.isArray(d?.hits) ? d.hits.length : 0
       return { text: `📚 知识召回 · ${n} 条` }
@@ -230,7 +230,7 @@ export function injectSourceLabel(src?: string): string {
     case 'companion': return '伴生本体召回'
     case 'ontology_guide': return '本体方案指引'
     case 'project_dir': return '项目本地目录'
-    case 'memory': return '工作区记忆' // REQ-576：消英文裸词「memory」
+    case 'memory': return '工程记忆' // REQ-576 消裸词＋REQ-641 随模块更名「工程」
     default: return src || '其他来源'
   }
 }

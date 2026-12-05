@@ -2071,15 +2071,15 @@ func (s *Service) recallMemory(ctx context.Context, conv *store.Conversation, ag
 	}
 	mems, err := s.Store.AcceptedMemories(engID)
 	if err != nil {
-		s.emitAndRecord(ctx, conv, runID, newEvent("run.warning", runID, map[string]any{"message": "工作区记忆读取失败，本次未注入: " + err.Error()}), emit)
+		s.emitAndRecord(ctx, conv, runID, newEvent("run.warning", runID, map[string]any{"message": "工程记忆读取失败，本次未注入: " + err.Error()}), emit)
 		return histMsgs
 	}
 	if len(mems) == 0 {
 		return histMsgs
 	}
 	var b strings.Builder
-	// 注入句与来源标签里的「工作区」称谓有意保留到 REQ-641 文案收口（提示词文案属 T6——不随 T1 的代码改名走）
-	b.WriteString(fmt.Sprintf("以下是该工作区此前确认的记忆（%d 条，跨会话有效——回答时作为长期背景参考）：\n", len(mems)))
+	// REQ-641-0c2d T6：注入句称谓随模块更名「工程」（原「该工作区此前确认的记忆」）
+	b.WriteString(fmt.Sprintf("以下是该工程此前确认的记忆（%d 条，跨会话有效——回答时作为长期背景参考）：\n", len(mems)))
 	for _, m := range mems {
 		b.WriteString("- " + m.Content + "\n")
 	}
@@ -2229,7 +2229,7 @@ func injectSourceLabelCN(src string) string {
 	case "project_dir":
 		return "项目本地目录"
 	case "memory":
-		return "工作区记忆"
+		return "工程记忆"
 	default:
 		return src
 	}

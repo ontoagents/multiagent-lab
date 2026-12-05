@@ -99,7 +99,7 @@ export default function EngineeringSidePanel({
     refreshMemCandidates()
     if (!wsMemoryRefreshBound) {
       wsMemoryRefreshBound = true
-      window.addEventListener('ws-memory-refresh', refreshMemCandidates as EventListener)
+      window.addEventListener('eng-memory-refresh', refreshMemCandidates as EventListener)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineering.id])
@@ -486,7 +486,7 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
         </Button>
         {/* REQ-584/M399：删除前实时枚举名下资产 Modal（沿 REQ-507 两段流先例；CASCADE/SET NULL 语义零改动仅枚举不拦截） */}
         <Button danger size="small" loading={deleting} onClick={openDeleteModal} data-testid="eng-del-open">
-          删除工作区
+          删除工程
         </Button>
         <Modal
           open={delModalOpen}

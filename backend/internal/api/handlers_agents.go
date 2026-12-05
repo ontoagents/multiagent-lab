@@ -266,9 +266,8 @@ func (s *Server) deleteAgent(w http.ResponseWriter, r *http.Request) {
 // ---- Projects ----
 
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
-	// REQ-550/M357：engineering_id 过滤参（正名，REQ-638-cf06 T3 自 workspace_id 切换；旧键输入别名至 T6。
-// 工程侧板 projects 视图按归属列项目；缺省=全量不变）
-	if engID := queryAlias(r.URL.Query(), "engineering_id", "workspace_id"); engID != "" {
+	// REQ-550/M357：engineering_id 过滤参（归属过滤场景；缺省=全量不变。REQ-641 旧键别名已摘除）
+	if engID := r.URL.Query().Get("engineering_id"); engID != "" {
 		ps, err := s.Store.ListProjectsByEngineering(engID)
 		if err != nil {
 			writeErr(w, err)
@@ -293,7 +292,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	var p store.Project
-	if err := decodeJSONAlias(r, &p, wsKeyAlias); err != nil {
+	if err := decodeJSON(r, &p); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -329,7 +328,7 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 	var p store.Project
-	if err := decodeJSONAlias(r, &p, wsKeyAlias); err != nil {
+	if err := decodeJSON(r, &p); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -358,7 +357,7 @@ func (s *Server) setProjectEngineering(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		EngineeringID string `json:"engineering_id"`
 	}
-	if err := decodeJSONAlias(r, &body, map[string]string{"workspace_id": "engineering_id"}); err != nil {
+	if err := decodeJSON(r, &body); err != nil {
 		writeErr(w, err)
 		return
 	}

@@ -2,15 +2,12 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 
 	"errors"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -329,8 +326,7 @@ func (s *Server) routes() {
 	// Conversations
 	m.HandleFunc("GET /api/conversations", s.listConversations)
 	m.HandleFunc("POST /api/conversations", s.createConversation)
-	// 工程（原工作区，REQ-636-0ed0 更名）：实体/项目归属子路由/工程记忆——正名 /api/engineerings*，
-	// 旧路径 /api/workspaces* 过渡别名同函数挂载（REQ-641 摘除）
+	// 工程（原工作区，REQ-636-0ed0 更名；过渡别名与 REQ-583 追赶端点已随 REQ-641-0c2d T6 摘除）
 	s.registerEngineeringRoutes()
 	// REQ-636-0ed0/M444-0ed0：任务实体 CRUD；REQ-637-6740：运行联动端点（启动/评论/确认/打回/停止/取消/时间线）
 	s.registerTaskRoutes()
@@ -592,57 +588,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
-// wsKeyAlias 工程归属 wire 键的新旧映射（REQ-638-cf06 T3；旧键仅输入别名，REQ-641 摘除）。
-var wsKeyAlias = map[string]string{"workspace_id": "engineering_id"}
-
-// queryAlias 查询参取值（正名优先，旧键别名兜底）。
-func queryAlias(q url.Values, keys ...string) string {
-	for _, k := range keys {
-		if v := q.Get(k); v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 func decodeJSON(r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(v); err != nil {
-		return &store.HTTPError{Status: http.StatusBadRequest, Msg: "invalid JSON body: " + err.Error()}
-	}
-	return nil
-}
-
-// decodeJSONAlias REQ-638-cf06/M446-cf06 wire 键切换的输入别名通道：载荷解码前把旧键改写为新键
-// （新键优先——同载荷同时带两键时旧键被忽略）。更名面（conversation/project/notebook 的
-// engineering_id）随 T3 前端同一提交切换，旧键仅作输入别名保留到 REQ-641 摘除。
-func decodeJSONAlias(r *http.Request, v any, alias map[string]string) error {
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		return &store.HTTPError{Status: http.StatusBadRequest, Msg: "read request body: " + err.Error()}
-	}
-	if len(bytes.TrimSpace(data)) > 0 {
-		var m map[string]json.RawMessage
-		if err := json.Unmarshal(data, &m); err == nil {
-			changed := false
-			for old, neu := range alias {
-				if raw, ok := m[old]; ok {
-					if _, has := m[neu]; !has {
-						m[neu] = raw
-						changed = true
-					}
-					delete(m, old)
-				}
-			}
-			if changed {
-				data, err = json.Marshal(m)
-				if err != nil {
-					return &store.HTTPError{Status: http.StatusBadRequest, Msg: "invalid JSON body: " + err.Error()}
-				}
-			}
-		}
-	}
-	if err := json.Unmarshal(data, v); err != nil {
 		return &store.HTTPError{Status: http.StatusBadRequest, Msg: "invalid JSON body: " + err.Error()}
 	}
 	return nil

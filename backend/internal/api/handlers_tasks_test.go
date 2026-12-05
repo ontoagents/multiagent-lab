@@ -72,160 +72,91 @@ func arr(v any) []any {
 	return a
 }
 
-// TestEngineeringRoutesAliasDualPath 正名 /api/engineerings*、/api/projects/{id}/engineering* 与过渡
-// 别名 /api/workspaces*、/api/projects/{id}/workspace* 走同一组 handler：同资源读写互通、响应一致。
-func TestEngineeringRoutesAliasDualPath(t *testing.T) {
+// TestEngineeringRoutesCanonicalOnly REQ-641-0c2d/M449-0c2d T6：过渡别名与 REQ-583 直挂追赶
+// 端点已摘除——旧路径 404，正名路径全功能可用（响应一致性的历史断言随别名退役一并退役）。
+func TestEngineeringRoutesCanonicalOnly(t *testing.T) {
 	srv, mux := newEngineeringTaskAPIClient(t)
 	do := func(method, url string, body any) (int, string, any) {
 		return doJSON(t, mux, method, url, body)
 	}
 
-	// ① 建：正名与别名各建一个工程；响应结构一致（去掉易变字段后相同）
+	// ① 旧路径全族 404（摘除不留 301/重写——旧形态无消费方）
+	for _, path := range []string{
+		"/api/workspaces",
+		"/api/workspaces/nope",
+		"/api/workspaces/nope/memories",
+		"/api/workspaces/nope/direct-defaults-count",
+		"/api/projects/p1/workspace",
+		"/api/projects/p1/workspace/apply",
+	} {
+		for _, method := range []string{"GET", "POST"} {
+			code, _, _ := doRaw(t, mux, method, path, nil)
+			if code != 404 {
+				t.Fatalf("旧路径 %s %s 应 404（摘除不留别名）: %d", method, path, code)
+			}
+		}
+	}
+
+	// ② REQ-583 追赶端点（正名）404——直挂对话迁移 096 回落后无对象
+	if c1, _, _ := doRaw(t, mux, "GET", "/api/engineerings/e1/direct-defaults-count", nil); c1 != 404 {
+		t.Fatalf("583 count 正名应 404: %d", c1)
+	}
+	if c2, _, _ := doRaw(t, mux, "POST", "/api/engineerings/e1/apply", nil); c2 != 404 {
+		t.Fatalf("583 apply 正名应 404: %d", c2)
+	}
+
+	// ③ 正名路径全功能：建/单读/改/删 + 记忆 + 项目归属子路由（PUT 归属+apply 保留）+ 删除保护
 	code, _, a := do("POST", "/api/engineerings", map[string]any{"name": "甲工程"})
 	if code != 201 {
 		t.Fatalf("正名建工程应 201: %d", code)
 	}
-	code, _, b := do("POST", "/api/workspaces", map[string]any{"name": "乙工程"})
-	if code != 201 {
-		t.Fatalf("别名建工程应 201: %d", code)
+	e1 := obj(a)["id"].(string)
+	code, _, got := do("GET", "/api/engineerings/"+e1, nil)
+	if code != 200 || obj(got)["name"] != "甲工程" {
+		t.Fatalf("正名单读应 200: %d %v", code, got)
 	}
-	e1, e2 := obj(a)["id"].(string), obj(b)["id"].(string)
-	strip := func(m map[string]any) string {
-		for _, k := range []string{"id", "name", "created_at", "updated_at"} {
-			delete(m, k)
-		}
-		out, _ := json.Marshal(m)
-		return string(out)
-	}
-	if shapeA, shapeB := strip(obj(a)), strip(obj(b)); shapeA != shapeB {
-		t.Fatalf("正名与别名的建工程响应结构应一致: %s vs %s", shapeA, shapeB)
-	}
-	// 校验面同构：别名路径同样走 store 校验
-	if code, _, got := do("POST", "/api/workspaces", map[string]any{"name": ""}); code != 400 || obj(got)["error"] != "name required" {
-		t.Fatalf("别名建工程空名应 400: %d %v", code, got)
-	}
-
-	// ② 列表：两条路径同数据；行内带任务计数尾列与过渡计数列
-	var ids map[string]bool
-	for _, path := range []string{"/api/engineerings", "/api/workspaces"} {
-		code, _, got := do("GET", path, nil)
-		if code != 200 || len(arr(got)) != 2 {
-			t.Fatalf("%s 应 200 且 2 行: %d %v", path, code, got)
-		}
-		seen := map[string]bool{}
-		for _, row := range arr(got) {
-			seen[obj(row)["id"].(string)] = true
-			for _, k := range []string{"task_active_count", "task_waiting_count", "project_count", "conv_count"} {
-				if _, ok := obj(row)[k]; !ok {
-					t.Fatalf("%s 行应含计数尾列 %s: %v", path, k, row)
-				}
-			}
-		}
-		if ids != nil && (len(seen) != len(ids) || seen[e1] != ids[e1] || seen[e2] != ids[e2]) {
-			t.Fatalf("两条路径的列表应一致: %v vs %v", seen, ids)
-		}
-		ids = seen
-	}
-
-	// ③ 单读：同资源两条路径响应逐字节一致；不存在均 404
-	_, rawCanonical, _ := do("GET", "/api/engineerings/"+e1, nil)
-	_, rawAlias, _ := do("GET", "/api/workspaces/"+e1, nil)
-	if rawCanonical != rawAlias {
-		t.Fatalf("同资源两条路径单读应逐字节一致: %s vs %s", rawCanonical, rawAlias)
-	}
-	for _, path := range []string{"/api/engineerings/nope", "/api/workspaces/nope"} {
-		if code, _, _ := do("GET", path, nil); code != 404 {
-			t.Fatalf("%s 不存在应 404: %d", path, code)
+	for _, k := range []string{"task_active_count", "task_waiting_count", "project_count", "conv_count"} {
+		if _, ok := obj(got)[k]; !ok {
+			t.Fatalf("列表行应含计数尾列 %s: %v", k, got)
 		}
 	}
-
-	// ④ 更新互通：正名写、别名读得到；别名写、正名读得到
 	if code, _, _ := do("PUT", "/api/engineerings/"+e1, map[string]any{"name": "甲工程·改"}); code != 200 {
 		t.Fatalf("正名更新应 200: %d", code)
 	}
-	if code, _, got := do("GET", "/api/workspaces/"+e1, nil); code != 200 || obj(got)["name"] != "甲工程·改" {
-		t.Fatalf("别名应读到正名的写入: %d %v", code, got)
+	if code, _, got := do("GET", "/api/engineerings/"+e1, nil); code != 200 || obj(got)["name"] != "甲工程·改" {
+		t.Fatalf("更新应生效: %d %v", code, got)
 	}
-	if code, _, _ := do("PUT", "/api/workspaces/"+e2, map[string]any{"name": "乙工程·改"}); code != 200 {
-		t.Fatalf("别名更新应 200: %d", code)
-	}
-	if code, _, got := do("GET", "/api/engineerings/"+e2, nil); code != 200 || obj(got)["name"] != "乙工程·改" {
-		t.Fatalf("正名应读到别名的写入: %d %v", code, got)
-	}
-
-	// ⑤ 工程记忆：两条路径同资源读写互通
 	if code, _, _ := do("POST", "/api/engineerings/"+e1+"/memories", map[string]any{"content": "一条记忆"}); code != 201 {
 		t.Fatalf("正名建记忆应 201: %d", code)
 	}
-	if code, _, got := do("GET", "/api/workspaces/"+e1+"/memories", nil); code != 200 || len(arr(got)) != 1 {
-		t.Fatalf("别名应读到正名的记忆: %d %v", code, got)
+	if code, _, got := do("GET", "/api/engineerings/"+e1+"/memories", nil); code != 200 || len(arr(got)) != 1 {
+		t.Fatalf("正名读记忆应 200: %d %v", code, got)
 	}
-	if code, _, _ := do("POST", "/api/workspaces/"+e2+"/memories", map[string]any{"content": "另一条记忆"}); code != 201 {
-		t.Fatalf("别名建记忆应 201: %d", code)
-	}
-	if code, _, got := do("GET", "/api/engineerings/"+e2+"/memories", nil); code != 200 || len(arr(got)) != 1 {
-		t.Fatalf("正名应读到别名的记忆: %d %v", code, got)
-	}
-
-	// ⑥ 项目归属子路由：正名与别名改的是同一列（REQ-638-cf06 T3 wire 键切换：输出键 engineering_id，
-	// 旧键 workspace_id 仅输入别名——别名路径用旧键发送验证别名通道）
 	proj, err := srv.Store.CreateProject(&store.Project{Name: "团队"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/engineering", map[string]any{"engineering_id": e1}); code != 200 || obj(got)["engineering_id"] != e1 {
-		t.Fatalf("正名归属应 200: %d %v", code, got)
-	}
-	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/workspace", map[string]any{"workspace_id": e2}); code != 200 || obj(got)["engineering_id"] != e2 {
-		t.Fatalf("别名归属（旧键输入）应 200: %d %v", code, got)
-	}
-	if p, _ := srv.Store.GetProject(proj.ID); p.EngineeringID != e2 {
-		t.Fatalf("别名归属应落到同一列: %q", p.EngineeringID)
-	}
-	if code, _, _ := do("POST", "/api/projects/"+proj.ID+"/workspace/apply", nil); code != 200 {
-		t.Fatalf("别名应用到会话应 200: %d", code)
+		t.Fatalf("项目归属应 200: %d %v", code, got)
 	}
 	if code, _, got := do("POST", "/api/projects/"+proj.ID+"/engineering/apply", nil); code != 200 || obj(got)["updated"] != float64(0) {
-		t.Fatalf("正名应用到会话应 200 且幂等: %d %v", code, got)
+		t.Fatalf("项目层应用到会话应 200 且幂等: %d %v", code, got)
 	}
-
-	// ⑦ REQ-583 直挂追赶两端点：两条路径同数据
-	_, rc, _ := do("GET", "/api/engineerings/"+e1+"/direct-defaults-count", nil)
-	_, ra, _ := do("GET", "/api/workspaces/"+e1+"/direct-defaults-count", nil)
-	if rc != ra || !strings.Contains(rc, `"total":0`) {
-		t.Fatalf("count 两路径应一致: %s vs %s", rc, ra)
-	}
-	if code, _, _ := do("POST", "/api/workspaces/"+e1+"/apply", nil); code != 200 {
-		t.Fatalf("别名追赶应 200: %d", code)
-	}
-	if code, _, _ := do("POST", "/api/engineerings/"+e1+"/apply", nil); code != 200 {
-		t.Fatalf("正名追赶应 200: %d", code)
-	}
-
-	// ⑧ 删除互通：别名删、正名 404；反之亦然。有未完结任务 409 且带数量
 	task, err := srv.Store.CreateTask(&store.Task{EngineeringID: e1, Title: "未完结", AssigneeType: store.AssigneeProject, AssigneeID: proj.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/engineerings/" + e1, "/api/workspaces/" + e1} {
-		if code, _, got := do("DELETE", path, nil); code != 409 || !strings.Contains(obj(got)["error"].(string), "1 unfinished") {
-			t.Fatalf("%s 有未完结任务应 409: %d %v", path, code, got)
-		}
+	if code, _, got := do("DELETE", "/api/engineerings/"+e1, nil); code != 409 || !strings.Contains(obj(got)["error"].(string), "1 unfinished") {
+		t.Fatalf("有未完结任务删工程应 409: %d %v", code, got)
 	}
 	if _, _, err := srv.Store.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvUserCancel}, "user", ""); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := do("DELETE", "/api/workspaces/"+e1, nil); code != 200 {
-		t.Fatalf("别名删除应 200: %d", code)
+	if code, _, _ := do("DELETE", "/api/engineerings/"+e1, nil); code != 200 {
+		t.Fatalf("全完结后删除应 200: %d", code)
 	}
 	if code, _, _ := do("GET", "/api/engineerings/"+e1, nil); code != 404 {
-		t.Fatalf("别名删后正名应 404: %d", code)
-	}
-	if code, _, _ := do("DELETE", "/api/engineerings/"+e2, nil); code != 200 {
-		t.Fatalf("正名删除应 200: %d", code)
-	}
-	if code, _, _ := do("GET", "/api/workspaces/"+e2, nil); code != 404 {
-		t.Fatalf("正名删后别名应 404: %d", code)
+		t.Fatalf("删除后应 404: %d", code)
 	}
 }
 

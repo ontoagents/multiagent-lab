@@ -2,9 +2,9 @@ package api
 
 // REQ-548/M355 工程领域容器 REST（Q-24 分层批① M1a；106 号 §五）。
 // 五端点：GET/POST /api/engineerings、GET/PUT/DELETE /api/engineerings/{id}。
-// 工程仅承载创建时默认值（KB 库/本体方案/默认智能体）与对话归属，M1 无运行期语义。
-// REQ-636-0ed0/M444-0ed0（124 号 §4.7 D18）：路径自 /api/workspaces 更名，正名与过渡别名在
-// registerEngineeringRoutes 同函数挂载。wire 键已随 REQ-638-cf06 T3 切至 engineering_id（旧键仅输入别名，REQ-641 摘除）。
+// 工程承载创建时默认值（KB 库/本体方案/默认智能体）、任务（124 号）与记忆；任务运行随 REQ-637/640。
+// REQ-636-0ed0/M444-0ed0（D18）：路径自 /api/workspaces 更名；过渡别名与旧输入键随 REQ-641-0c2d
+// T6 本轮摘除（前端 T3 已切正名，迁移 096 后直挂对话回落，旧形态无消费方）。
 
 import (
 	"net/http"
@@ -12,9 +12,9 @@ import (
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 )
 
-// registerEngineeringRoutes 工程实体、项目归属子路由、工程记忆与 REQ-583 直挂追赶端点——正名
-// /api/engineerings* 与 /api/projects/{id}/engineering*。单列成函数便于「别名双路径」单测经真实
-// ServeMux 模式匹配覆盖（{id} 通配与精确模式的优先级由 mux 决定，直调 handler 测不到）。
+// registerEngineeringRoutes 工程实体、项目归属子路由与工程记忆——正名 /api/engineerings* 与
+// /api/projects/{id}/engineering*（过渡别名已随 REQ-641-0c2d T6 摘除；REQ-583 直挂追赶两端点
+// 同轮退役——迁移 096 后直挂对话回落智能体页，追赶无对象）。
 func (s *Server) registerEngineeringRoutes() {
 	m := s.Mux
 	m.HandleFunc("GET /api/engineerings", s.listEngineerings)
@@ -25,26 +25,9 @@ func (s *Server) registerEngineeringRoutes() {
 	// REQ-551/M358：工程记忆（Q-24 分层批④收官——候选确认+召回挂载；可审计口径）
 	m.HandleFunc("GET /api/engineerings/{id}/memories", s.listMemories)
 	m.HandleFunc("POST /api/engineerings/{id}/memories", s.createMemory)
-	// REQ-550/M357：项目归属工程（PUT 归属/解除+POST 应用到现有会话幂等批量）
+	// REQ-550/M357：项目归属工程（PUT 归属/解除+POST 应用到现有会话幂等批量——项目层转发保留）
 	m.HandleFunc("PUT /api/projects/{id}/engineering", s.setProjectEngineering)
 	m.HandleFunc("POST /api/projects/{id}/engineering/apply", s.applyProjectEngineering)
-	// REQ-583/M398：直挂会话默认值追赶（count 只读+显式追赶）——随直挂对话退役（REQ-641）
-	m.HandleFunc("GET /api/engineerings/{id}/direct-defaults-count", s.engineeringDirectDefaultsCount)
-	m.HandleFunc("POST /api/engineerings/{id}/apply", s.applyEngineeringDefaultsDirect)
-
-	// 过渡别名（REQ-636-0ed0 T1 落地，REQ-641-0c2d T6 摘除）：前端模块 T3 切换前仍调旧路径
-	// /api/workspaces* 与 /api/projects/{id}/workspace*——同一 handler 双挂，防批内前后端断裂。
-	m.HandleFunc("GET /api/workspaces", s.listEngineerings)
-	m.HandleFunc("POST /api/workspaces", s.createEngineering)
-	m.HandleFunc("GET /api/workspaces/{id}", s.getEngineering)
-	m.HandleFunc("PUT /api/workspaces/{id}", s.updateEngineering)
-	m.HandleFunc("DELETE /api/workspaces/{id}", s.deleteEngineering)
-	m.HandleFunc("GET /api/workspaces/{id}/memories", s.listMemories)
-	m.HandleFunc("POST /api/workspaces/{id}/memories", s.createMemory)
-	m.HandleFunc("PUT /api/projects/{id}/workspace", s.setProjectEngineering)
-	m.HandleFunc("POST /api/projects/{id}/workspace/apply", s.applyProjectEngineering)
-	m.HandleFunc("GET /api/workspaces/{id}/direct-defaults-count", s.engineeringDirectDefaultsCount)
-	m.HandleFunc("POST /api/workspaces/{id}/apply", s.applyEngineeringDefaultsDirect)
 }
 
 func (s *Server) listEngineerings(w http.ResponseWriter, r *http.Request) {

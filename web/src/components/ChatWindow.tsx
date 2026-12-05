@@ -1401,10 +1401,10 @@ export default function ChatWindow({
     let live = true
     const pull = () => api.listMemories(engIdForMem, 'candidate').then((r) => { if (live) setMemCandCount((r ?? []).length) }).catch(() => {})
     pull()
-    window.addEventListener('ws-memory-refresh', pull)
+    window.addEventListener('eng-memory-refresh', pull)
     return () => {
       live = false
-      window.removeEventListener('ws-memory-refresh', pull)
+      window.removeEventListener('eng-memory-refresh', pull)
     }
   }, [conversation.id, engIdForMem])
   const handleRunEvent = ({ event, data }: { event: string; data: any }) => {
@@ -1428,7 +1428,7 @@ export default function ChatWindow({
     // REQ-579/M394：记忆候选行动信号——candidates 事件记数；终态后广播侧板刷新 Badge
     if (event === 'memory.candidates' && typeof payload.count === 'number') setMemCandCount(payload.count)
     if (event === 'run.finished' || event === 'run.error') {
-      window.dispatchEvent(new CustomEvent('ws-memory-refresh'))
+      window.dispatchEvent(new CustomEvent('eng-memory-refresh'))
     }
     setItems((prev) => applyRunEvent(prev, event, payload, runKeyRef.current))
   }
