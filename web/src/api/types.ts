@@ -833,13 +833,24 @@ export interface Task {
   confirm_mode: 'manual' | 'auto'
   work_dir: string
   conversation_id: string
-  deliverable?: unknown
+  deliverable?: TaskDeliverable
   wake_count: number
   position: number
   created_at: string
   updated_at: string
   done_at?: string
   cancelled_at?: string
+}
+
+/** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：task.deliverable 单槽=最近一次 */
+export interface TaskDeliverable {
+  run_id: string
+  summary: string
+  artifacts: { file_id?: string; name: string; path?: string }[]
+  unfinished: string[]
+  unverified: string[]
+  structured: boolean
+  mark?: 'verify_failed' | 'max_iterations'
 }
 
 /** 任务详情（GET /api/tasks/{id}）：任务字段＋绑定会话＋上下文回执 */
@@ -873,12 +884,21 @@ export interface TaskStatusLog {
   created_at: string
 }
 export interface TaskTimelineItem {
-  kind: 'status' | 'comment'
+  kind: 'status' | 'comment' | 'run' | 'deliverable'
   id: string
   created_at: string
   run_id?: string
   status?: TaskStatusLog
   comment?: TaskComment
+  /** 运行卡（REQ-639：run.started→终态聚合） */
+  run?: {
+    started_at: string
+    finished_at?: string
+    reason?: string
+    elapsed_ms?: number
+    total_tokens?: number
+  }
+  deliverable?: TaskDeliverable
 }
 
 /** REQ-551/M358 工作区记忆（Q-23 衍生②转正载体——候选/已入/已否三态，行级溯源可审计） */

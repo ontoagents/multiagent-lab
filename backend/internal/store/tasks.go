@@ -356,6 +356,23 @@ func (s *Store) CountUnfinishedTasks(engineeringID string) (int, error) {
 	return n, err
 }
 
+// SetTaskDeliverable 落最近一次交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4：单槽=最近一次，
+// 看板/时间线免扫事件）。只写 deliverable 列（状态机列不动）。
+func (s *Store) SetTaskDeliverable(taskID string, d any) error {
+	b, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	res, err := s.DB.Exec(`UPDATE task SET deliverable=? WHERE id=?`, string(b), taskID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // BindTaskConversation 绑定任务执行会话（REQ-637-6740/M445-6740，124 号 §4.3 D2：任务与执行会话一对一，
 // 之后的运行——打回、追问、自动回喂——全部复用它）。反向指针 conversation.task_id（运行联动与列表
 // 过滤的依据）与 task.conversation_id 同事务写入。仅首次绑定生效：任务已有绑定会话则不改

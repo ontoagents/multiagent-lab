@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ontoagents/ontoagents/backend/internal/chat"
 	"github.com/ontoagents/ontoagents/backend/internal/fsutil"
@@ -231,20 +232,30 @@ func TestTaskRunAPI(t *testing.T) {
 	if code, _, got := do("GET", "/api/tasks/"+taskID+"/timeline", nil); code != 200 {
 		t.Fatalf("时间线应 200: %d", code)
 	} else {
-		// 状态 7 行（started/error/rejected/error/comment/error/cancelled）＋评论 4 行（打回意见/触发评论/两条只留评论）
+		// 状态 7 行（started/error/rejected/error/comment/error/cancelled）＋评论 4 行＋运行卡 3 张
+		//（REQ-639：每次运行 run.started→run.error 聚合一张）
 		items := arr(obj(got)["items"])
-		if len(items) != 11 {
-			t.Fatalf("时间线条目数应 11: %d %v", len(items), items)
+		if len(items) != 14 {
+			t.Fatalf("时间线条目数应 14: %d %v", len(items), items)
 		}
 		kinds := map[string]int{}
-		last := ""
+		parseTS := func(v string) time.Time {
+			for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999 -0700 MST"} {
+				if ts, err := time.Parse(layout, v); err == nil {
+					return ts
+				}
+			}
+			return time.Time{}
+		}
+		var last time.Time
 		for _, it := range items {
 			m := obj(it)
 			kinds[m["kind"].(string)]++
-			if m["created_at"].(string) > last && last != "" {
+			ts := parseTS(m["created_at"].(string))
+			if !last.IsZero() && !ts.IsZero() && ts.After(last) {
 				t.Fatalf("时间线应按时间倒序: %v", items)
 			}
-			last = m["created_at"].(string)
+			last = ts
 			if m["kind"] == "status" && obj(m["status"])["to_status"] == "" {
 				t.Fatalf("状态条目缺字段: %v", m)
 			}
@@ -252,7 +263,7 @@ func TestTaskRunAPI(t *testing.T) {
 				t.Fatalf("评论条目缺字段: %v", m)
 			}
 		}
-		if kinds["status"] != 7 || kinds["comment"] != 4 {
+		if kinds["status"] != 7 || kinds["comment"] != 4 || kinds["run"] != 3 {
 			t.Fatalf("时间线构成失真: %v", kinds)
 		}
 		if obj(items[0])["kind"] != "comment" { // 最后一条是「留个记录」
@@ -348,5 +359,78 @@ func TestTaskRunAPIConfirmAndAssignee(t *testing.T) {
 	}
 	if code, _, _ := do("PUT", "/api/tasks/"+bound.ID, map[string]any{"title": "建即跑", "work_dir": "rel"}); code != 400 {
 		t.Fatalf("更新时相对路径目录应 400: %d", code)
+	}
+}
+
+// TestTaskTimelineRunAndDeliverable REQ-639-9ff3/M447-9ff3：时间线合并运行卡（run.started→终态聚合，
+// 沙箱信封形状同样识别）与交付卡（task.deliverable 单槽、run_id 对上才挂）。
+func TestTaskTimelineRunAndDeliverable(t *testing.T) {
+	srv, mux := newTaskRunAPIClient(t)
+	do := func(method, url string, body any) (int, string, any) {
+		return doJSON(t, mux, method, url, body)
+	}
+	agent, _ := srv.Store.CreateAgent(&store.Agent{Name: "执行者"})
+	eng, _ := srv.Store.CreateEngineering(&store.Engineering{Name: "工程", DefaultAgentID: agent.ID})
+	code, _, got := do("POST", "/api/tasks", map[string]any{"engineering_id": eng.ID, "title": "时间线"})
+	if code != 201 {
+		t.Fatalf("建任务应 201: %d", code)
+	}
+	id := obj(got)["id"].(string)
+	// 绑定会话＋运行事件序列（InsertEvent 以 now() 落时——插入序即时间序，首终态=completed）
+	task, err := srv.Store.CreateTask(&store.Task{EngineeringID: eng.ID, Title: "占位", AssigneeID: agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = id
+	conv, err := srv.Store.CreateConversation(&store.Conversation{Scope: "agent", AgentID: &agent.ID, Title: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.Store.BindTaskConversation(task.ID, conv.ID); err != nil {
+		t.Fatal(err)
+	}
+	conv, _ = srv.Store.GetConversation(conv.ID)
+	runID := "run-timeline-1"
+	for _, e := range []*store.RunEvent{
+		{ConversationID: conv.ID, RunID: runID, Type: "run.started", Data: `{}`},
+		{ConversationID: conv.ID, RunID: runID, Type: "run.finished",
+			Data: `{"type":"run.finished","run_id":"` + runID + `","data":{"reason":"completed","elapsed_ms":1200,"usage":{"total_tokens":321}}}`},
+	} {
+		if _, err := srv.Store.InsertEvent(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 交付卡：run_id 对上
+	if err := srv.Store.SetTaskDeliverable(task.ID, map[string]any{
+		"run_id": runID, "summary": "交付摘要", "artifacts": []map[string]any{{"file_id": "f1", "name": "a.md"}},
+		"unfinished": []string{}, "unverified": []string{}, "structured": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code, _, got = do("GET", "/api/tasks/"+task.ID+"/timeline", nil)
+	if code != 200 {
+		t.Fatalf("时间线应 200: %d", code)
+	}
+	items := arr(obj(got)["items"])
+	var sawRun, sawDeliverable bool
+	for _, it := range items {
+		m := obj(it)
+		if m["kind"] == "run" {
+			sawRun = true
+			r := obj(m["run"])
+			if r["reason"] != "completed" || r["total_tokens"] != float64(321) || r["elapsed_ms"] != float64(1200) {
+				t.Fatalf("运行卡失真（信封内层应解析）: %v", r)
+			}
+		}
+		if m["kind"] == "deliverable" {
+			sawDeliverable = true
+			d := obj(m["deliverable"])
+			if d["summary"] != "交付摘要" || d["structured"] != true {
+				t.Fatalf("交付卡失真: %v", d)
+			}
+		}
+	}
+	if !sawRun || !sawDeliverable {
+		t.Fatalf("时间线应含运行卡与交付卡: run=%v deliverable=%v", sawRun, sawDeliverable)
 	}
 }

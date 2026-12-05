@@ -393,20 +393,34 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"task": t, "cancelled": t.Status == store.TaskCancelled})
 }
 
-// taskTimelineItem 时间线条目：状态记录（status）与评论（comment）；运行卡与交付卡随 REQ-639 并入。
+// taskTimelineItem 时间线条目：状态记录（status）、评论（comment）、运行卡（run）、交付卡
+// （deliverable，REQ-639-9ff3/M447-9ff3）。
 type taskTimelineItem struct {
-	Kind      string               `json:"kind"`
-	ID        string               `json:"id"`
-	CreatedAt string               `json:"created_at"`
-	RunID     string               `json:"run_id,omitempty"`
-	Status    *store.TaskStatusLog `json:"status,omitempty"`
-	Comment   *store.TaskComment   `json:"comment,omitempty"`
+	Kind        string               `json:"kind"`
+	ID          string               `json:"id"`
+	CreatedAt   string               `json:"created_at"`
+	RunID       string               `json:"run_id,omitempty"`
+	Status      *store.TaskStatusLog `json:"status,omitempty"`
+	Comment     *store.TaskComment   `json:"comment,omitempty"`
+	Run         *taskRunCard         `json:"run,omitempty"`
+	Deliverable json.RawMessage      `json:"deliverable,omitempty"`
 }
 
-// taskTimeline GET /api/tasks/{id}/timeline——合并时间线，时间倒序（124 号 §4.4）。
+// taskRunCard 运行卡（绑定会话 run.started→终态聚合；124 号 §4.4：摘要、耗时、用量）。
+type taskRunCard struct {
+	StartedAt  string `json:"started_at"`
+	FinishedAt string `json:"finished_at,omitempty"`
+	Reason     string `json:"reason,omitempty"` // completed/interrupted/stopped/paused/verify_failed/max_iterations/error
+	ElapsedMs  int64  `json:"elapsed_ms,omitempty"`
+	TotalToken int    `json:"total_tokens,omitempty"`
+}
+
+// taskTimeline GET /api/tasks/{id}/timeline——合并时间线，时间倒序（124 号 §4.4 四类条目：
+// 运行卡〔绑定会话 run.started→终态聚合〕/评论/状态记录/交付卡〔最近一次，task.deliverable 单槽〕）。
 func (s *Server) taskTimeline(w http.ResponseWriter, r *http.Request) {
 	taskID := r.PathValue("id")
-	if _, err := s.Store.GetTask(taskID); err != nil {
+	task, err := s.Store.GetTask(taskID)
+	if err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -420,7 +434,7 @@ func (s *Server) taskTimeline(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	items := make([]taskTimelineItem, 0, len(logs)+len(comments))
+	items := make([]taskTimelineItem, 0, len(logs)+len(comments)+8)
 	for i := len(logs) - 1; i >= 0; i-- {
 		l := logs[i]
 		items = append(items, taskTimelineItem{Kind: "status", ID: l.ID, CreatedAt: l.CreatedAt, RunID: l.RunID, Status: l})
@@ -429,11 +443,124 @@ func (s *Server) taskTimeline(w http.ResponseWriter, r *http.Request) {
 		c := comments[i]
 		items = append(items, taskTimelineItem{Kind: "comment", ID: c.ID, CreatedAt: c.CreatedAt, RunID: c.RunID, Comment: c})
 	}
+	// 运行卡：绑定会话 run_events 按 run_id 聚合（run.started 起，run.finished/run.error 终）
+	if task.ConversationID != "" {
+		for _, card := range s.runCards(task.ConversationID) {
+			items = append(items, card.item)
+			// 交付卡=最近一次（task.deliverable 单槽，run_id 对上才挂——旧运行的运行卡不带卡）
+			if card.reason == "completed" || card.reason == "verify_failed" || card.reason == "max_iterations" {
+				if len(task.Deliverable) > 0 {
+					var d struct {
+						RunID string `json:"run_id"`
+					}
+					if json.Unmarshal(task.Deliverable, &d) == nil && d.RunID == card.runID {
+						items = append(items, taskTimelineItem{Kind: "deliverable", ID: "deliverable_" + card.runID,
+							CreatedAt: card.finishedAt, RunID: card.runID, Deliverable: task.Deliverable})
+					}
+				}
+			}
+		}
+	}
 	sort.SliceStable(items, func(i, j int) bool { return taskItemTime(items[i].CreatedAt).After(taskItemTime(items[j].CreatedAt)) })
 	if items == nil {
 		items = []taskTimelineItem{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// timelineRunCard 运行卡聚合结果（含时间线条目）。
+type timelineRunCard struct {
+	runID      string
+	reason     string
+	finishedAt string
+	item       taskTimelineItem
+}
+
+// runCards 绑定会话的运行卡聚合（run.started→终态；倒序由外层排序统一处理）。
+// runEvents 全量拉取后内存分组（学习尺度——单会话事件量有限；REQ-527 回放同量级）。
+func (s *Server) runCards(convID string) []timelineRunCard {
+	events, err := s.Store.ListEvents(convID)
+	if err != nil {
+		return nil
+	}
+	runs := map[string]*taskRunCard{}
+	order := []string{}
+	reasons := map[string]string{}
+	finishedAt := map[string]string{}
+	for _, e := range events {
+		switch e.Type {
+		case "run.started":
+			if _, seen := runs[e.RunID]; !seen {
+				runs[e.RunID] = &taskRunCard{StartedAt: e.CreatedAt}
+				order = append(order, e.RunID)
+			}
+		case "run.finished", "run.error":
+			if _, seen := runs[e.RunID]; !seen {
+				runs[e.RunID] = &taskRunCard{StartedAt: e.CreatedAt}
+				order = append(order, e.RunID)
+			}
+			if _, done := reasons[e.RunID]; !done { // 多路终态取先到（对比窗格等罕见情形）
+				reasons[e.RunID] = e.Type
+				finishedAt[e.RunID] = e.CreatedAt
+				c := runs[e.RunID]
+				c.FinishedAt = e.CreatedAt
+				// 两种载荷形状都认：进程内顶层；沙箱透传（runDocker）的 agentd 平台信封 {…,data:{…}}。
+				var top struct {
+					Reason    string `json:"reason"`
+					ElapsedMs int64  `json:"elapsed_ms"`
+					Usage     struct {
+						TotalTokens int `json:"total_tokens"`
+					} `json:"usage"`
+				}
+				var env struct {
+					Data struct {
+						Reason    string `json:"reason"`
+						ElapsedMs int64  `json:"elapsed_ms"`
+						Usage     struct {
+							TotalTokens int `json:"total_tokens"`
+						} `json:"usage"`
+					} `json:"data"`
+				}
+				_ = json.Unmarshal([]byte(e.Data), &top)
+				_ = json.Unmarshal([]byte(e.Data), &env)
+				c.ElapsedMs = top.ElapsedMs
+				if c.ElapsedMs == 0 {
+					c.ElapsedMs = env.Data.ElapsedMs
+				}
+				c.TotalToken = top.Usage.TotalTokens
+				if c.TotalToken == 0 {
+					c.TotalToken = env.Data.Usage.TotalTokens
+				}
+				if e.Type == "run.error" {
+					reasons[e.RunID] = "error"
+				} else {
+					r := top.Reason
+					if r == "" {
+						r = env.Data.Reason
+					}
+					if r == "" {
+						r = "completed" // 外部后端历史载荷无 reason——完成语义兜底
+					}
+					reasons[e.RunID] = r
+				}
+				c.Reason = reasons[e.RunID]
+			}
+		}
+	}
+	out := make([]timelineRunCard, 0, len(order))
+	for _, runID := range order {
+		c := runs[runID]
+		out = append(out, timelineRunCard{
+			runID:      runID,
+			reason:     reasons[runID],
+			finishedAt: finishedAt[runID],
+			item: taskTimelineItem{
+				Kind: "run", ID: "run_" + runID, CreatedAt: c.StartedAt, RunID: runID,
+				Run: c,
+			},
+		})
+	}
+	return out
 }
 
 // taskItemTime 时间线条目时间戳解析（任务表 created_at 为驱动的文本时间格式；解析不出取零值——

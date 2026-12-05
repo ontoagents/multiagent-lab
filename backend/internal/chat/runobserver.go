@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"strings"
 
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 )
@@ -132,6 +133,9 @@ func (o *TaskRunObserver) OnRunStarted(conv *store.Conversation, runID string) {
 //   - completed：绑定会话仍有运行中的后台委派则不转移（等协调者自动回喂，REQ-640）；否则
 //     人工确认任务转「等你·待确认交付」、自动确认任务转已完成；
 //   - verify_failed / max_iterations → 等你·待确认交付；error → 等你·失败；stopped / paused → 待开始。
+//
+// 交付型终态（completed / verify_failed / max_iterations）同轮组装交付卡落 task.deliverable
+// （REQ-639-9ff3/M447-9ff3，124 号 §4.4：末条助手消息解析交付块，解析失败走兜底 structured=false）。
 func (o *TaskRunObserver) OnRunTerminal(conv *store.Conversation, runID, reason string) {
 	taskID, ok := o.taskIDOf(conv)
 	if !ok {
@@ -156,7 +160,53 @@ func (o *TaskRunObserver) OnRunTerminal(conv *store.Conversation, runID, reason 
 	} else if applied {
 		log.Printf("[task] %s run %s 终态 %s", taskID, runID, reason)
 	}
+	// 交付卡（交付型终态才组装——stopped/paused/interrupted/error 无「交付」语义）
+	if reason == store.RunCompleted || reason == store.RunVerifyFailed || reason == store.RunMaxIterations {
+		o.saveDeliverable(taskID, conv.ID, runID, reason)
+	}
 }
+
+// saveDeliverable 组装并落最近一次交付卡（124 号 §4.4）：末条非空 assistant 消息＋本轮
+// artifact.saved 事件产物＋会话 todo_json 未完成项（兜底 unfinished 来源）。
+func (o *TaskRunObserver) saveDeliverable(taskID, convID, runID, reason string) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[task] 交付卡组装 panic（已兜，不影响状态）: %v", r)
+		}
+	}()
+	mark := ""
+	if reason == store.RunVerifyFailed || reason == store.RunMaxIterations {
+		mark = reason
+	}
+	var text string
+	if msgs, err := o.Store.ListMessages(convID); err == nil {
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if msgs[i].Role == "assistant" && strings.TrimSpace(msgs[i].Content) != "" {
+				text = msgs[i].Content
+				break
+			}
+		}
+	}
+	var savedPayloads []string
+	if events, _, err := o.Store.ListEventsQ(convID, store.EventQuery{RunID: runID, Type: "artifact.saved", Order: "asc", Limit: deliverableArtifactScanCap}); err == nil {
+		for _, e := range events {
+			savedPayloads = append(savedPayloads, e.Data)
+		}
+	}
+	todoUnfinished := func() []string {
+		if conv, err := o.Store.GetConversation(convID); err == nil {
+			return TodoUnfinishedTitles(conv.TodoJSON)
+		}
+		return nil
+	}()
+	d := BuildDeliverable(runID, text, ParseArtifactSavedEvents(savedPayloads), todoUnfinished, mark)
+	if err := o.Store.SetTaskDeliverable(taskID, d); err != nil {
+		log.Printf("[task] %s 交付卡落库失败: %v", taskID, err)
+	}
+}
+
+// deliverableArtifactScanCap 交付卡产物事件扫描上限（并列 ≤50 由 cappedList 二次收紧）。
+const deliverableArtifactScanCap = 100
 
 // delegatesRunning 会话名下是否仍有运行中的后台委派（conversation_delegate.status=running）。
 func (o *TaskRunObserver) delegatesRunning(convID string) bool {

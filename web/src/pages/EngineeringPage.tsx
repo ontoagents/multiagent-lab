@@ -9,7 +9,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Engineering, KnowledgeBase, RuntimeProfile, Task, TaskDetailResp, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, RuntimeProfile, Task, TaskDeliverable, TaskDetailResp, TaskStatus, TaskTimelineItem } from '../api/types'
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -18,6 +18,7 @@ import { pushRecent } from '../lib/recent' // REQ-616-aa64/M424-aa64 A7（121 �
 import { notifyPending } from '../lib/notify' // REQ-395：任务进「等你」且页面不可见时系统通知（124 号 §4.5）
 import Sidebar from '../components/Sidebar'
 import ChatWindow from '../components/ChatWindow'
+import SaveToNotebookModal from '../components/SaveToNotebookModal'
 import EngineeringSidePanel, { type EngineeringPanelView } from '../components/EngineeringSidePanel'
 
 /**
@@ -384,6 +385,85 @@ const WAITING_LABEL: Record<string, string> = {
   decision: '等裁决',
   deliverable: '待确认交付',
   failed: '运行失败',
+}
+const RUN_REASON_LABEL: Record<string, string> = {
+  completed: '✓ 运行完成',
+  interrupted: '⏸ 已挂起 · 等待答复',
+  stopped: '⏹ 已停止',
+  paused: '⏸ 安全点暂停',
+  verify_failed: '⚠ 运行结束但验证未通过',
+  max_iterations: '◈ 已达最大步数上限（已收尾）',
+  error: '⚠ 运行失败',
+}
+
+/** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：摘要＋产物（存笔记本）＋未完成/未验证＋
+ *  structured=false 兜底如实标注＋动作（确认完成/打回——仅等你·待确认交付）。 */
+function DeliverableCard({
+  d,
+  engineering,
+  taskWaiting,
+  onConfirm,
+  onReject,
+}: {
+  d: TaskDeliverable
+  engineering?: Engineering | null
+  taskWaiting: boolean
+  onConfirm: () => void
+  onReject: () => void
+}) {
+  const [saveTarget, setSaveTarget] = useState<{ name: string; path?: string; size?: number; file_id?: string } | null>(null)
+  return (
+    <div data-testid={`task-deliverable-${d.run_id.slice(0, 8)}`} style={{ background: 'var(--c-bg-soft, #f6f7fb)', borderRadius: 8, padding: '8px 10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <Tag color="processing" style={{ margin: 0, fontSize: 10 }}>交付</Tag>
+        {d.mark && <Tag color="warning" style={{ margin: 0, fontSize: 10 }}>{d.mark === 'verify_failed' ? '验证未通过' : '迭代上限收尾'}</Tag>}
+        {!d.structured && <Tag style={{ margin: 0, fontSize: 10 }}>非结构化（按正文兜底）</Tag>}
+        <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 'auto' }}>run {d.run_id.slice(0, 8)}</Typography.Text>
+      </div>
+      <Typography.Paragraph style={{ fontSize: 12.5, marginBottom: 6, whiteSpace: 'pre-wrap' }}>{d.summary || '（无正文）'}</Typography.Paragraph>
+      {(d.artifacts ?? []).length > 0 && (
+        <div style={{ marginBottom: 6 }}>
+          <Typography.Text strong style={{ fontSize: 12 }}>产物（{d.artifacts.length}）</Typography.Text>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.9 }}>
+            {d.artifacts.map((a, i) => (
+              <li key={a.file_id + a.name + i}>
+                {a.name}
+                {a.file_id && engineering && (
+                  <Button size="small" type="link" style={{ padding: '0 4px', fontSize: 11 }} data-testid={`deliverable-save-${i}`} onClick={() => setSaveTarget({ name: a.name, path: a.path, file_id: a.file_id })}>
+                    存笔记本
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(d.unfinished ?? []).length > 0 && (
+        <div style={{ marginBottom: 6 }}>
+          <Typography.Text strong style={{ fontSize: 12 }}>未完成（{d.unfinished.length}）</Typography.Text>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.8 }}>
+            {d.unfinished.map((u, i) => <li key={i}>{u}</li>)}
+          </ul>
+        </div>
+      )}
+      <div style={{ fontSize: 11, color: 'var(--c-ink-3)' }}>
+        {(d.unverified ?? []).length > 0 ? `未验证：${d.unverified.join('；')}` : '未验证项：模型未申报'}
+      </div>
+      {taskWaiting && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          <Button size="small" type="primary" icon={<CheckOutlined />} data-testid="deliverable-confirm" onClick={onConfirm}>确认完成</Button>
+          <Button size="small" icon={<RedoOutlined />} data-testid="deliverable-reject" onClick={onReject}>打回</Button>
+        </div>
+      )}
+      {saveTarget && engineering && (
+        <SaveToNotebookModal
+          engineering={engineering}
+          file={saveTarget}
+          onClose={() => setSaveTarget(null)}
+        />
+      )}
+    </div>
+  )
 }
 
 /** 任务卡（看板列内）：标题/目标摘要/等待子类 Tag/负责人＋按状态的最小动作集（124 号 §6）。
@@ -859,7 +939,7 @@ function TaskDetail({
           </div>
         </div>
 
-        {/* 右：时间线（状态记录＋评论；运行卡/交付卡随 REQ-639 并入） */}
+        {/* 右：时间线（124 号 §4.4 四类条目：运行卡/评论/状态记录/交付卡——REQ-639） */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto' }} data-testid="task-timeline">
           <Typography.Text strong style={{ fontSize: 12 }}>时间线</Typography.Text>
           {timeline.length === 0 ? (
@@ -887,6 +967,27 @@ function TaskDetail({
                         评论{it.comment.run_id ? ` · 触发 run ${it.comment.run_id.slice(0, 8)}` : ''} · {it.comment.created_at.slice(0, 19).replace('T', ' ')}
                       </Typography.Text>
                     </span>
+                  )}
+                  {it.kind === 'run' && it.run && (
+                    <span data-testid={`timeline-run-${it.run_id}`}>
+                      <Tag style={{ margin: 0, fontSize: 10 }}>运行</Tag>{' '}
+                      <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                        {RUN_REASON_LABEL[it.run.reason ?? ''] ?? it.run.reason ?? ''}
+                        {typeof it.run.elapsed_ms === 'number' && it.run.elapsed_ms > 0 ? ` · ${it.run.elapsed_ms >= 1000 ? `${(it.run.elapsed_ms / 1000).toFixed(1)}s` : `${it.run.elapsed_ms}ms`}` : ''}
+                        {typeof it.run.total_tokens === 'number' && it.run.total_tokens > 0 ? ` · ${it.run.total_tokens} tokens` : ''}
+                        {it.run_id ? ` · run ${it.run_id.slice(0, 8)}` : ''}
+                        {it.run.started_at ? ` · ${it.run.started_at.slice(0, 19).replace('T', ' ')}` : ''}
+                      </Typography.Text>
+                    </span>
+                  )}
+                  {it.kind === 'deliverable' && it.deliverable && (
+                    <DeliverableCard
+                      d={it.deliverable}
+                      engineering={detail.context.engineering}
+                      taskWaiting={t.status === 'waiting' && t.waiting_kind === 'deliverable'}
+                      onConfirm={() => doAction(() => api.confirmTask(t.id), '已完成')}
+                      onReject={() => { setRejectText(''); setRejectOpen(true) }}
+                    />
                   )}
                 </li>
               ))}
