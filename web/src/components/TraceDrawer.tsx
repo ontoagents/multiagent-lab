@@ -214,10 +214,10 @@ export default function TraceDrawer({
         // REQ-336：轨迹页只留轨迹——显示/治理设置归位（显示档+采集档=头部「过程」面板、
         // 审批覆盖=头部⋮会话设置）；原始 JSON 与时序条为轨迹局部视图开关，收进工具栏。
         <Space size={10}>
-          <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             原始 JSON <Switch size="small" checked={showRaw} onChange={setShowRaw} />
           </span>
-          <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             时序条 <Switch size="small" checked={showTimeline} onChange={setShowTimeline} />
           </span>
           <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={load}>刷新</Button>
@@ -234,32 +234,32 @@ export default function TraceDrawer({
     >
       {/* REQ-336：原「显示设置/运行治理」两区退役（与头部过程面板/会话设置重合），轨迹页只呈现轨迹 */}
       {metricsOpen && (
-        <div style={{ border: '1px solid var(--c-border, #eee)', borderRadius: 6, padding: 10, marginBottom: 10, fontSize: 12 }}>
+        <div style={{ border: '1px solid var(--c-border)', borderRadius: 6, padding: 10, marginBottom: 10, fontSize: 'var(--fs-caption)' }}>
           {metricsErr ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{metricsErr}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{metricsErr}</Typography.Text>
           ) : !metrics ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>指标加载中…</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>指标加载中…</Typography.Text>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div>
                 <span style={{ fontWeight: 600 }}>过程指标</span>
-                <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 8 }}>
                   run {String(metrics.run_id ?? '').slice(0, 12)}… · {metrics.event_count} 事件 · 总耗时 {metrics.phases?.elapsed_ms ?? 0}ms
                 </Typography.Text>
               </div>
               {(metrics.participation ?? []).length > 0 && (
                 <div>
-                  <div style={{ color: 'var(--c-ink-2, #666)' }}>参与度（token 归因 · 工具调用 · 在位时长）</div>
+                  <div style={{ color: 'var(--c-ink-2)' }}>参与度（token 归因 · 工具调用 · 在位时长）</div>
                   {(metrics.participation ?? []).map((p: any) => (
-                    <div key={p.agent} style={{ color: 'var(--c-ink-2, #666)' }}>
+                    <div key={p.agent} style={{ color: 'var(--c-ink-2)' }}>
                       {p.agent}：{p.total_tokens} tok · {p.tool_calls} 次工具 · {p.duration_ms}ms
                     </div>
                   ))}
                 </div>
               )}
               <div>
-                <div style={{ color: 'var(--c-ink-2, #666)' }}>介入频次</div>
-                <div style={{ color: 'var(--c-ink-2, #666)' }}>
+                <div style={{ color: 'var(--c-ink-2)' }}>介入频次</div>
+                <div style={{ color: 'var(--c-ink-2)' }}>
                   审批 {metrics.interventions?.approval_requests ?? 0}（批准 {metrics.interventions?.approval_granted ?? 0}/拒绝 {metrics.interventions?.approval_denied ?? 0}）· 插话 {metrics.interventions?.steer_pushed ?? 0} · 守卫拦截 {metrics.interventions?.hook_denied ?? 0} · 抢占 {metrics.interventions?.run_preempted ?? 0}
                   {metrics.interventions?.interrupted_by_kind && Object.keys(metrics.interventions.interrupted_by_kind).length > 0 && (
                     <> · 挂起 {Object.entries(metrics.interventions.interrupted_by_kind).map(([k, v]) => `${k}×${v}`).join('、')}</>
@@ -268,9 +268,9 @@ export default function TraceDrawer({
               </div>
               {(metrics.phases?.workflow_nodes ?? []).length > 0 && (
                 <div>
-                  <div style={{ color: 'var(--c-ink-2, #666)' }}>工作流节点耗时</div>
+                  <div style={{ color: 'var(--c-ink-2)' }}>工作流节点耗时</div>
                   {(metrics.phases?.workflow_nodes ?? []).map((n: any, i: number) => (
-                    <div key={i} style={{ color: 'var(--c-ink-2, #666)' }}>{n.name}：{n.duration_ms}ms{n.open ? '（未闭合）' : ''}</div>
+                    <div key={i} style={{ color: 'var(--c-ink-2)' }}>{n.name}：{n.duration_ms}ms{n.open ? '（未闭合）' : ''}</div>
                   ))}
                 </div>
               )}
@@ -283,7 +283,7 @@ export default function TraceDrawer({
       <DelegatesPanel conversationId={conversationId} />
 
       {/* 过滤 */}
-      <Typography.Text strong style={{ fontSize: 12 }}>过滤</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>过滤</Typography.Text>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '6px 0 10px' }}>
         <Select
           size="small"
@@ -328,7 +328,7 @@ export default function TraceDrawer({
       </div>
 
       {/* 时间线：按运行分组——界面优化批：最近的运行置顶（新→旧），条目分页浏览 */}
-      {filteredRuns.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>暂无事件（运行一轮后刷新，或调整过滤条件）</Typography.Text>}
+      {filteredRuns.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>暂无事件（运行一轮后刷新，或调整过滤条件）</Typography.Text>}
       {(() => {
         const named = filteredRuns.filter((r) => r.runId !== '__none__')
         const orphans = filteredRuns.filter((r) => r.runId === '__none__')
@@ -431,7 +431,7 @@ type TSegment = { lane: 0 | 1 | 2 | 3 | 4; s: number; e: number; color: string; 
 type TMark = { lane: 3; at: number; color: string; tip: string }
 
 /** REQ-311 A5：智能体泳道配色（按名字哈希取色，成员与主智能体稳定区分） */
-const AGENT_LANE_COLORS = ['#722ed1', '#08979c', '#fa8c16', '#2f54eb', '#eb2f96', '#389e0d']
+const AGENT_LANE_COLORS = ['#722ed1', '#08979c', 'var(--c-warn)', '#2f54eb', '#eb2f96', 'var(--c-ok)']
 function agentColorOf(name: string): string {
   let h = 0
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) | 0
@@ -459,7 +459,7 @@ function buildTimeline(events: RunEventDTO[]): { segs: TSegment[]; marks: TMark[
     if (!isFinite(s) || !isFinite(e)) continue
     segs.push(seg.kind === 'reasoning'
       ? { lane: 0, s, e, color: '#9254de', tip: `思考 · ${seg.chars} 字（${fmtDur(e - s)}，${seg.items.length} 段流式）` }
-      : { lane: 1, s, e, color: '#1677ff', tip: `正文输出 · ${seg.chars} 字（${fmtDur(e - s)}）` })
+      : { lane: 1, s, e, color: 'var(--c-brand)', tip: `正文输出 · ${seg.chars} 字（${fmtDur(e - s)}）` })
   }
   // 工具对：tool_call_id 配对（call→result；result 无配对则零长点）
   const callAt = new Map<string, { t: number; name: string }>()
@@ -491,10 +491,10 @@ function buildTimeline(events: RunEventDTO[]): { segs: TSegment[]; marks: TMark[
       marks.push({ lane: 3, at: t, color: '#13c2c2', tip: `工具完成 ${name}` })
     } else if (e.type === 'run.interrupted') {
       // 挂起段：到下一个 run.started（恢复）或收尾；先记起点，画到暂定 t1，后续 resumed 覆盖
-      marks.push({ lane: 3, at: t, color: '#faad14', tip: `审批/追问挂起${d?.kind ? `（${d.kind}）` : ''}` })
+      marks.push({ lane: 3, at: t, color: 'var(--c-warn)', tip: `审批/追问挂起${d?.kind ? `（${d.kind}）` : ''}` })
       suspendStart = t
     } else if (e.type === 'run.started' && d?.resumed && suspendStart != null) {
-      segs.push({ lane: 3, s: suspendStart, e: t, color: '#faad14', tip: `人工处理间隔 · ${fmtDur(t - suspendStart)}` })
+      segs.push({ lane: 3, s: suspendStart, e: t, color: 'var(--c-warn)', tip: `人工处理间隔 · ${fmtDur(t - suspendStart)}` })
       suspendStart = null
     } else if (e.type === 'subagent.enter') {
       const nm = subagentLaneName(d)
@@ -520,31 +520,31 @@ function buildTimeline(events: RunEventDTO[]): { segs: TSegment[]; marks: TMark[
       if (d?.channel === 'a2a') {
         marks.push({ lane: 3, at: t, color: '#531dab', tip: `A2A 外部委派 ${d?.member ?? ''} · ${String(d?.task ?? '').slice(0, 60)}${d?.endpoint ? ` · ${String(d.endpoint)}` : ''}` })
       } else if (d?.channel === 'cli') {
-        marks.push({ lane: 3, at: t, color: '#d46b08', tip: `CLI 外部委派 ${d?.member ?? ''} · ${String(d?.task ?? '').slice(0, 60)}${d?.backend ? ` · ${String(d.backend)}` : ''}` })
+        marks.push({ lane: 3, at: t, color: 'var(--c-warn)', tip: `CLI 外部委派 ${d?.member ?? ''} · ${String(d?.task ?? '').slice(0, 60)}${d?.backend ? ` · ${String(d.backend)}` : ''}` })
       } else if (!d?.phase) {
         marks.push({ lane: 3, at: t, color: '#13c2c2', tip: `委派成员 ${d?.member ?? ''} · ${String(d?.task ?? '').slice(0, 60)}` })
       }
     } else if (['approval.granted', 'approval.denied'].includes(e.type)) {
-      marks.push({ lane: 3, at: t, color: e.type === 'approval.granted' ? '#52c41a' : '#ff4d4f', tip: `${e.type === 'approval.granted' ? '批准' : '拒绝'}（${d?.decision_source ?? 'manual'}）` })
+      marks.push({ lane: 3, at: t, color: e.type === 'approval.granted' ? 'var(--c-ok)' : 'var(--c-err)', tip: `${e.type === 'approval.granted' ? '批准' : '拒绝'}（${d?.decision_source ?? 'manual'}）` })
     } else if (e.type === 'run.warning') {
-      marks.push({ lane: 3, at: t, color: '#fa8c16', tip: `警告：${String(d?.message ?? '').slice(0, 60)}` })
+      marks.push({ lane: 3, at: t, color: 'var(--c-warn)', tip: `警告：${String(d?.message ?? '').slice(0, 60)}` })
     } else if (e.type === 'verify.failed' || e.type === 'verify.completed') {
-      marks.push({ lane: 3, at: t, color: e.type === 'verify.failed' ? '#ff4d4f' : '#52c41a', tip: `验证背压 ${e.type === 'verify.failed' ? '失败' : '通过'}` })
+      marks.push({ lane: 3, at: t, color: e.type === 'verify.failed' ? 'var(--c-err)' : 'var(--c-ok)', tip: `验证背压 ${e.type === 'verify.failed' ? '失败' : '通过'}` })
     } else if (e.type === 'external.audit') {
       // REQ-428/M224：外部成员过程级泳道标记（channel 分色沿委派单口径：CLI volcano/A2A 紫/其他灰）
-      const chColor = d?.channel === 'cli' ? '#d46b08' : d?.channel === 'a2a' ? '#531dab' : '#8c8c8c'
+      const chColor = d?.channel === 'cli' ? 'var(--c-warn)' : d?.channel === 'a2a' ? '#531dab' : 'var(--c-ink-3)'
       const chLabel = d?.channel === 'cli' ? 'CLI' : d?.channel === 'a2a' ? 'A2A' : String(d?.source ?? '外部')
       marks.push({ lane: 3, at: t, color: chColor, tip: `${chLabel} 成员过程 ${d?.member ?? ''} · ${String(d?.proto_event ?? '')} · ${String(d?.summary ?? '').slice(0, 60)}` })
     } else if (e.type === 'connector.degraded' || e.type === 'hook.denied') {
-      marks.push({ lane: 3, at: t, color: '#ff4d4f', tip: describeEvent(e.type, d).text })
+      marks.push({ lane: 3, at: t, color: 'var(--c-err)', tip: describeEvent(e.type, d).text })
     } else if (e.type === 'conflict.detected') {
       // REQ-553：冲突检测/裁决两点标记（检测=红，裁决=绿/第三案=青）
-      marks.push({ lane: 3, at: t, color: '#ff4d4f', tip: `分歧检测 · 规则 ${d?.rule_id ?? ''} · ${String(d?.summary ?? '').slice(0, 60)}` })
+      marks.push({ lane: 3, at: t, color: 'var(--c-err)', tip: `分歧检测 · 规则 ${d?.rule_id ?? ''} · ${String(d?.summary ?? '').slice(0, 60)}` })
     } else if (e.type === 'conflict.resolved') {
-      marks.push({ lane: 3, at: t, color: d?.adopt === 'third' ? '#13c2c2' : '#52c41a', tip: `分歧裁决 ${d?.adopt === 'third' ? '第三案' : `采纳 ${String(d?.adopt ?? '').toUpperCase()} 案`}（${d?.decision_source ?? 'manual'}）` })
+      marks.push({ lane: 3, at: t, color: d?.adopt === 'third' ? '#13c2c2' : 'var(--c-ok)', tip: `分歧裁决 ${d?.adopt === 'third' ? '第三案' : `采纳 ${String(d?.adopt ?? '').toUpperCase()} 案`}（${d?.decision_source ?? 'manual'}）` })
     }
   }
-  if (suspendStart != null) segs.push({ lane: 3, s: suspendStart, e: t1, color: '#faad14', tip: '挂起中（尚未恢复）' })
+  if (suspendStart != null) segs.push({ lane: 3, s: suspendStart, e: t1, color: 'var(--c-warn)', tip: '挂起中（尚未恢复）' })
   const top = agentStack[agentStack.length - 1]
   if (top) openAgentSeg(top.name, top.s, t1)
   return { segs, marks, t0, t1 }
@@ -581,8 +581,8 @@ function TimelineStrip({ events }: { events: RunEventDTO[] }) {
       <div style={{ position: 'relative', height: 69, marginLeft: 22 }}>
         {[0, 1, 2, 3, 4].map((lane) => (
           <div key={lane} style={{ position: 'absolute', left: 0, right: 0, top: lane * 13, height: 11 }}>
-            <span style={{ position: 'absolute', left: -22, width: 20, top: -1, fontSize: 9, color: 'var(--c-ink-3, #9aa1bd)' }}>{LANE_LABEL[lane]}</span>
-            <div style={{ position: 'absolute', left: 0, right: 0, top: 3, height: 5, background: 'var(--c-bg-soft, #f6f7fb)', borderRadius: 3 }} />
+            <span style={{ position: 'absolute', left: -22, width: 20, top: -1, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>{LANE_LABEL[lane]}</span>
+            <div style={{ position: 'absolute', left: 0, right: 0, top: 3, height: 5, background: 'var(--c-bg-soft)', borderRadius: 3 }} />
           </div>
         ))}
         {segs.map((sg, i) => {
@@ -700,7 +700,7 @@ function RunBlock({
   // REQ-284①：流式输出归并段（列表主视图——delta 不再逐条渲染）
   const segs = useMemo(() => buildSegments(run.events), [run.events])
   return (
-    <div style={{ marginBottom: 14, borderBottom: index > 0 ? '1px solid var(--c-border, #e3e6f0)' : undefined }}>
+    <div style={{ marginBottom: 14, borderBottom: index > 0 ? '1px solid var(--c-border)' : undefined }}>
       {wfStrip && (
         <div style={{ padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }} data-testid="wf-progress">
           {/* REQ-488：运行头彩 Tag 墙灰字化——仅失败/校验告警留色（REQ-483 视觉语言） */}
@@ -712,9 +712,9 @@ function RunBlock({
           ))}
         </div>
       )}
-      <div style={{ background: 'var(--c-bg-soft, #f6f7fb)', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Typography.Text strong style={{ fontSize: 12 }}>运行 {index + 1}</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{fmtTime(run.startedAt)}</Typography.Text>
+      <div style={{ background: 'var(--c-bg-soft)', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>运行 {index + 1}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{fmtTime(run.startedAt)}</Typography.Text>
         {modelCfgChip}
         {approvalChip}
         {fin && (
@@ -733,13 +733,13 @@ function RunBlock({
           const wsd = d.engineering_defaults // REQ-638-cf06 T3：事件键随 wire 键切换
           return wsd?.engineering_id ? (
             <Tooltip title="创建时继承来源的运行审计信号（库/方案默认值写时复制自该工程）">
-              <Tag style={{ margin: 0, fontSize: 10 }} data-testid={`ws-inherit-${run.runId}`}>
+              <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }} data-testid={`ws-inherit-${run.runId}`}>
                 ▦ 继承自工程《{wsd.engineering_name ?? wsd.engineering_id}》
               </Tag>
             </Tooltip>
           ) : null
         })()}
-        {finState?.duration_ms != null && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{finState.duration_ms}ms</Typography.Text>}
+        {finState?.duration_ms != null && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{finState.duration_ms}ms</Typography.Text>}
         {finState?.usage?.total_tokens != null && (
           <Tooltip title={`输入 ${finState.usage.input_tokens ?? '—'} / 输出 ${finState.usage.output_tokens ?? '—'}`}>
             <Typography.Text type="secondary" style={{ margin: 0, fontSize: "var(--fs-caption)" }}>{finState.usage.total_tokens} tok</Typography.Text>
@@ -765,7 +765,7 @@ function RunBlock({
           <Tag color={evalRes.verdict === 'pass' ? 'green' : evalRes.verdict === 'partial' ? 'gold' : 'red'} style={{ margin: 0, fontSize: "var(--fs-caption)" }}>
             {evalRes.verdict === 'pass' ? '通过' : evalRes.verdict === 'partial' ? '部分' : '未过'} · {evalRes.score}/2
           </Tag>
-          <Typography.Text type="secondary" style={{ fontSize: 11, flex: 1 }}>{evalRes.reason}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>{evalRes.reason}</Typography.Text>
         </div>
       )}
       {evalErr && (
@@ -784,13 +784,13 @@ function RunBlock({
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, cursor: 'pointer' }}
                   onClick={() => setOpenSeg((m) => ({ ...m, [key]: !m[key] }))}>
                   <Tag color="purple" style={{ margin: 0, fontSize: "var(--fs-caption)" }}>思考</Tag>
-                  <span style={{ fontSize: 12, flex: 1 }}>
+                  <span style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>
                     深度思考 {seg.chars} 字 · {span} · {seg.items.length} 段流式
                     {seg.text ? ` · ${seg.text.replace(/\s+/g, ' ').slice(0, 60)}…` : ''}
                   </span>
                 </div>
                 {(openSeg[key] || expandAll) && seg.text && (
-                  <pre style={{ margin: '2px 0 2px 34px', maxHeight: 300, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--c-ink-2)', background: 'var(--c-bg-soft, #f6f7fb)', padding: 6, borderRadius: 6 }}>{seg.text}</pre>
+                  <pre style={{ margin: '2px 0 2px 34px', maxHeight: 300, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)', background: 'var(--c-bg-soft)', padding: 6, borderRadius: 6 }}>{seg.text}</pre>
                 )}
               </div>
             )
@@ -801,7 +801,7 @@ function RunBlock({
               <div key={`seg-m-${si}`} style={{ padding: '3px 10px 3px' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                   <Tag color="blue" style={{ margin: 0, fontSize: "var(--fs-caption)" }}>正文</Tag>
-                  <span style={{ fontSize: 12, flex: 1, color: 'var(--c-ink-2)' }}>
+                  <span style={{ fontSize: 'var(--fs-caption)', flex: 1, color: 'var(--c-ink-2)' }}>
                     流式输出 {seg.chars} 字 · {span}（正文全文以消息表为准，此处为输出时段）
                   </span>
                 </div>
@@ -821,11 +821,11 @@ function RunBlock({
                 {isAlertType(e.type) ? (
                   <Tag color={ALERT_COLOR[e.type]} style={{ margin: 0, fontSize: "var(--fs-caption)" }}>{e.type}</Tag>
                 ) : (
-                  <span style={{ margin: 0, fontSize: 11, color: 'var(--c-ink-3)', fontFamily: 'monospace' }}>{e.type}</span>
+                  <span style={{ margin: 0, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)', fontFamily: 'monospace' }}>{e.type}</span>
                 )}
-                <span style={{ fontSize: 12, flex: 1 }} className={desc.warn ? 'warn-text' : ''}>{desc.text}</span>
-                {d?.source && <span style={{ margin: 0, fontSize: 11, color: 'var(--c-ink-3)' }}>{String(d.source)}</span>}
-                {dur && <span style={{ fontSize: 11, color: 'var(--c-ink-2)' }}>{dur}</span>}
+                <span style={{ fontSize: 'var(--fs-caption)', flex: 1 }} className={desc.warn ? 'warn-text' : ''}>{desc.text}</span>
+                {d?.source && <span style={{ margin: 0, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>{String(d.source)}</span>}
+                {dur && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>{dur}</span>}
               </div>
               {(showRaw || openId[e.id]) && e.data && (
                 <pre className="raw-json" style={{ margin: '2px 0 2px 34px', maxHeight: 240, overflow: 'auto' }}>{JSON.stringify(d ?? e.data, null, 2)}</pre>

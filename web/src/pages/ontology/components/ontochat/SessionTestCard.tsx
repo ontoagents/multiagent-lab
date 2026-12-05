@@ -23,7 +23,7 @@ export default function SessionTestCard({ report }: { report: SessionTestReport 
       style={{ marginTop: 10 }}
       title={
         <span>
-          <SafetyOutlined style={{ color: 'var(--c-brand, #4f46e5)', marginInlineEnd: 6 }} />
+          <SafetyOutlined style={{ color: 'var(--c-brand)', marginInlineEnd: 6 }} />
           覆盖测试报告（test 站 · 口语化快筛）
         </span>
       }
@@ -56,7 +56,7 @@ export default function SessionTestCard({ report }: { report: SessionTestReport 
                 <Tag>Unknown</Tag>
               ),
           },
-          { title: '解释', dataIndex: 'explanation', ellipsis: true, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 12 }}>{v}</Typography.Text> },
+          { title: '解释', dataIndex: 'explanation', ellipsis: true, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{v}</Typography.Text> },
         ]}
       />
     </Card>

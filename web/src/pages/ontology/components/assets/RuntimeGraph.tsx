@@ -210,7 +210,7 @@ SELECT ?c (COUNT(?i) AS ?n) WHERE { ?c a owl:Class . ?i a ?c } GROUP BY ?c`
         <Tag color="geekblue" style={{ margin: 0 }}>
           引擎实装 TBox {total} 类
         </Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           括号内为该类实例计数；全量实例经三维渐进通道按需扩展
         </Typography.Text>
       </Space>

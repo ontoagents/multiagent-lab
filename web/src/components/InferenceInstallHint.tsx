@@ -47,31 +47,31 @@ export default function InferenceInstallHint({
         <div style={{ maxWidth: 380 }}>
           {missing.map((b) => (
             <div key={b.name} style={{ marginBottom: 10 }}>
-              <Typography.Text strong style={{ fontSize: 13 }}>{b.name}</Typography.Text>
+              <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{b.name}</Typography.Text>
               {b.install_cmd ? (
                 <div style={{ marginTop: 2 }}>
-                  <Typography.Text code copyable={{ text: b.install_cmd }} style={{ fontSize: 12 }}>
+                  <Typography.Text code copyable={{ text: b.install_cmd }} style={{ fontSize: 'var(--fs-caption)' }}>
                     {b.install_cmd}
                   </Typography.Text>
                 </div>
               ) : null}
               {b.install_docs ? (
                 <div>
-                  <a href={b.install_docs} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+                  <a href={b.install_docs} target="_blank" rel="noreferrer" style={{ fontSize: 'var(--fs-caption)' }}>
                     官方安装文档 ↗
                   </a>
                 </div>
               ) : null}
               {b.install_note ? (
                 <div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{b.install_note}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{b.install_note}</Typography.Text>
                 </div>
               ) : null}
             </div>
           ))}
           <Space size={8} style={{ marginTop: 2 }}>
             <Button size="small" loading={probing} onClick={reprobe}>重新探测</Button>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               装好后点此刷新（也可到「设置 → 推理后端」）
             </Typography.Text>
           </Space>
@@ -81,7 +81,7 @@ export default function InferenceInstallHint({
       <Button
         type="link"
         size="small"
-        style={{ padding: 0, height: 'auto', fontSize: 12 }}
+        style={{ padding: 0, height: 'auto', fontSize: 'var(--fs-caption)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {missing.length} 个推理后端未发现（未安装或未加入 PATH）· 安装指引

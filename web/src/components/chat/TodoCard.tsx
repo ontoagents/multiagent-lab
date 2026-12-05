@@ -17,8 +17,8 @@ function parseTodos(json?: string | null): TodoItem[] {
 
 const TODO_STATUS_META: Record<string, { icon: string; color: string; label: string }> = {
   pending: { icon: '○', color: 'var(--c-ink-3)', label: '待办' },
-  in_progress: { icon: '◐', color: 'var(--c-brand, #4f7cff)', label: '进行中' },
-  done: { icon: '●', color: '#52c41a', label: '完成' },
+  in_progress: { icon: '◐', color: 'var(--c-brand)', label: '进行中' },
+  done: { icon: '●', color: 'var(--c-ok)', label: '完成' },
 }
 
 export function TodoCard({ todoJson }: { todoJson?: string | null }) {

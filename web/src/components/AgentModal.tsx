@@ -182,9 +182,9 @@ export default function AgentModal({
           </Col>
         </Row>
         {/* REQ-450：外部智能体（A2A/CLI 连接器）可发现性——创建与接入是两条路，此前零提示 */}
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', margin: '-8px 0 14px' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', margin: '-8px 0 14px' }}>
           想接入已有的外部智能体（A2A / CLI）？它们不是在此创建：到
-          <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={goConnectors}>
+          <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 'var(--fs-caption)' }} onClick={goConnectors}>
             设置 → 连接器
           </Button>
           注册（A2A 真握手拉卡片 / CLI PATH 探测），并在项目的「智能体协作」面授权为外部成员，由协调者智能体委派协作。
@@ -220,7 +220,7 @@ export default function AgentModal({
           size="small"
           items={[{
             key: 'advanced',
-            label: <span style={{ fontSize: 13 }}>高级配置（采样参数 / 工具 / 执行——默认取平台默认值，创建后可在右侧边栏调整）</span>,
+            label: <span style={{ fontSize: 'var(--fs-body)' }}>高级配置（采样参数 / 工具 / 执行——默认取平台默认值，创建后可在右侧边栏调整）</span>,
             children: (
               <>
         <Section>采样参数</Section>

@@ -650,7 +650,7 @@ function AgentCompanionView({ agent, onChanged }: { agent: Agent; onChanged?: ()
             ghost
             items={[{
               key: 'extract-adv',
-              label: <span style={{ fontSize: 12 }}>抽取高级设置（可选）</span>,
+              label: <span style={{ fontSize: 'var(--fs-caption)' }}>抽取高级设置（可选）</span>,
               children: (
                 <>
                   <Form.Item name="cfg_win_msgs" label="每窗消息数" className="item-inline" tooltip="单窗携带的消息条数上限（越小越细粒度，token 越省）">
@@ -713,7 +713,7 @@ function AgentCompanionView({ agent, onChanged }: { agent: Agent; onChanged?: ()
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           style={{ padding: '24px 0' }}
-          description={<span style={{ fontSize: 12 }}>伴生未开启——绑定伴生本体并对话一轮后，抽取候选在此跨会话确认入图</span>}
+          description={<span style={{ fontSize: 'var(--fs-caption)' }}>伴生未开启——绑定伴生本体并对话一轮后，抽取候选在此跨会话确认入图</span>}
         >
           <Button type="primary" size="small" onClick={() => setPage('config')}>
             去绑定伴生本体
@@ -728,13 +728,13 @@ function AgentCompanionView({ agent, onChanged }: { agent: Agent; onChanged?: ()
         width={720}
       >
         {promptList.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>加载失败——请重试</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>加载失败——请重试</Typography.Text>
         ) : (
           promptList.map((p) => (
             <div key={p.id} style={{ marginBottom: 14 }}>
-              <Typography.Text strong style={{ fontSize: 12 }}>{p.label}</Typography.Text>
-              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 4 }}>{p.purpose}</Typography.Paragraph>
-              <Input.TextArea readOnly value={p.text} autoSize={{ minRows: 4, maxRows: 12 }} style={{ fontSize: 12, fontFamily: 'monospace' }} />
+              <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{p.label}</Typography.Text>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>{p.purpose}</Typography.Paragraph>
+              <Input.TextArea readOnly value={p.text} autoSize={{ minRows: 4, maxRows: 12 }} style={{ fontSize: 'var(--fs-caption)', fontFamily: 'monospace' }} />
             </div>
           ))
         )}
@@ -751,7 +751,7 @@ function AgentCompanionView({ agent, onChanged }: { agent: Agent; onChanged?: ()
         cancelText="取消"
         width={420}
       >
-        <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           创建一个空本体作为本智能体的伴生归属（REQ-216 资产化：对话生长产物入其伴生子图，
           在「本体资产」列表可见并随「对话生长」徽标呈现）。
         </Typography.Paragraph>
@@ -796,7 +796,7 @@ function PageHead({ title, desc, extra }: { title: string; desc?: React.ReactNod
           <span className="ap-head-title">{title}</span>
           {desc != null && (
             <Tooltip title={desc}>
-              <InfoCircleOutlined className="ap-info" style={{ marginLeft: 6, fontSize: 12 }} />
+              <InfoCircleOutlined className="ap-info" style={{ marginLeft: 6, fontSize: 'var(--fs-caption)' }} />
             </Tooltip>
           )}
         </div>
@@ -813,7 +813,7 @@ const sec = (label: string, tip?: string) => (
       {label}
       {tip != null && (
         <Tooltip title={tip}>
-          <InfoCircleOutlined className="ap-info" style={{ marginLeft: 4, fontSize: 12 }} />
+          <InfoCircleOutlined className="ap-info" style={{ marginLeft: 4, fontSize: 'var(--fs-caption)' }} />
         </Tooltip>
       )}
     </Divider>
@@ -851,7 +851,7 @@ function OnchatModeControl({ value, onChange }: { value?: string; onChange?: (v:
           ]}
         />
       )}
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
         {on ? `已开启（${value === 'quick' ? '快速' : '访谈'}模式）` : '关闭'}
       </Typography.Text>
       {/* REQ-622-9268/M432-9268：机制说明收悬停 Tooltip（可见文本只留开关状态） */}
@@ -870,7 +870,7 @@ function OntoOpsControl({ value, onChange }: { value?: boolean; onChange?: (v: b
   return (
     <Space size={8} wrap>
       <Switch size="small" checked={on} onChange={(c) => onChange?.(c)} data-testid="ontoops-switch" aria-label="本体操作工具开关" />
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
         {on ? '已开启' : '关闭'}
       </Typography.Text>
       {/* REQ-622-9268/M432-9268：机制说明收悬停 Tooltip（可见文本只留开关状态） */}
@@ -926,18 +926,18 @@ function OnchatCapabilitySection({ agent, form }: { agent: Agent; form: FormInst
           {(sessions ?? []).slice(0, 5).map((s) => (
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0', minWidth: 0 }}>
               {/* REQ-488：状态彩 Tag 灰字化（done 非告警态不入色）；渠道标注灰字；操作钮灰图标 hover */}
-              <Typography.Text type="secondary" style={{ margin: 0, fontSize: 11, flexShrink: 0 }}>
+              <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--fs-caption)', flexShrink: 0 }}>
                 {s.stage === 'done' ? '已入库' : '进行中'}
               </Typography.Text>
-              <Typography.Text ellipsis style={{ flex: 1, fontSize: 12 }} title={s.title}>{s.title || s.id}</Typography.Text>
-              {s.source === 'agent_chat' && <Typography.Text type="secondary" style={{ margin: 0, fontSize: 11, flexShrink: 0 }}>对话渠道</Typography.Text>}
+              <Typography.Text ellipsis style={{ flex: 1, fontSize: 'var(--fs-caption)' }} title={s.title}>{s.title || s.id}</Typography.Text>
+              {s.source === 'agent_chat' && <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--fs-caption)', flexShrink: 0 }}>对话渠道</Typography.Text>}
               <Tooltip title="在构建平面继续">
                 <Button size="small" type="text" style={{ padding: 0, width: 22 }} icon={<RightOutlined />} aria-label="继续" onClick={() => continueInBuild(s.id)} />
               </Tooltip>
             </div>
           ))}
           {(sessions?.length ?? 0) > 5 && (
-            <Button size="small" type="text" style={{ padding: 0, fontSize: 12, color: 'var(--c-ink-3)' }} onClick={() => continueInBuild('')}>
+            <Button size="small" type="text" style={{ padding: 0, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }} onClick={() => continueInBuild('')}>
               在构建平面查看全部 {sessions!.length} 条…
             </Button>
           )}
@@ -1719,11 +1719,11 @@ function SandboxPanel({ agent, form }: { agent: Agent; form: FormInstance }) {
       <Space size={8} wrap style={{ marginBottom: 6 }}>
         <Badge status={running ? 'success' : 'default'} text={running ? '容器运行中' : st.state === 'error' ? `异常：${st.detail ?? ''}` : '容器未运行'} />
         {st.memory || st.cpus ? (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             限制 {st.memory || '512m'} / {st.cpus || 1} CPU
           </Typography.Text>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>限制 512m / 1 CPU（默认）</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>限制 512m / 1 CPU（默认）</Typography.Text>
         )}
       </Space>
       <div>
@@ -1748,7 +1748,7 @@ function SandboxPanel({ agent, form }: { agent: Agent; form: FormInstance }) {
             启动沙箱
           </Button>
         )}
-        <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 8 }}>
           每 Agent 一个 agentd 容器（agt-{agentId.slice(0, 8)}…）；对话时自动拉起，此处可手动管理
         </Typography.Text>
       </div>
@@ -1810,7 +1810,7 @@ function McpServeTab({ agent }: { agent: Agent }) {
           items={[
             {
               key: 'access',
-              label: <span style={{ fontSize: 12 }}>接入信息（端点 / Token / 调用示例）</span>,
+              label: <span style={{ fontSize: 'var(--fs-caption)' }}>接入信息（端点 / Token / 调用示例）</span>,
               children: (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div className="proj-kv">
@@ -1840,11 +1840,11 @@ function McpServeTab({ agent }: { agent: Agent }) {
                       <Button size="small" icon={hasToken ? <ReloadOutlined /> : <ExportOutlined />} loading={resetting} onClick={resetToken} aria-label={hasToken ? '重置 Token' : '生成 Token'} />
                     </Tooltip>
                   </div>
-                  <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginBottom: 4 }}>
+                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
                     调用示例（$TOKEN 为生成/重置后的 Token 值，仅服务端保存，请妥善保管）：
                   </Typography.Paragraph>
                   <pre className="raw-json" style={{ maxHeight: 170, overflow: 'auto' }}>{curl}</pre>
-                  <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginBottom: 0 }}>
+                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 0 }}>
                     安全边界：开启「工具审批」的智能体在 server 模式下调用将被默认拒绝；本平台 /mcp 端点不可配置进其他智能体的 MCP servers（自引用拦截，装配期告警）。
                   </Typography.Paragraph>
                 </div>
@@ -1854,7 +1854,7 @@ function McpServeTab({ agent }: { agent: Agent }) {
         />
       )}
       {!enabled && (
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block' }}>
           开启并保存后可见接入信息（端点 / Token / 调用示例）。
         </Typography.Text>
       )}
@@ -1951,7 +1951,7 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
             设为工作目录
           </Button>
         </Space.Compact>
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
           也可在 Harness 视图填写工作目录；后端以 fsutil.SafeJoin 限制浏览与文件工具不越出该目录。
         </Typography.Text>
       </div>
@@ -2040,32 +2040,32 @@ function ToolPreviewCard({ approval, tools, notes, masked }: { approval: string;
   return (
     // 面板重设计：预览卡去框（REQ-491 口径）——分区留白承载；危险清单橙 Tag 为唯一强调位
     <div className="ap-block">
-      <Typography.Text strong style={{ fontSize: 12 }}>运行时工具预览（{tools.length}）</Typography.Text>
-      <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', margin: '2px 0 6px' }}>
+      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>运行时工具预览（{tools.length}）</Typography.Text>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', margin: '2px 0 6px' }}>
         审批策略生效：{approval === '' ? '关闭' : approval === 'danger' ? '危险工具档' : approval === 'all' ? '全部工具' : approval || '跟随 agent'}{danger.length > 0 && approval !== '' ? ` · 危险清单 ${danger.length} 项将挂起审批` : ''}
       </Typography.Text>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {tools.map((t) => (
           <Tooltip key={t.name} title={`来源：${t.source}`}>
-            <Tag color={danger.includes(t.name) ? 'orange' : 'default'} style={{ margin: 0, fontSize: 11 }}>{t.name}</Tag>
+            <Tag color={danger.includes(t.name) ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{t.name}</Tag>
           </Tooltip>
         ))}
       </div>
       {(notes ?? []).length > 0 && (
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
           {notes!.join('；')}
         </Typography.Text>
       )}
       {/* REQ-311 A3：被遮蔽工具清单（function name 冲突先到先得被跳过的工具——生效链的另一半） */}
       {(masked ?? []).length > 0 && (
         <div style={{ marginTop: 6 }}>
-          <Typography.Text type="warning" style={{ fontSize: 11, display: 'block', marginBottom: 2 }}>
+          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 2 }}>
             被遮蔽 {masked!.length} 项（与其他工具重名，本次运行不加载）：
           </Typography.Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {masked!.map((t) => (
               <Tooltip key={t.name} title={`来源：${t.source}`}>
-                <Tag color="orange" style={{ margin: 0, fontSize: 11, borderStyle: 'dashed' }}>{t.name}</Tag>
+                <Tag color="orange" style={{ margin: 0, fontSize: 'var(--fs-caption)', borderStyle: 'dashed' }}>{t.name}</Tag>
               </Tooltip>
             ))}
           </div>
@@ -2163,15 +2163,15 @@ function ConfigVersionCard({ agentId, onRolled }: { agentId: string; onRolled?: 
               {diffs === null ? (
                 <Spin size="small" />
               ) : diffs.length === 0 ? (
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>该版本与当前配置无差异</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>该版本与当前配置无差异</Typography.Text>
               ) : (
-                <div style={{ maxHeight: 160, overflowY: 'auto', fontSize: 11 }}>
+                <div style={{ maxHeight: 160, overflowY: 'auto', fontSize: 'var(--fs-caption)' }}>
                   {diffs.map((d) => (
                     <div key={d.field} style={{ padding: '2px 0', borderBottom: '1px dashed var(--ant-color-border, #eee)' }}>
                       <Tag style={{ margin: 0 }}>{d.field}</Tag>
-                      <Typography.Text type="secondary" delete style={{ fontSize: 11 }}>{(d.old || '∅').slice(0, 60)}</Typography.Text>
+                      <Typography.Text type="secondary" delete style={{ fontSize: 'var(--fs-caption)' }}>{(d.old || '∅').slice(0, 60)}</Typography.Text>
                       {' → '}
-                      <Typography.Text style={{ fontSize: 11 }}>{(d.new || '∅').slice(0, 60)}</Typography.Text>
+                      <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{(d.new || '∅').slice(0, 60)}</Typography.Text>
                     </div>
                   ))}
                 </div>
@@ -2256,7 +2256,7 @@ function HarnessAuditSection({ agentId }: { agentId: string }) {
       items={[{
         key: 'a',
         label: (
-          <span style={{ fontSize: 12 }}>
+          <span style={{ fontSize: 'var(--fs-caption)' }}>
             审批 / 拦截 / 验证事件（跨会话倒序{total > 0 ? `，共 ${total} 条` : ''}）
           </span>
         ),
@@ -2264,23 +2264,23 @@ function HarnessAuditSection({ agentId }: { agentId: string }) {
           <div data-testid="harness-audit-list">
             {err && <Alert type="warning" showIcon message={err} />}
             {rows === null && !err && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>加载中…</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>加载中…</Typography.Text>
             )}
             {rows !== null && rows.length === 0 && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 暂无记录——开启「危险工具审批」并运行后，审批/拦截/验证事件将在此聚合可见。
               </Typography.Text>
             )}
             {(rows ?? []).map((r) => {
               const meta = HARNESS_AUDIT_META[r.type] ?? { label: r.type }
               return (
-                <div key={r.id} className="harness-audit-row" style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '3px 0', borderBottom: '1px dashed var(--c-line)', fontSize: 12 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>
+                <div key={r.id} className="harness-audit-row" style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '3px 0', borderBottom: '1px dashed var(--c-line)', fontSize: 'var(--fs-caption)' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flexShrink: 0 }}>
                     {new Date(r.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                   </Typography.Text>
-                  <Tag color={meta.color} style={{ margin: 0, flexShrink: 0, fontSize: 11, lineHeight: '16px', padding: '0 4px' }}>{meta.label}</Tag>
+                  <Tag color={meta.color} style={{ margin: 0, flexShrink: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>{meta.label}</Tag>
                   <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{describeHarnessAudit(r.type, r.data)}</span>
-                  <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0, maxWidth: 120 }} ellipsis={{ tooltip: r.conversation_title }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flexShrink: 0, maxWidth: 120 }} ellipsis={{ tooltip: r.conversation_title }}>
                     {r.conversation_title || r.conversation_id}
                   </Typography.Text>
                 </div>

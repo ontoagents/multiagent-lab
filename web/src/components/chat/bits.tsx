@@ -50,7 +50,7 @@ export function paneBadgeSelect(opts: {
             onChange={(v) => onChange(v ?? '')}
             options={options}
           />
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
             继承：{inheritText}
           </Typography.Text>
         </div>

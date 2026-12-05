@@ -92,12 +92,12 @@ export default function ReferenceMaterialsPanel({ onStartFromSeed }: { onStartFr
             label: (
               <Space size={6}>
                 <span>{s.label}</span>
-                <Tag style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>建模说明</Tag>
+                <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>建模说明</Tag>
               </Space>
             ),
             children: (
               <div>
-                <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, maxHeight: 220, overflow: 'auto', margin: 0 }}>{s.md}</pre>
+                <pre style={{ whiteSpace: 'pre-wrap', fontSize: 'var(--fs-caption)', maxHeight: 220, overflow: 'auto', margin: 0 }}>{s.md}</pre>
                 {onStartFromSeed && (
                   <Button size="small" type="link" style={{ paddingLeft: 0 }} onClick={() => onStartFromSeed(s.seedKey)}>
                     从这份种子起步（灌装后到资产编辑） →
@@ -111,15 +111,15 @@ export default function ReferenceMaterialsPanel({ onStartFromSeed }: { onStartFr
 
       {tab === 'odp' &&
         (odpsErr ? (
-          <Typography.Text type="danger" style={{ fontSize: 12 }}>{odpsErr}</Typography.Text>
+          <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>{odpsErr}</Typography.Text>
         ) : !odps ? (
           <Spin size="small" />
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
             {odps.map((o) => (
               <Card key={o.id} size="small" style={{ background: 'var(--c-panel)' }}>
-                <Typography.Text strong style={{ fontSize: 12 }}>{o.name}</Typography.Text>
-                <Typography.Paragraph type="secondary" style={{ fontSize: 11, margin: '4px 0 0', minHeight: 30 }}>
+                <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{o.name}</Typography.Text>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', margin: '4px 0 0', minHeight: 30 }}>
                   {o.description}
                 </Typography.Paragraph>
               </Card>
@@ -150,7 +150,7 @@ export default function ReferenceMaterialsPanel({ onStartFromSeed }: { onStartFr
               options={[{ value: 'lov', label: 'LOV 词表' }, { value: 'ols', label: 'OLS 本体' }]}
             />
           </Space.Compact>
-          {lovErr && <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>{lovErr}</Typography.Text>}
+          {lovErr && <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>{lovErr}</Typography.Text>}
           <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {lovHits.map((h, i) => (
               <Tag key={i} style={{ margin: 0 }}>
@@ -158,7 +158,7 @@ export default function ReferenceMaterialsPanel({ onStartFromSeed }: { onStartFr
               </Tag>
             ))}
             {lovHits.length > 0 && (
-              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 术语可作为概念名/标签参考（复用成熟词表是建模方法论之一）
               </Typography.Text>
             )}

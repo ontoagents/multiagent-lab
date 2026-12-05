@@ -195,7 +195,7 @@ export default function EvolutionPane({ ontologyId }: { ontologyId: string }) {
         </Space>
         {/* REQ-547：第三信号开闸（默认关维持——显式动作；成本=base/patched 双跑 2×N 题 LLM 调用） */}
         <Tooltip title="门控时 base/patched 各跑一轮基准（2×N 题 LLM 调用）——gold 对齐率或白名单率回退即门控不过；含 case 案例级条目时按期望可答⊇/期望不可答零引用判定（REQ-382/REQ-547）">
-          <Checkbox checked={withBench} onChange={(e) => setWithBench(e.target.checked)} style={{ fontSize: 12 }}>
+          <Checkbox checked={withBench} onChange={(e) => setWithBench(e.target.checked)} style={{ fontSize: 'var(--fs-caption)' }}>
             基准第三信号
           </Checkbox>
         </Tooltip>
@@ -223,16 +223,16 @@ export default function EvolutionPane({ ontologyId }: { ontologyId: string }) {
       </div>
 
       {diagBusy && diagProgress && (
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }} data-testid="evo-diagnose-progress">⚙ {diagProgress}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }} data-testid="evo-diagnose-progress">⚙ {diagProgress}</Typography.Text>
       )}
       {diagMsg && (
-        <Typography.Text type={diagMsg.kind === 'err' ? 'danger' : diagMsg.kind === 'ok' ? 'success' : 'secondary'} style={{ fontSize: 12, display: 'block', marginBottom: 8 }} data-testid="evo-diagnose-msg">
+        <Typography.Text type={diagMsg.kind === 'err' ? 'danger' : diagMsg.kind === 'ok' ? 'success' : 'secondary'} style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }} data-testid="evo-diagnose-msg">
           {diagMsg.text}
         </Typography.Text>
       )}
 
       {actionErr && (
-        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>{actionErr}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }}>{actionErr}</Typography.Text>
       )}
 
       {loading ? (
@@ -240,7 +240,7 @@ export default function EvolutionPane({ ontologyId }: { ontologyId: string }) {
       ) : rows.length === 0 ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={<span style={{ fontSize: 12 }}>暂无{bucket === 'proposed' ? '待裁决' : bucket === 'accepted' ? '已采纳' : '已拒绝'}候选——进化建议由「诊断→归因→补丁」产出后在此经配对门控人工采纳（REQ-207）</span>}
+          description={<span style={{ fontSize: 'var(--fs-caption)' }}>暂无{bucket === 'proposed' ? '待裁决' : bucket === 'accepted' ? '已采纳' : '已拒绝'}候选——进化建议由「诊断→归因→补丁」产出后在此经配对门控人工采纳（REQ-207）</span>}
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -251,7 +251,7 @@ export default function EvolutionPane({ ontologyId }: { ontologyId: string }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Tag color="geekblue" style={{ margin: 0 }}>{c.label}</Tag>
                   <Tag style={{ margin: 0 }}>{c.layer}</Tag>
-                  <Typography.Text strong style={{ fontSize: 12, flex: 1, minWidth: 200 }}>{c.summary}</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 200 }}>{c.summary}</Typography.Text>
                   {c.status === 'proposed' && (
                     <Space size={4}>
                       <Button size="small" loading={busy === c.id} onClick={() => gate(c.id)}>
@@ -273,24 +273,24 @@ export default function EvolutionPane({ ontologyId }: { ontologyId: string }) {
                     </Tag>
                   )}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary, #999)', marginTop: 4 }}>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #999)', marginTop: 4 }}>
                   基于 v{c.base_version} · 第 {c.round} 轮 · {c.created_at?.slice(5, 16).replace('T', ' ')}
                   {c.evidence && (
                     <Tooltip title={c.evidence}>
-                      <Tag color="cyan" style={{ margin: '0 0 0 8px', fontSize: 10 }}>Evidence 锚定</Tag>
+                      <Tag color="cyan" style={{ margin: '0 0 0 8px', fontSize: 'var(--fs-caption)' }}>Evidence 锚定</Tag>
                     </Tooltip>
                   )}
                 </div>
                 {gi && (
-                  <div style={{ fontSize: 11, marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--fs-caption)', marginTop: 4 }}>
                     <Tag color={gi.passed ? 'green' : 'red'} style={{ margin: 0 }}>
                       门控{gi.passed ? '通过' : '未通过'}
                     </Tag>
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                       质量分 {gi.base?.toFixed(2)} → {gi.patched?.toFixed(2)}
                     </Typography.Text>
                     {gi.bench && (
-                      <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 2 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 2 }}>
                         基准第三信号 {gi.bench.dataset}（{gi.bench.total} 题）：gold 对齐{' '}
                         {Number(gi.bench.base?.rate ?? 0).toFixed(2)} → {Number(gi.bench.patched?.rate ?? 0).toFixed(2)}
                         （{gi.bench.base?.gold_aligned}/{gi.bench.total} → {gi.bench.patched?.gold_aligned}/{gi.bench.total}）

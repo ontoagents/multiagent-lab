@@ -26,7 +26,7 @@ function formatSpec(spec: unknown): string {
 }
 
 const DIFF_STYLES = {
-  contentText: { fontSize: 12, lineHeight: '18px' },
+  contentText: { fontSize: 'var(--fs-caption)', lineHeight: '18px' },
 } as const
 
 export interface DraftPicks {
@@ -138,9 +138,9 @@ export default function DraftConfirmPanel({
                     style={{ marginTop: 2 }}
                   />
                   <div style={{ minWidth: 0 }}>
-                    <Typography.Text style={{ fontSize: 13, fontWeight: 500 }}>{r.name}</Typography.Text>
+                    <Typography.Text style={{ fontSize: 'var(--fs-body)', fontWeight: 500 }}>{r.name}</Typography.Text>
                     {r.desc && (
-                      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 0 }}>
+                      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 0 }}>
                         {r.desc.length > 80 ? r.desc.slice(0, 80) + '…' : r.desc}
                       </Typography.Paragraph>
                     )}
@@ -168,7 +168,7 @@ export default function DraftConfirmPanel({
               }}
             />
           ) : (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               质量报告不可用（构建平面不可达时仅本地结构校验兜底）
             </Typography.Text>
           )}
@@ -202,7 +202,7 @@ export default function DraftConfirmPanel({
             )}
           </Space>
           {viewV != null && (versions ?? []).find((x) => x.version === viewV)?.materials?.length ? (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginBottom: 4 }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
               该快照引用文件材料：{(versions ?? []).find((x) => x.version === viewV)!.materials!.join('、')}
             </Typography.Paragraph>
           ) : null}
@@ -234,7 +234,7 @@ export default function DraftConfirmPanel({
         data-testid="draft-increment-groups"
       />
       {trimmed && (
-        <Typography.Text type="warning" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+        <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
           已裁剪 {(draft.concepts?.length ?? 0) + (draft.relations?.length ?? 0) + (draft.data_properties?.length ?? 0) - checkedCount} 项——裁剪概念后其关联实例/关系可能失引用，保存时后端校验会拦截并如实提示。原生成稿仍保留在版本链可回溯。
         </Typography.Text>
       )}

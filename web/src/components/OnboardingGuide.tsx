@@ -148,7 +148,7 @@ export default function OnboardingGuide({ onChanged }: { onChanged?: () => void 
             )}
           </Space.Compact>
           {isLocal && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               前置：本机已运行 <Tag style={{ margin: 0 }}>ollama serve</Tag> 等本地推理服务（OpenAI 兼容端点）
             </Typography.Text>
           )}

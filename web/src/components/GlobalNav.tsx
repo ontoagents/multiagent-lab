@@ -82,7 +82,7 @@ function WaitingEntry({ collapsed }: { collapsed: boolean }) {
       <span className="gn-item-icon" style={{ position: 'relative' }}>
         ⏳
         {!collapsed && (
-          <span style={{ marginLeft: 6, fontSize: 11, color: '#faad14', fontWeight: 600 }}>{total} 等你</span>
+          <span style={{ marginLeft: 6, fontSize: 'var(--fs-caption)', color: 'var(--c-warn)', fontWeight: 600 }}>{total} 等你</span>
         )}
       </span>
     </button>

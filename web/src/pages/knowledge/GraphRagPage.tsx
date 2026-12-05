@@ -239,7 +239,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
           </label>
         </div>
         <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             KG 抽取配置（REQ-129①）：抽取模型与提示词按库覆写；留空 = 跟随全局默认
           </Typography.Text>
           <Space size={8} wrap>
@@ -273,7 +273,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
               style={{ width: 320 }}
               options={ontos.map((o) => ({ value: o.id, label: o.name }))}
             />
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               挂载后抽取 prompt 注入该本体概念/关系词表白名单（本体→KB 出向，差异化能力）；重建 KG 生效
             </Typography.Text>
           </Space>
@@ -320,7 +320,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
                 GraphRAG 直查
               </Button>
               {searchMeta?.mode && <Tag color={searchMeta.mode === 'graphrag' ? 'purple' : 'blue'} style={{ margin: 0 }}>{searchMeta.mode}</Tag>}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 命中按相似度排序
               </Typography.Text>
             </Space>
@@ -348,7 +348,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
             disabled={!hasReady}
             onChange={(v) => setTopK(typeof v === 'number' ? v : null)}
             style={{ width: 128 }}
-            prefix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>TopK</Typography.Text>}
+            prefix={<Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>TopK</Typography.Text>}
           />
           <Button type="primary" icon={undefined} disabled={!hasReady} loading={searching} onClick={doSearch}>
             检索
@@ -356,7 +356,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
         </div>
         {searchMeta?.degraded && (
           /* REQ-491：降级提示对齐 RagPage 一行灰字形态（沿既有先例） */
-          <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginTop: 12, lineHeight: 1.7 }}>
+          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }}>
             检索降级：GraphRAG 不可达，本次结果来自向量检索回退（不阻断）——{searchMeta.error}
           </Typography.Text>
         )}
@@ -411,7 +411,7 @@ export default function GraphRagPage({ kbs, loadErr, onReloadKBs, onCreate, focu
                   children: (
                     <>
                       {/* REQ-491：开场大段说明 Alert 降盒——灰字一行（去内部编号） */}
-                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
                         文档索引后自动把 chunks 同步抽取为自存知识图谱（LLM 主路径+规则回退，零外部进程）；检索优先 GraphRAG，KG 无命中自动回退向量检索（不阻断）。图谱视图支持实体搜索、邻域展开、溯源与聚焦检索。
                       </Typography.Text>
                       <KGGraphView kbID={active.id} />

@@ -185,7 +185,7 @@ export default function AuditDecisionTab({ reloadKey = 0 }: { reloadKey?: number
         return name ? (
           <span data-testid={`decision-name-${r.id}`}>{name}</span>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }} data-testid={`decision-name-${r.id}`}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }} data-testid={`decision-name-${r.id}`}>
             {v}
           </Typography.Text>
         )
@@ -219,7 +219,7 @@ export default function AuditDecisionTab({ reloadKey = 0 }: { reloadKey?: number
           <Space size={8}>
             <span className="sema-card-no">1</span>
             <span>决策留痕（抽取/构建自动记录 + 手工补录）</span>
-            <Typography.Text type="secondary" style={{ fontSize: 11, fontWeight: 400 }} data-testid="export-scope-note">
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', fontWeight: 400 }} data-testid="export-scope-note">
               导出按类别聚合（单本体导出暂不支持）
             </Typography.Text>
           </Space>
@@ -277,7 +277,7 @@ export default function AuditDecisionTab({ reloadKey = 0 }: { reloadKey?: number
             />
             {/* REQ-599：后端单次上限 200 截断明示（不再静默） */}
             {decisions.length >= DECISION_LIMIT && (
-              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8, marginBottom: 0 }} data-testid="decision-cap-note">
+              <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 8, marginBottom: 0 }} data-testid="decision-cap-note">
                 已显示最近 {DECISION_LIMIT} 条（服务端单次取回上限 {DECISION_LIMIT}——更早留痕可用类别/本体筛选收窄范围后查看）
               </Typography.Paragraph>
             )}
@@ -343,8 +343,8 @@ export default function AuditDecisionTab({ reloadKey = 0 }: { reloadKey?: number
               记录决策
             </Button>
             {lastId && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                最近记录 ID：<Typography.Text code style={{ fontSize: 12 }}>{lastId}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                最近记录 ID：<Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{lastId}</Typography.Text>
               </Typography.Text>
             )}
           </Space>
@@ -402,8 +402,8 @@ function ChainDrawer({ decision, onClose }: { decision: OntoDecision; onClose: (
         </Button>
       }
     >
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        决策 id：<Typography.Text code style={{ fontSize: 12 }}>{decision.id}</Typography.Text>；链路 = 本条沿
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        决策 id：<Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{decision.id}</Typography.Text>；链路 = 本条沿
         derived_from 逐级回溯（32 跳封顶，环防御）。
       </Typography.Text>
 
@@ -421,7 +421,7 @@ function ChainDrawer({ decision, onClose }: { decision: OntoDecision; onClose: (
               color: i === 0 ? 'green' : 'blue',
               title: (
                 <Space size={6} wrap>
-                  <Typography.Text code style={{ fontSize: 12 }}>
+                  <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>
                     {d.id}
                   </Typography.Text>
                   <Tag color={KIND_TAG[d.subject_kind]?.color ?? 'default'} style={{ margin: 0 }}>
@@ -449,7 +449,7 @@ function ChainDrawer({ decision, onClose }: { decision: OntoDecision; onClose: (
                   {d.derived_from && (
                     <div>
                       <span className="sema-audit-k">前置</span>
-                      <Typography.Text code style={{ fontSize: 12 }}>{d.derived_from}</Typography.Text>
+                      <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{d.derived_from}</Typography.Text>
                     </div>
                   )}
                   <div>
@@ -521,7 +521,7 @@ function DetailDrawer({
         {decision.derived_from && (
           <div>
             <span className="sema-audit-k">前置</span>
-            <Typography.Text code style={{ fontSize: 12 }}>{decision.derived_from}</Typography.Text>
+            <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{decision.derived_from}</Typography.Text>
           </div>
         )}
         <div>
@@ -530,7 +530,7 @@ function DetailDrawer({
         </div>
         <div>
           <span className="sema-audit-k">留痕 id</span>
-          <Typography.Text code style={{ fontSize: 12 }}>{decision.id}</Typography.Text>
+          <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{decision.id}</Typography.Text>
         </div>
       </div>
       {decision.subject_kind === 'ontology' && decision.subject_id && (
@@ -551,16 +551,16 @@ function DetailDrawer({
       </div>
       {decision.meta_json ? (
         metaErr ? (
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             {decision.meta_json}（非结构化载荷，原文如实呈现）
           </Typography.Paragraph>
         ) : (
-          <pre style={{ background: 'var(--c-bg-soft, #f6f7fb)', padding: 10, borderRadius: 8, fontSize: 12, overflow: 'auto', maxHeight: 320 }} data-testid="decision-meta-json">
+          <pre style={{ background: 'var(--c-bg-soft)', padding: 10, borderRadius: 8, fontSize: 'var(--fs-caption)', overflow: 'auto', maxHeight: 320 }} data-testid="decision-meta-json">
             {metaPretty}
           </pre>
         )
       ) : (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>本条决策无 meta_json 载荷（如：手工补录条目）。</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>本条决策无 meta_json 载荷（如：手工补录条目）。</Typography.Text>
       )}
     </Drawer>
   )

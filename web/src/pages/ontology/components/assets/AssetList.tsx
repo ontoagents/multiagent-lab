@@ -157,7 +157,7 @@ export default function AssetListPage({
                           val.ok ? (
                             <span className="asset-row-dot"><i className="dot dot-ok" />校验通过</span>
                           ) : (
-                            <Tag color="red" style={{ margin: 0, fontSize: 10, lineHeight: '15px', padding: '0 4px' }}>校验有误</Tag>
+                            <Tag color="red" style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '15px', padding: '0 4px' }}>校验有误</Tag>
                           )
                         )}
                       </span>
@@ -169,13 +169,13 @@ export default function AssetListPage({
                           <i key={i} className={`onto-dot${done ? ' on' : ''}`} />
                         ))}
                       </span>
-                      <span style={{ fontSize: 11, color: 'var(--c-ink-3)' }}>v{o.version ?? '—'}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>v{o.version ?? '—'}</span>
                       <span
                         className="onto-dot"
-                        style={{ background: st.color === 'green' ? '#16a34a' : st.color === 'default' ? '#c3c8da' : st.color, opacity: st.text.includes('运行中') ? 1 : 0.5 }}
+                        style={{ background: st.color === 'green' ? 'var(--c-ok)' : st.color === 'default' ? 'var(--c-line-strong)' : st.color, opacity: st.text.includes('运行中') ? 1 : 0.5 }}
                         title={st.text}
                       />
-                      <span style={{ fontSize: 11, color: 'var(--c-ink-3)' }} title="被 N 套运行方案引用">引用 {refCount(o)}</span>
+                      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }} title="被 N 套运行方案引用">引用 {refCount(o)}</span>
                       {qr ? (
                         <span
                           className="asset-row-radar"

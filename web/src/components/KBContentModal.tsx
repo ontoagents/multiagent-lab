@@ -52,7 +52,7 @@ export default function KBContentModal({
       open={!!target}
       onClose={onClose}
       title={
-        <Typography.Text strong style={{ fontSize: 14 }}>
+        <Typography.Text strong style={{ fontSize: 'var(--fs-content)' }}>
           原文 · {docTitle || target?.doc || ''}
         </Typography.Text>
       }
@@ -69,12 +69,12 @@ export default function KBContentModal({
               style={{
                 padding: '8px 10px',
                 borderRadius: 6,
-                border: target && c.seq === target.seq ? '1px solid var(--c-brand, #4b6bfb)' : '1px solid var(--c-border, #d9dcec)',
-                background: target && c.seq === target.seq ? 'var(--c-bg-soft, #f6f7fb)' : undefined,
+                border: target && c.seq === target.seq ? '1px solid var(--c-brand)' : '1px solid var(--c-border)',
+                background: target && c.seq === target.seq ? 'var(--c-bg-soft)' : undefined,
               }}
             >
-              <Tag style={{ margin: '0 0 4px', fontSize: 11 }}>#{c.seq}</Tag>
-              <div className="chat-md" style={{ fontSize: 13, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
+              <Tag style={{ margin: '0 0 4px', fontSize: 'var(--fs-caption)' }}>#{c.seq}</Tag>
+              <div className="chat-md" style={{ fontSize: 'var(--fs-body)', lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
                 {c.content}
               </div>
             </div>

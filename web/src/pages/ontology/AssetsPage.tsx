@@ -565,10 +565,10 @@ export default function AssetsPage() {
               本体资产
             </Typography.Title>
             {/* REQ-490：页头彩 Tag 灰字化 */}
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>统一管理 · {ontos.length}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>统一管理 · {ontos.length}</Typography.Text>
           </div>
           <p className="work-head-desc">
-            已构建本体的统一仓库（REQ-60）：新建请到「本体构建」选择路径；点击本体进详情页，负责编辑、校验、版本、产物、可视化与 TTL 导出。
+            已构建本体的统一仓库：新建请到「本体构建」选择路径；点击本体进详情页，负责编辑、校验、版本、产物、可视化与 TTL 导出。
           </p>
         </div>
       </div>
@@ -618,22 +618,22 @@ export default function AssetsPage() {
               {active.name}
             </Typography.Title>
             {/* REQ-490：详情头彩 Tag 灰字化（vN/发布态/来源/签名均为信息标注非状态色） */}
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>v{active.version ?? '—'}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>v{active.version ?? '—'}</Typography.Text>
             {/* REQ-239/M65：发布态徽标（published=命名快照终态；draft=可编辑工作态） */}
             {active.status === 'published' ? (
               <Tooltip title={`已发布命名版本「${active.version_name || `v${active.version}`}」——内容变更将自动回 draft`}>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>已发布{active.version_name ? ` · ${active.version_name}` : ''}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>已发布{active.version_name ? ` · ${active.version_name}` : ''}</Typography.Text>
               </Tooltip>
             ) : (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>草稿</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>草稿</Typography.Text>
             )}
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{sourceTag(active).text}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{sourceTag(active).text}</Typography.Text>
             {/* REQ-253④（59 号 P4）：表达性签名徽标（规则映射非推理器）；R10 文案人话化 */}
             {(() => {
               const ex = expressivityOf(spec)
               return ex.sig ? (
                 <Tooltip title={`表达能力（简化 DL 记号）：${ex.feats.join('、')}`}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12, fontFamily: 'monospace' }} data-testid="expressivity-tag">{ex.sig}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', fontFamily: 'monospace' }} data-testid="expressivity-tag">{ex.sig}</Typography.Text>
                 </Tooltip>
               ) : null
             })()}
@@ -651,7 +651,7 @@ export default function AssetsPage() {
           {/* 行2：描述（截断）与规模/引用元信息并一行——头部高度收敛 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 0', overflow: 'hidden', whiteSpace: 'nowrap' }}>
             <Tooltip title={active.description || undefined} placement="topLeft">
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 460, color: 'var(--c-ink-2)', fontSize: 13 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 460, color: 'var(--c-ink-2)', fontSize: 'var(--fs-body)' }}>
                 {active.description || '未填写描述'}
               </span>
             </Tooltip>
@@ -659,30 +659,30 @@ export default function AssetsPage() {
             {isCompActive ? (
               <>
                 {/* REQ-285②：伴生型统计行=伴生图计数（spec 恒空，n_concepts 恒 0 是误导） */}
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>概念 {compGraph?.nodes.filter((n) => n.kind === 'Concept').length ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>概念 {compGraph?.nodes.filter((n) => n.kind === 'Concept').length ?? 0}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>事件 {compGraph?.nodes.filter((n) => n.kind === 'Event').length ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>事件 {compGraph?.nodes.filter((n) => n.kind === 'Event').length ?? 0}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>关系 {compGraph?.edges.length ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>关系 {compGraph?.edges.length ?? 0}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>待确认候选 {compPending}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>待确认候选 {compPending}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
                 <Tooltip title={compAgents.length ? `沉淀者（绑定该容器的智能体）：${compAgents.map((a) => a.name).join('、')}` : '无智能体绑定'}>
-                  <span style={{ cursor: 'default', fontSize: 12, color: 'var(--c-ink-2)' }}>沉淀者 {compAgents.length}</span>
+                  <span style={{ cursor: 'default', fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>沉淀者 {compAgents.length}</span>
                 </Tooltip>
               </>
             ) : (
               <>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>概念 {active.n_concepts ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>概念 {active.n_concepts ?? 0}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>关系 {active.n_relations ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>关系 {active.n_relations ?? 0}</span>
                 <span style={{ color: 'var(--c-ink-3)' }}>·</span>
-                <span style={{ fontSize: 12, color: 'var(--c-ink-2)' }}>实例 {active.n_instances ?? 0}</span>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>实例 {active.n_instances ?? 0}</span>
               </>
             )}
             <span style={{ color: 'var(--c-ink-3)' }}>·</span>
             <Tooltip title="被 N 套运行方案引用（只读；启停操作在「本体运行」栏）">
-              <span style={{ cursor: 'default', fontSize: 12, color: 'var(--c-ink-2)' }}>被 {refCount(active)} 套方案引用</span>
+              <span style={{ cursor: 'default', fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>被 {refCount(active)} 套方案引用</span>
             </Tooltip>
             <span style={{ flex: 1 }} />
             {/* 动作按钮（small 化；雷达见「质量卡」分区 186px 大图） */}
@@ -768,43 +768,43 @@ export default function AssetsPage() {
             >
               <Space direction="vertical" style={{ width: '100%' }} size={10}>
                 <div>
-                  <Typography.Text strong style={{ fontSize: 12.5 }}>质量快评（save=false，不落 artifact）</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>质量快评（save=false，不落 artifact）</Typography.Text>
                   {publishDigestLoading ? (
-                    <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>快评生成中…</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>快评生成中…</Typography.Text>
                   ) : publishDigest ? (
                     <div style={{ marginTop: 4 }} data-testid="publish-digest">
                       <Space size={6} wrap>
                         {publishDigest.error_count > 0 && <Tag color="red" style={{ margin: 0 }}>错误 {publishDigest.error_count}</Tag>}
                         {publishDigest.warning_count > 0 && <Tag color="orange" style={{ margin: 0 }}>警告 {publishDigest.warning_count}</Tag>}
                         {publishDigest.error_count === 0 && publishDigest.warning_count === 0 && <Tag style={{ margin: 0 }}>全部通过</Tag>}
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>综合 {publishDigest.score?.overall?.toFixed(1) ?? '—'}</Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>综合 {publishDigest.score?.overall?.toFixed(1) ?? '—'}</Typography.Text>
                       </Space>
                       {(publishDigest.findings ?? []).slice(0, 5).map((f, i) => (
-                        <Typography.Paragraph key={i} type="secondary" style={{ fontSize: 11.5, margin: '4px 0 0' }}>
+                        <Typography.Paragraph key={i} type="secondary" style={{ fontSize: 'var(--fs-caption)', margin: '4px 0 0' }}>
                           [{f.severity}] {f.title}
                         </Typography.Paragraph>
                       ))}
                     </div>
                   ) : (
-                    <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>快评不可用（构建平面不可达）——不阻断发布。</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>快评不可用（构建平面不可达）——不阻断发布。</Typography.Text>
                   )}
                 </div>
                 <div>
-                  <Typography.Text strong style={{ fontSize: 12.5 }}>可选：CQ 覆盖快筛</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 11.5, display: 'block', marginBottom: 4 }}>
+                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>可选：CQ 覆盖快筛</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>
                     逐条自查 spec.CQ 覆盖（每条约 1 次调用）——可选步骤，跳过不影响发布。
                   </Typography.Text>
                   {active && <CqQuickScreen ontologyId={active.id} />}
                 </div>
                 <div>
-                  <Typography.Text strong style={{ fontSize: 12.5 }}>发布命名</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>发布命名</Typography.Text>
                   <Input
                     style={{ marginTop: 4 }}
                     value={publishName}
                     onChange={(e) => setPublishName(e.target.value)}
                     placeholder={`命名（可选，默认 v${active?.version ?? '—'}，如 v${active?.version ?? '1'}-k8s-baseline）`}
                   />
-                  <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>
                     发布即快照终态：运行向导优先装载已发布版本；后续编辑将自动回 draft，历史快照可恢复为新版本。
                   </Typography.Text>
                 </div>
@@ -816,7 +816,7 @@ export default function AssetsPage() {
               title="Fork 为新本体"
               description={
                 <Space direction="vertical" style={{ width: 300 }} size={8}>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     复制该本体的全部 Spec 与产物为新本体（forked_from 记录来源，版本重置为 1）。
                   </Typography.Text>
                   <Input
@@ -877,24 +877,24 @@ export default function AssetsPage() {
               title={`删除本体「${active.name}」？`}
               description={
                 <Space direction="vertical" size={4} style={{ maxWidth: 320 }}>
-                  <span style={{ fontSize: 12 }}>级联删除其 Spec、产物与引用；已启动的运行方案不受影响（REQ-87）。</span>
+                  <span style={{ fontSize: 'var(--fs-caption)' }}>级联删除其 Spec、产物与引用；已启动的运行方案不受影响（REQ-87）。</span>
                   {delRunning.length > 0 && (
-                    <span style={{ fontSize: 12, color: '#cf1322' }}>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-err)' }}>
                       被 {delRunning.length} 个运行中方案挂载（{delRunning.map((p) => p.name || p.id).join('、')}）——须先停止再删除。
                     </span>
                   )}
                   {(delRefs?.companion_agents.length ?? 0) > 0 && (
-                    <span style={{ fontSize: 12, color: '#cf1322' }}>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-err)' }}>
                       被 {delRefs!.companion_agents.length} 个智能体绑定为伴生归属——须先解绑/换绑。
                     </span>
                   )}
                   {delStopped.length > 0 && (
-                    <span style={{ fontSize: 12, color: '#d46b08' }}>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-warn)' }}>
                       仍被 {delStopped.length} 个未运行方案配置引用，删除后这些方案启动将失败。
                     </span>
                   )}
                   {(delRefs?.kb_vocabs.length ?? 0) > 0 && (
-                    <span style={{ fontSize: 12, color: '#d46b08' }}>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-warn)' }}>
                       仍被 {delRefs!.kb_vocabs.length} 个知识库用作约束词表，删除后其 KG 约束抽取将降级为自由抽取。
                     </span>
                   )}
@@ -962,7 +962,7 @@ export default function AssetsPage() {
               >
                 {groups.map((g) => (
                   <div key={g.title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span style={{ fontSize: 11, color: 'var(--c-ink-3)', padding: '0 4px' }}>{g.title}</span>
+                    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)', padding: '0 4px' }}>{g.title}</span>
                     {g.items.map((it) => (
                       <button
                         key={it.key}
@@ -976,7 +976,7 @@ export default function AssetsPage() {
                           <span className="onto-engine-label">{it.label}</span>
                           {it.key === 'companion' && boundIds.has(active.id) && (
                             <Tooltip title="对话生长：有智能体绑定该本体为伴生归属（REQ-216）">
-                              <Tag color="geekblue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                              <Tag color="geekblue" style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                                 对话生长
                               </Tag>
                             </Tooltip>

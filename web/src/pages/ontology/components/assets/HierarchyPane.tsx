@@ -125,7 +125,7 @@ function buildClassTree(spec: Spec, ops?: (name: string) => React.ReactNode) {
     if (dup)
       extra.push(
         <Tooltip key="dup" title={`多继承复现：该概念在多个父类下重复呈现（DAG 树投影，非重复定义）`}>
-          <Tag color="orange" style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+          <Tag color="orange" style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
             复现
           </Tag>
         </Tooltip>,
@@ -133,7 +133,7 @@ function buildClassTree(spec: Spec, ops?: (name: string) => React.ReactNode) {
     if (!dup && multi(c))
       extra.push(
         <Tooltip key="mi" title={`多继承：父类 ${(c.parents ?? []).join('、')}——在各父类下重复呈现（DAG 树投影）`}>
-          <Tag color="orange" style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+          <Tag color="orange" style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
             多继承
           </Tag>
         </Tooltip>,
@@ -141,7 +141,7 @@ function buildClassTree(spec: Spec, ops?: (name: string) => React.ReactNode) {
     if (dangling.length > 0)
       extra.push(
         <Tooltip key="dg" title={`父概念「${dangling.join('、')}」未在本体中声明——按根/既有父类呈现（诚实投影）`}>
-          <Tag color="volcano" style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+          <Tag color="volcano" style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
             父未声明
           </Tag>
         </Tooltip>,
@@ -225,7 +225,7 @@ function buildInstanceTree(spec: Spec, instOps?: (name: string) => React.ReactNo
         <Tooltip title="实例类型未声明或指向未声明概念——诚实归组（REQ-363 B：悬空实例不静默丢弃）">
           <span className="onto-hier-title">
             <span className="onto-hier-name">未分组</span>
-            <Tag color="warning" style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+            <Tag color="warning" style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
               类型缺失
             </Tag>
             <span className="onto-hier-badge">{none.length}</span>
@@ -285,7 +285,7 @@ function buildPropTree(spec: Spec) {
             def={r.definition}
             extra={
               <>
-                <Tag style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>关系</Tag>
+                <Tag style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>关系</Tag>
                 <span className="onto-hier-count">{r.from || '—'} → {r.to || '—'}</span>
               </>
             }
@@ -305,7 +305,7 @@ function buildPropTree(spec: Spec) {
             def={d.definition}
             extra={
               <>
-                <Tag color="cyan" style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>数据属性</Tag>
+                <Tag color="cyan" style={{ margin: '0 0 0 6px', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>数据属性</Tag>
                 <span className="onto-hier-count">{d.range || 'string'}</span>
               </>
             }
@@ -441,7 +441,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                       style={{ margin: '0 6px 4px 0', cursor: 'pointer' }}
                       onClick={() => onSelect({ kind: 'concept', name: p.name })}
                       closable={!!onDetachParent}
-                      closeIcon={<span data-testid={`hierarchy-detach-${p.name}`} style={{ fontSize: 10 }}>✕</span>}
+                      closeIcon={<span data-testid={`hierarchy-detach-${p.name}`} style={{ fontSize: 'var(--fs-caption)' }}>✕</span>}
                       onClose={(e) => {
                         e.preventDefault()
                         onDetachParent?.(sel.name, p.name)
@@ -456,7 +456,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                   ),
                 )
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—（根概念）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—（根概念）</Typography.Text>
               )}
             </span>
           </div>
@@ -470,7 +470,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                   </Tag>
                 ))
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—（叶子）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—（叶子）</Typography.Text>
               )}
             </span>
           </div>
@@ -491,7 +491,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                   ))}
                 </>
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—</Typography.Text>
               )}
             </span>
           </div>
@@ -506,7 +506,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                   </Tag>
                 ))
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—</Typography.Text>
               )}
             </span>
           </div>
@@ -534,10 +534,10 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
                       {i.name}
                     </Tag>
                   ))}
-                  {insts.length > 20 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>等 {insts.length} 个</Typography.Text>}
+                  {insts.length > 20 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>等 {insts.length} 个</Typography.Text>}
                 </>
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—（无实例）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—（无实例）</Typography.Text>
               )}
             </span>
           </div>
@@ -575,7 +575,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
               {d.domain ? (
                 <Tag style={{ margin: 0, cursor: 'pointer' }} onClick={() => onSelect({ kind: 'concept', name: d.domain! })}>{d.domain}</Tag>
               ) : (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>—（不限）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—（不限）</Typography.Text>
               )}
             </span>
           </div>
@@ -606,7 +606,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
               {attrs.slice(0, 12).map(([k, v]) => (
                 <Tag key={k} style={{ margin: '0 6px 4px 0' }}>{k}={String(v)}</Tag>
               ))}
-              {attrs.length > 12 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>等 {attrs.length} 项</Typography.Text>}
+              {attrs.length > 12 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>等 {attrs.length} 项</Typography.Text>}
             </span>
           </div>
         )}
@@ -633,8 +633,8 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
         <Tag color={sel.kind === 'instance' ? 'purple' : sel.kind === 'dataprop' ? 'cyan' : 'blue'} style={{ margin: 0 }}>
           {kindLabel}
         </Tag>
-        {label && label !== sel.name && <Typography.Text strong style={{ fontSize: 14 }}>{label}</Typography.Text>}
-        <Typography.Text strong style={{ fontSize: 14 }}>{sel.name}</Typography.Text>
+        {label && label !== sel.name && <Typography.Text strong style={{ fontSize: 'var(--fs-content)' }}>{label}</Typography.Text>}
+        <Typography.Text strong style={{ fontSize: 'var(--fs-content)' }}>{sel.name}</Typography.Text>
       </div>
       <div className="onto-hier-uri" title={uri} data-testid="hierarchy-uri">
         {uri}
@@ -649,7 +649,7 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
       {secTitle('usage 反向引用')}
       <div data-testid="hierarchy-usage">
         {usageTotal === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             无引用——{sel.kind === 'concept' ? '删除不影响其他元素' : sel.kind === 'instance' ? '实例为叶子，无反向引用' : '暂无实例使用'}
           </Typography.Text>
         ) : (
@@ -659,12 +659,12 @@ function DescPanel(props: { ontology: Ontology; spec: Spec; sel: OntoSelection; 
               {g.items.slice(0, 30).map((x, i) => (
                 <RefTag key={i} label={x.label} sel={x.sel} onSelect={onSelect} />
               ))}
-              {g.items.length > 30 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>等 {g.items.length} 条</Typography.Text>}
+              {g.items.length > 30 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>等 {g.items.length} 条</Typography.Text>}
             </div>
           ))
         )}
       </div>
-      <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
         usage 口径与 impact.go collectRefs 同口径前端派生（关系 From/To · 实例类型 · 子概念 · 数据属性域 · 公理主宾）
       </Typography.Text>
     </div>
@@ -900,7 +900,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <Typography.Text strong>层级浏览</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           概念层级（R10 文案人话化）：树形浏览与选择联动，与图形视图互补
         </Typography.Text>
         <span style={{ flex: 1 }} />
@@ -915,9 +915,9 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
           }}
           options={hits.map((h) => ({ value: h.key, label: (
             <span>
-              <Tag style={{ margin: '0 6px 0 0', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>{h.sub.split(' ')[0]}</Tag>
+              <Tag style={{ margin: '0 6px 0 0', fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>{h.sub.split(' ')[0]}</Tag>
               {h.label}
-              <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>{h.sub}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 6 }}>{h.sub}</Typography.Text>
             </span>
           ), sel: h.sel }))}
           style={{ width: 280 }}
@@ -948,17 +948,17 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
             content={
               <div style={{ maxWidth: 420 }}>
                 {(digest.findings ?? []).length === 0 ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>无 Findings——全部检查通过。</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>无 Findings——全部检查通过。</Typography.Text>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
                     {(digest.findings ?? []).map((f, i) => (
-                      <div key={i} style={{ fontSize: 12, lineHeight: 1.6 }}>
-                        <Tag color={f.severity === 'error' ? 'red' : f.severity === 'warning' ? 'orange' : 'default'} style={{ margin: 0, fontSize: 10 }}>
+                      <div key={i} style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.6 }}>
+                        <Tag color={f.severity === 'error' ? 'red' : f.severity === 'warning' ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>
                           {f.severity}
                         </Tag>
                         {f.title}{f.count > 1 ? `（×${f.count}）` : ''}
                         {f.samples && f.samples.length > 0 && (
-                          <Typography.Text type="secondary" style={{ fontSize: 11 }}> — {f.samples.slice(0, 3).join('、')}</Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}> — {f.samples.slice(0, 3).join('、')}</Typography.Text>
                         )}
                       </div>
                     ))}
@@ -968,9 +968,9 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
             }
           >
             <span data-testid="hier-quality-digest" style={{ cursor: 'pointer' }}>
-              {digest.error_count > 0 && <Tag color="red" style={{ margin: 0, fontSize: 11 }}>错误 {digest.error_count}</Tag>}
-              {digest.warning_count > 0 && <Tag color="orange" style={{ margin: 0, fontSize: 11 }}>警告 {digest.warning_count}</Tag>}
-              {digest.error_count === 0 && digest.warning_count === 0 && <Tag style={{ margin: 0, fontSize: 11 }}>诊断通过</Tag>}
+              {digest.error_count > 0 && <Tag color="red" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>错误 {digest.error_count}</Tag>}
+              {digest.warning_count > 0 && <Tag color="orange" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>警告 {digest.warning_count}</Tag>}
+              {digest.error_count === 0 && digest.warning_count === 0 && <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>诊断通过</Tag>}
             </span>
           </Popover>
         )}
@@ -1003,7 +1003,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
           </Popconfirm>
         )}
         {mode === 'prop' && (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             按 Domain 分组呈现——spec_json 无 subPropertyOf，此为分组形态非语义属性层级（真属性层级 P2）
           </Typography.Text>
         )}
@@ -1019,7 +1019,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
           </Button>
         )}
         {mode === 'class' && onSaved && (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             树上「＋子 / 挂父 / 删」直接编辑（走元素端点，校验门禁同源）；层级重排=挂父/摘父
           </Typography.Text>
         )}
@@ -1073,7 +1073,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
       {elemErrors && elemErrors.length > 0 && (
         <div style={{ marginTop: 10 }} data-testid="hier-elem-errors">
           <Space size={6} style={{ marginBottom: 4 }}>
-            <Typography.Text type="danger" style={{ fontSize: 12 }}>元素操作失败（{elemErrors.length} 项）</Typography.Text>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>元素操作失败（{elemErrors.length} 项）</Typography.Text>
             <Button size="small" type="text" onClick={() => setElemErrors(null)}>收起</Button>
           </Space>
           <Table<ValidationError>
@@ -1118,7 +1118,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
                 />
               </Form.Item>
               {vocabPick && (
-                <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', margin: '2px 0 4px' }} data-testid="vocab-pick-note">
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', margin: '2px 0 4px' }} data-testid="vocab-pick-note">
                   引入并对齐：已按 LOV「{vocabPick.title}」预填同义词（{vocabPick.prefix}）——external_refs 登记在资产页「引用与产物」
                 </Typography.Text>
               )}
@@ -1137,7 +1137,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
                 <Input.TextArea rows={2} />
               </Form.Item>
               {elemModal.parent && (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                   将挂父概念「{elemModal.parent}」（创建后可在描述面板 ✕ 摘父 / 树上「挂父」增父）
                 </Typography.Text>
               )}
@@ -1155,7 +1155,7 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
                     .map((c) => ({ value: c.name, label: c.label || c.name }))}
                 />
               </Form.Item>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 将并入该概念既有父集合（去重）；若造成层级环，服务端校验会拒绝并如实回喂。
               </Typography.Text>
             </>

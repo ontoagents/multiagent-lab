@@ -47,11 +47,11 @@ interface TreeNode {
 }
 
 const TASK_STATUS_DOT: Record<string, { color: string; label: string }> = {
-  todo: { color: 'var(--c-ink-3, #9aa1bd)', label: '待开始' },
-  in_progress: { color: '#1677ff', label: '进行中' },
-  waiting: { color: '#faad14', label: '等你' },
-  done: { color: '#52c41a', label: '已完成' },
-  cancelled: { color: 'var(--c-ink-3, #9aa1bd)', label: '已取消' },
+  todo: { color: 'var(--c-ink-3)', label: '待开始' },
+  in_progress: { color: 'var(--c-brand)', label: '进行中' },
+  waiting: { color: 'var(--c-warn)', label: '等你' },
+  done: { color: 'var(--c-ok)', label: '已完成' },
+  cancelled: { color: 'var(--c-ink-3)', label: '已取消' },
 }
 
 /**
@@ -368,7 +368,7 @@ export default function Sidebar({
           size="small"
           allowClear
           placeholder={searchPlaceholder}
-          prefix={<SearchOutlined style={{ color: 'var(--c-ink-3, #9aa1bd)' }} />}
+          prefix={<SearchOutlined style={{ color: 'var(--c-ink-3)' }} />}
           value={kw}
           onChange={(e) => setKw(e.target.value)}
           data-testid="conv-search"
@@ -389,14 +389,14 @@ export default function Sidebar({
             {contentHits.slice(0, 8).map((h) => (
               <div
                 key={h.message_id}
-                style={{ padding: '4px 8px', borderRadius: 6, cursor: 'pointer', background: 'var(--c-bg-soft, #f6f7fb)', fontSize: 11 }}
+                style={{ padding: '4px 8px', borderRadius: 6, cursor: 'pointer', background: 'var(--c-bg-soft)', fontSize: 'var(--fs-caption)' }}
                 onClick={() => openHit(h)}
               >
-                <span style={{ color: 'var(--c-ink-3, #9aa1bd)', marginRight: 6 }}>
+                <span style={{ color: 'var(--c-ink-3)', marginRight: 6 }}>
                   {h.role === 'assistant' ? '结论' : '提问'} · {convNameById[h.conversation_id] ?? '会话'}
                   <span title={`来源：${hitSourceLabel(h)}`} style={{ marginLeft: 4 }}>〔{hitSourceLabel(h)}〕</span>
                 </span>
-                <span style={{ color: 'var(--c-ink-2, #414a63)' }}>{h.content.slice(0, 60)}{h.content.length > 60 ? '…' : ''}</span>
+                <span style={{ color: 'var(--c-ink-2)' }}>{h.content.slice(0, 60)}{h.content.length > 60 ? '…' : ''}</span>
               </div>
             ))}
           </div>
@@ -505,8 +505,8 @@ export default function Sidebar({
                   {isEng ? (
                     // REQ-638-cf06/M446-cf06：徽标「N 进行中 · M 等你」（任务计数尾列；testid 随更名 eng-badge-*）
                     <span className="side-node-badge" data-testid={`eng-badge-${n.key}`} title={`进行中 ${n.taskActiveCount ?? 0} · 等你 ${n.taskWaitingCount ?? 0}`}>
-                      <span className="side-badge-item" style={{ color: (n.taskActiveCount ?? 0) > 0 ? '#1677ff' : undefined }}>{n.taskActiveCount ?? 0} 行</span>
-                      <span className="side-badge-item" style={{ color: (n.taskWaitingCount ?? 0) > 0 ? '#faad14' : undefined }}>{n.taskWaitingCount ?? 0} 等</span>
+                      <span className="side-badge-item" style={{ color: (n.taskActiveCount ?? 0) > 0 ? 'var(--c-brand)' : undefined }}>{n.taskActiveCount ?? 0} 行</span>
+                      <span className="side-badge-item" style={{ color: (n.taskWaitingCount ?? 0) > 0 ? 'var(--c-warn)' : undefined }}>{n.taskWaitingCount ?? 0} 等</span>
                     </span>
                   ) : (
                     n.container && (
@@ -517,7 +517,7 @@ export default function Sidebar({
                     )
                   )}
                   {/* REQ-488：彩色 Tag 灰字化——内置标注为中性灰字（非状态色） */}
-                  {n.builtin && <span style={{ margin: 0, fontSize: 11, lineHeight: '16px', color: 'var(--c-ink-3)' }}>内置</span>}
+                  {n.builtin && <span style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', color: 'var(--c-ink-3)' }}>内置</span>}
                 </button>
                 {/* REQ-614-9fb4 R1②：已归属项目行「▦ 工程《X》」chip（称谓随更名，REQ-638-cf06；
                     独立按钮 stopPropagation 不触发行选中/展开） */}
@@ -571,13 +571,13 @@ export default function Sidebar({
                           onClick={() => onSelectTask?.(t.id)}
                           style={{
                             display: 'flex', alignItems: 'center', gap: 6, width: '100%', border: 'none',
-                            background: taskActive ? 'var(--c-bg-soft, #eef1f8)' : 'transparent', cursor: 'pointer',
-                            padding: '4px 8px 4px 22px', fontSize: 12, textAlign: 'left', borderRadius: 6, color: 'inherit',
+                            background: taskActive ? 'var(--c-bg-soft)' : 'transparent', cursor: 'pointer',
+                            padding: '4px 8px 4px 22px', fontSize: 'var(--fs-caption)', textAlign: 'left', borderRadius: 6, color: 'inherit',
                           }}
                         >
                           <span style={{ width: 7, height: 7, borderRadius: 4, flex: 'none', background: dot.color }} aria-hidden="true" />
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{t.title}</span>
-                          {t.status === 'waiting' && <span style={{ fontSize: 10, color: '#faad14', flex: 'none' }}>等你</span>}
+                          {t.status === 'waiting' && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-warn)', flex: 'none' }}>等你</span>}
                         </button>
                       )
                     })

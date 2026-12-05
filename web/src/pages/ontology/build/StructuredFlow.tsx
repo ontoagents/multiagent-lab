@@ -71,13 +71,13 @@ export default function StructuredFlow() {
 
   return (
     <Card size="small">
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>
         {mode === 'instance'
           ? '规则推导：首列→实例名（主概念），其余列→属性（类型推断）；可选对目标本体做概念命中标注。关系推导需语义判断——建议在骨架上用「AI 创建」继续加工。'
           : '模板层级（REQ-256）：低基数枚举列→概念层级链（列序=粗→细，共现推断父子），首列高基数时行→实例挂最细层概念。层级为规则推断，语义正确性请审查后入库；含状态/日期等并列维度列时建议显式指定层级列。'}
       </Typography.Paragraph>
       <div style={{ marginBottom: 8 }}>
-        <span style={{ fontSize: 12, color: 'var(--c-ink-3)', marginInlineEnd: 8 }}>生成模式</span>
+        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)', marginInlineEnd: 8 }}>生成模式</span>
         <Segmented
           size="small"
           value={mode}
@@ -155,7 +155,7 @@ export default function StructuredFlow() {
       {file && (
         <div style={{ marginBottom: 8 }}>
           <Tag color="geekblue">{file.filename}</Tag>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>{file.content.length} 字符</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{file.content.length} 字符</Typography.Text>
         </div>
       )}
       {err && <LoadErrorAlert title="结构化推导失败" message={err} onRetry={() => setErr(null)} style={{ marginBottom: 8 }} />}
@@ -175,7 +175,7 @@ export default function StructuredFlow() {
             )}
             {result.quality?.degraded && <Tag>质量快评不可达（本地结构校验兜底）</Tag>}
           </Space>
-          <table className="onto-report-table" style={{ width: '100%', fontSize: 12, marginBottom: 6 }}>
+          <table className="onto-report-table" style={{ width: '100%', fontSize: 'var(--fs-caption)', marginBottom: 6 }}>
             <thead>
               <tr><th>列</th><th>角色</th><th>推断类型</th><th>样例</th><th>目标本体命中</th></tr>
             </thead>
@@ -194,7 +194,7 @@ export default function StructuredFlow() {
             </tbody>
           </table>
           {result.notes.map((n, i) => (
-            <Typography.Paragraph key={i} type="secondary" style={{ fontSize: 11, marginBottom: 2 }}>· {n}</Typography.Paragraph>
+            <Typography.Paragraph key={i} type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 2 }}>· {n}</Typography.Paragraph>
           ))}
         </>
       )}

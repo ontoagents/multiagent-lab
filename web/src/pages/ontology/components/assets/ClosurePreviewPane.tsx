@@ -55,15 +55,15 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
     const tag = RES_TAG[n?.resolution ?? ''] ?? { color: 'default', text: n?.resolution ?? '' }
     return (
       <span>
-        <Typography.Text strong style={{ fontSize: 12 }}>{id}</Typography.Text>
+        <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{id}</Typography.Text>
         {n && n.resolution !== 'root' && (
-          <Tag color={tag.color} style={{ marginInlineStart: 6, fontSize: 11 }}>
+          <Tag color={tag.color} style={{ marginInlineStart: 6, fontSize: 'var(--fs-caption)' }}>
             {tag.text}
             {n.resolution !== 'missing' ? ` v${n.version}` : ''}
           </Tag>
         )}
         {n?.name && n.name !== id && (
-          <Typography.Text type="secondary" style={{ marginInlineStart: 4, fontSize: 11 }}>{n.name}</Typography.Text>
+          <Typography.Text type="secondary" style={{ marginInlineStart: 4, fontSize: 'var(--fs-caption)' }}>{n.name}</Typography.Text>
         )}
       </span>
     )
@@ -126,12 +126,12 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
             render: (v: string, r) => (
               <span>
                 <Tag style={{ margin: 0 }}>{v}</Tag>
-                {r.via_imports && <Tag style={{ margin: 0, fontSize: 11 }}>owl:imports</Tag>}
+                {r.via_imports && <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>owl:imports</Tag>}
               </span>
             ),
           },
           { title: '概念引用', dataIndex: 'from_concept', ellipsis: true, render: (_: unknown, r) => (
-            <Typography.Text style={{ fontSize: 12 }}>{r.from_concept} → {r.to_concept}</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{r.from_concept} → {r.to_concept}</Typography.Text>
           ) },
           {
             title: '状态', dataIndex: 'dangling', width: 110,
@@ -167,11 +167,11 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
           key: sec.onto_id,
           label: (
             <span data-testid={`closure-schema-${sec.onto_id}`}>
-              <Typography.Text strong style={{ fontSize: 12 }}>{sec.onto_id}</Typography.Text>
-              <Tag color={RES_TAG[sec.resolution]?.color ?? 'default'} style={{ marginInlineStart: 6, fontSize: 11 }}>
+              <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{sec.onto_id}</Typography.Text>
+              <Tag color={RES_TAG[sec.resolution]?.color ?? 'default'} style={{ marginInlineStart: 6, fontSize: 'var(--fs-caption)' }}>
                 {sec.resolution} v{sec.version}
               </Tag>
-              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 概念 {sec.concepts.length} · 关系 {sec.relations.length}
                 {sec.data_properties?.length ? ` · 数据属性 ${sec.data_properties.length}` : ''}
               </Typography.Text>
@@ -180,7 +180,7 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
           children: (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {sec.concepts.map((c) => (
-                <div key={c.name} style={{ fontSize: 12 }}>
+                <div key={c.name} style={{ fontSize: 'var(--fs-caption)' }}>
                   <Typography.Text strong>{c.name}</Typography.Text>
                   {c.parents && c.parents.length > 0 && (
                     <Typography.Text type="secondary" style={{ marginInlineStart: 6 }}>
@@ -188,18 +188,18 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
                     </Typography.Text>
                   )}
                   {c.definition && (
-                    <div><Typography.Text type="secondary" style={{ fontSize: 11 }}>{c.definition}</Typography.Text></div>
+                    <div><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{c.definition}</Typography.Text></div>
                   )}
                 </div>
               ))}
               {sec.relations.map((r) => (
-                <div key={r.name} style={{ fontSize: 12 }}>
+                <div key={r.name} style={{ fontSize: 'var(--fs-caption)' }}>
                   <Tag style={{ marginInlineEnd: 6, fontFamily: 'monospace' }}>{r.name}</Tag>
                   <Typography.Text type="secondary">{r.from} → {r.to}</Typography.Text>
                 </div>
               ))}
               {sec.data_properties?.map((p) => (
-                <div key={p.name} style={{ fontSize: 12 }}>
+                <div key={p.name} style={{ fontSize: 'var(--fs-caption)' }}>
                   <Tag style={{ marginInlineEnd: 6, fontFamily: 'monospace' }}>{p.name}</Tag>
                   <Typography.Text type="secondary">
                     {p.domain ? `${p.domain} · ` : ''}{p.range ?? 'string'}
@@ -222,13 +222,13 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="closure-cycles">
               {preview.cycles.map((cyc, i) => (
-                <li key={i} style={{ fontSize: 12 }}>{cyc.join(' → ')}</li>
+                <li key={i} style={{ fontSize: 'var(--fs-caption)' }}>{cyc.join(' → ')}</li>
               ))}
             </ul>
           }
         />
       ) : (
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }} data-testid="closure-cycles">
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }} data-testid="closure-cycles">
           无循环引用。
         </Typography.Text>
       )}
@@ -239,20 +239,20 @@ export default function ClosurePreviewPane({ ontologyId }: { ontologyId: string 
           description={
             <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="closure-dangling">
               {preview.dangling.map((d, i) => (
-                <li key={i} style={{ fontSize: 12 }}>{d.detail}</li>
+                <li key={i} style={{ fontSize: 'var(--fs-caption)' }}>{d.detail}</li>
               ))}
             </ul>
           }
         />
       )}
       {preview.pins && Object.keys(preview.pins).length > 0 && (
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }} data-testid="closure-pins">
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }} data-testid="closure-pins">
           <ApiOutlined style={{ marginInlineEnd: 4 }} />
           pin 解析（REQ-540）：{Object.entries(preview.pins).map(([t, v]) => `${t}→v${v}`).join('、')}；被引方头版本演进不自动跟随，显式刷新 pin 才取新版。
         </Typography.Text>
       )}
       {preview.remote_skipped && preview.remote_skipped.length > 0 && (
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block' }}>
           远端 IRI 跳过（不拉取，D-O27）：{preview.remote_skipped.join('、')}
         </Typography.Text>
       )}

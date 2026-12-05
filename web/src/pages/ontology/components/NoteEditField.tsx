@@ -37,7 +37,7 @@ export default function NoteEditField({
         </>
       ) : (
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <Typography.Text type={initialValue ? undefined : 'secondary'} style={{ fontSize: 12 }} data-testid={testid}>
+          <Typography.Text type={initialValue ? undefined : 'secondary'} style={{ fontSize: 'var(--fs-caption)' }} data-testid={testid}>
             {initialValue || '未填写建模备注'}
           </Typography.Text>
           <Button size="small" type="text" onClick={() => setEditing(true)} data-testid={testid ? `${testid}-edit` : undefined}>

@@ -246,18 +246,18 @@ export default function SaveToNotebookModal({
       }
     >
       {phase === 'resolving' && (
-        <Typography.Text type="secondary" style={{ fontSize: 12.5 }} data-testid="save-resolving">
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }} data-testid="save-resolving">
           正在解析保存目标…
         </Typography.Text>
       )}
       {phase === 'guide' && guide && (
         <div data-testid="save-notebook-guide">
-          <Typography.Text style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>{guide.title}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12.5, display: 'block', lineHeight: 1.7 }}>
+          <Typography.Text style={{ fontSize: 'var(--fs-body)', display: 'block', marginBottom: 8 }}>{guide.title}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', lineHeight: 1.7 }}>
             {guide.body}
           </Typography.Text>
           {fatal && (
-            <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
               {fatal}
             </Typography.Text>
           )}
@@ -265,11 +265,11 @@ export default function SaveToNotebookModal({
       )}
       {phase === 'form' && (
         <div data-testid="save-notebook-form">
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 10 }}>
             文件「{file.name}」{file.path !== file.name ? `（${file.path}）` : ''} 将作为新页面写入所选笔记本（manual 源，保存后可自由编辑）。
           </Typography.Text>
           <div style={{ marginBottom: 10 }}>
-            <Typography.Text style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>目标笔记本</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>目标笔记本</Typography.Text>
             <Select
               size="small"
               style={{ width: '100%' }}
@@ -280,7 +280,7 @@ export default function SaveToNotebookModal({
             />
           </div>
           <div>
-            <Typography.Text style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>页面标题</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>页面标题</Typography.Text>
             <Input
               size="small"
               value={title}
@@ -290,7 +290,7 @@ export default function SaveToNotebookModal({
             />
           </div>
           {(tooBig || notText) && (
-            <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 10 }} data-testid="save-notebook-guard">
+            <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 10 }} data-testid="save-notebook-guard">
               {tooBig
                 ? `文件超过 1MB（${Math.ceil((file.size ?? 0) / 1024)} KB），暂不支持存入笔记本（与文件预览同口径）。`
                 : '二进制类文件暂不支持存入笔记本（正文会乱码）——请走下载通道。'}

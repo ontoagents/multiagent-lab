@@ -151,14 +151,14 @@ export default function DevTeamTemplate({ agents, onCreated, onReady }: { agents
             </Typography.Text>
             {ROLES.map((r) => (
               <div key={r.name}>
-                <Typography.Text strong style={{ fontSize: 13 }}>{r.name}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>{r.desc}</Typography.Text>
+                <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{r.name}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block' }}>{r.desc}</Typography.Text>
               </div>
             ))}
             {conflicted.length > 0 && (
               <Alert type="warning" showIcon message={`已存在同名角色（${conflicted.join('、')}）——创建时自动加 -2 后缀，不影响使用`} />
             )}
-            <Typography.Text strong style={{ fontSize: 13 }}>示例任务种子（各建一个会话，简报可复制后发送）</Typography.Text>
+            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>示例任务种子（各建一个会话，简报可复制后发送）</Typography.Text>
             <Checkbox.Group
               value={seeds}
               onChange={(v) => setSeeds(v as string[])}
@@ -180,8 +180,8 @@ export default function DevTeamTemplate({ agents, onCreated, onReady }: { agents
             <Typography.Text>
               项目 <b>协作研发示例</b> 与三角色智能体已就绪；种子任务会话 {done.convIds.length} 个已建好（左侧项目树可见）。
             </Typography.Text>
-            <Typography.Text strong style={{ fontSize: 13 }}>演示动线（参赛题目对应能力）</Typography.Text>
-            <ol style={{ margin: 0, paddingInlineStart: 20, fontSize: 13, lineHeight: 1.9 }}>
+            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>演示动线（参赛题目对应能力）</Typography.Text>
+            <ol style={{ margin: 0, paddingInlineStart: 20, fontSize: 'var(--fs-body)', lineHeight: 1.9 }}>
               <li>打开种子任务会话，从下方复制任务简报粘贴发送——协调者自动拆解并委派成员；</li>
               <li>对话头部「过程」面板看 <b>subagent.delegate 委派单</b>（成员/任务）；「调用轨迹」五泳道看时序；</li>
               <li>项目侧板「智能体协作」拓扑回放<b>委派拓扑</b>（成员节点+委派次数）；</li>
@@ -191,7 +191,7 @@ export default function DevTeamTemplate({ agents, onCreated, onReady }: { agents
             {SEED_TASKS.filter((t) => seeds.includes(t.key)).map((t) => (
               <div key={t.key}>
                 <Space>
-                  <Typography.Text strong style={{ fontSize: 12 }}>{t.title}</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{t.title}</Typography.Text>
                   <Button
                     size="small"
                     icon={<CopyOutlined />}

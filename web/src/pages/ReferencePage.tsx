@@ -249,7 +249,7 @@ function SourceMap({ meta, onOpenDoc }: { meta: Frontmatter; onOpenDoc: (path: s
   // REQ-494：去框改「标签: 条目」灰字行（Card 外框/样板句/品牌色 Tag 堆叠退役；可点条目灰字链接化）
   return (
     <div className="ref-sourcemap" data-testid="ref-sourcemap">
-      <Typography.Text strong style={{ fontSize: 12.5, display: 'block', marginBottom: 6 }}>深入阅读 · 源文档地图</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 6 }}>深入阅读 · 源文档地图</Typography.Text>
       {rows.map((r) => (
         <div key={r.label} className="ref-sourcemap-row">
           <span className="ref-sourcemap-label">{r.label}</span>
@@ -261,13 +261,13 @@ function SourceMap({ meta, onOpenDoc }: { meta: Frontmatter; onOpenDoc: (path: s
                 <Typography.Text
                   key={it}
                   type="secondary"
-                  style={{ fontSize: 12, marginInlineEnd: 10, cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dashed', textUnderlineOffset: 3 }}
+                  style={{ fontSize: 'var(--fs-caption)', marginInlineEnd: 10, cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dashed', textUnderlineOffset: 3 }}
                   onClick={() => onOpenDoc(file)}
                 >
                   {it}
                 </Typography.Text>
               ) : (
-                <Typography.Text key={it} type="secondary" style={{ fontSize: 12, marginInlineEnd: 10 }}>
+                <Typography.Text key={it} type="secondary" style={{ fontSize: 'var(--fs-caption)', marginInlineEnd: 10 }}>
                   {it}
                 </Typography.Text>
               )
@@ -276,7 +276,7 @@ function SourceMap({ meta, onOpenDoc }: { meta: Frontmatter; onOpenDoc: (path: s
         </div>
       ))}
       {meta.synced && (
-        <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginBottom: 0, marginTop: 6 }}>
+        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 0, marginTop: 6 }}>
           最后同步：{meta.synced}（语义级变更须按 AGENTS.md 纪律 7 同步本页）
         </Typography.Paragraph>
       )}
@@ -562,9 +562,9 @@ function KnowledgeGraphPanel({ onOpenCard }: { onOpenCard: (id: string) => void 
 
   return (
     <Card size="small" style={{ flex: 'none', margin: '0 0 8px' }} data-testid="knowledge-graph-panel"
-      title={<Space size={8}><span>知识图谱 · 前置图投影</span><Typography.Text type="secondary" style={{ fontSize: 11 }}>L2</Typography.Text>
+      title={<Space size={8}><span>知识图谱 · 前置图投影</span><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>L2</Typography.Text>
         {data && (
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', fontWeight: 400 }}>
             节点 {nodes.length} · 边 {edges.length}{broken.length > 0 ? ` · 断链 ${broken.length}` : ''}
           </Typography.Text>
         )}
@@ -575,7 +575,7 @@ function KnowledgeGraphPanel({ onOpenCard }: { onOpenCard: (id: string) => void 
           onClick={toggleCollapsed} aria-label={collapsed ? '展开图谱面板' : '收起图谱面板'} />
       </Space>}>
       {collapsed ? null : loading ? (
-        <div style={{ padding: '4px 0' }}><Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 12 }}>图谱加载中…</Typography.Text></div>
+        <div style={{ padding: '4px 0' }}><Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>图谱加载中…</Typography.Text></div>
       ) : (
         /* 展开态 42vh 封顶内滚：30+ 卡列表不再把正文挤出视窗（2026-10-30 阅读面修复） */
         <div style={{ maxHeight: '42vh', overflowY: 'auto' }}>
@@ -591,13 +591,13 @@ function KnowledgeGraphPanel({ onOpenCard }: { onOpenCard: (id: string) => void 
                 description={data.ingestError} />
             ) : (
               /* REQ-494：info Alert 降灰字一行（error 态保留） */
-              <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
                 知识图谱为空（尚无卡节点）——学习资产目录下暂无可摄取的卡。按卡规范落档后点击右上「重新摄取」。
               </Typography.Text>
             )
           )}
           {nodes.length > 0 && (
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }}>
               概念 {kindCount('concept')} · 决策 {kindCount('decision')} · 实践 {kindCount('practice')}，边为 prereq 前置——卡为事实源、图谱为投影（每次摄取全量重建）
             </Typography.Text>
           )}
@@ -622,15 +622,15 @@ function KnowledgeGraphPanel({ onOpenCard }: { onOpenCard: (id: string) => void 
             />
             <Button size="small" onClick={() => queryPath()}>查前置路径</Button>
           </Space.Compact>
-          {pathErr && <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>{pathErr}</Typography.Text>}
+          {pathErr && <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>{pathErr}</Typography.Text>}
           {path && path.ids.length > 0 && (
             <div style={{ marginTop: 8 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>前置路径（{path.ids.length} 步，依赖先行）——点击任一步打开卡片：</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>前置路径（{path.ids.length} 步，依赖先行）——点击任一步打开卡片：</Typography.Text>
               <ol style={{ margin: '4px 0 0', paddingLeft: 20 }}>
                 {path.ids.map((id) => (
-                  <li key={id} style={{ fontSize: 12, lineHeight: '20px' }}>
-                    <a onClick={() => onOpenCard(id)} style={{ fontSize: 12 }}>{cardName(id)}</a>
-                    {id === path.target && <Tag color="purple" style={{ marginLeft: 6, fontSize: 11, lineHeight: '16px' }}>目标</Tag>}
+                  <li key={id} style={{ fontSize: 'var(--fs-caption)', lineHeight: '20px' }}>
+                    <a onClick={() => onOpenCard(id)} style={{ fontSize: 'var(--fs-caption)' }}>{cardName(id)}</a>
+                    {id === path.target && <Tag color="purple" style={{ marginLeft: 6, fontSize: 'var(--fs-caption)', lineHeight: '16px' }}>目标</Tag>}
                   </li>
                 ))}
               </ol>
@@ -642,10 +642,10 @@ function KnowledgeGraphPanel({ onOpenCard }: { onOpenCard: (id: string) => void 
             const meta = KG_KIND_META[k]
             return (
               <div key={k} style={{ marginTop: 6 }}>
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>{meta.label}卡 {kn.length}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{meta.label}卡 {kn.length}</Typography.Text>
                 {kn.map((n) => (
                   <Tooltip key={n.id} title={n.desc || n.id}>
-                    <a onClick={() => onOpenCard(n.id)} style={{ fontSize: 12, marginRight: 10 }}>{n.topic || cardName(n.id)}</a>
+                    <a onClick={() => onOpenCard(n.id)} style={{ fontSize: 'var(--fs-caption)', marginRight: 10 }}>{n.topic || cardName(n.id)}</a>
                   </Tooltip>
                 ))}
               </div>

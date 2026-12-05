@@ -112,7 +112,7 @@ function ThinkRow({ it, open, onToggle, style }: { it: ChatItem; open: boolean; 
       <div className="think-head" onClick={onToggle} title={open ? '收起思考过程' : '展开思考过程'}>
         <span aria-hidden>🧠</span>
         <span>思考</span>
-        {streaming && <LoadingOutlined spin style={{ color: 'var(--ant-color-primary, #4f46e5)' }} />}
+        {streaming && <LoadingOutlined spin style={{ color: 'var(--ant-color-primary, var(--c-brand))' }} />}
         {meta && <span className="think-meta">· {meta}</span>}
         {!open && len > 0 && (
           <span className="think-peek" ref={boxRef}>
@@ -868,7 +868,7 @@ export default function ChatWindow({
                   <div>
                     {msgs.length > 0 && (
                       <>
-                        <div style={{ fontSize: 11, color: 'var(--ant-color-text-secondary, #888)', marginBottom: 4 }}>
+                        <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-secondary, #888)', marginBottom: 4 }}>
                           本次模型输入（{msgs.length} 条，含历史与系统提示词）
                         </div>
                         <pre className="raw-json">{msgs.map((m, mi) => `[${mi + 1}] ${roleLabel[m.role] ?? m.role}（${m.chars} 字）${m.content ? `\n${m.content}` : m.preview ? `\n${m.preview}` : ''}`).join('\n\n')}</pre>
@@ -876,7 +876,7 @@ export default function ChatWindow({
                     )}
                     {tools.length > 0 && (
                       <>
-                        <div style={{ fontSize: 11, color: 'var(--ant-color-text-secondary, #888)', margin: '6px 0 4px' }}>
+                        <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-secondary, #888)', margin: '6px 0 4px' }}>
                           本次绑定工具（{tools.length}）
                         </div>
                         <pre className="raw-json">{tools.map((tt) => `• ${tt.name}${tt.desc ? `：${tt.desc}` : ''}`).join('\n')}</pre>
@@ -900,7 +900,7 @@ export default function ChatWindow({
         !items.some((x, xi) => xi > i && x.evType === 'companion.extract' && (x.evData?.phase === 'done' || x.evData?.phase === 'error'))
       return (
         <div key={i} className="event-card src-onto" style={depthStyle(it.subDepth)}>
-          <span>{extracting && <LoadingOutlined spin style={{ marginRight: 6, color: 'var(--ant-color-primary, #4f46e5)' }} />}{it.eventText}</span>
+          <span>{extracting && <LoadingOutlined spin style={{ marginRight: 6, color: 'var(--ant-color-primary, var(--c-brand))' }} />}{it.eventText}</span>
           {it.evType === 'companion.candidates' && cands.length > 0 && (
             <Collapse
               ghost
@@ -1081,7 +1081,7 @@ export default function ChatWindow({
               key: 'bill',
               label: <span className="event-link">上下文账单明细</span>,
               children: (
-                <div style={{ fontSize: 11, color: 'var(--ant-color-text-secondary, #888)', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-secondary, #888)', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <span>预算档：{it.evData?.budget_mode ?? '—'}（{budget}）</span>
                   <span>历史上下文：{it.evData?.history_messages ?? '—'} 条 · {it.evData?.history_chars ?? 0} 字 · 约 {it.evData?.history_tokens ?? '—'} tok</span>
                   <span>裁剪/压缩：{pruned}</span>
@@ -1114,7 +1114,7 @@ export default function ChatWindow({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {(assembly.agents ?? []).map((a: any, ai: number) => (
                     <div key={ai}>
-                      <div style={{ fontSize: 11, color: 'var(--ant-color-text-secondary, #888)', marginBottom: 2 }}>
+                      <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-secondary, #888)', marginBottom: 2 }}>
                         [{ai + 1}] {a.name}（{a.role}）· {a.model} ｜ 工具 {(a.tools ?? []).map((x: any) => x.name).join(', ') || '无'} ｜ 技能 {(a.skills ?? []).join(', ') || '无'} ｜ MCP {(a.mcp ?? []).join(', ') || '无'}
                       </div>
                       {/* REQ-311 A2：提示词装配透镜——最终系统指令按来源分段（基座/技能目录/项目目录/本体指引） */}
@@ -1125,8 +1125,8 @@ export default function ChatWindow({
                           items={a.instruction_segments.map((s: any, si: number) => ({
                             key: `${ai}-${si}`,
                             label: (
-                              <span style={{ fontSize: 11 }}>
-                                <Tag color={SEG_COLORS[s?.source] ?? 'default'} style={{ margin: '0 6px 0 0', fontSize: 10 }}>{SEG_LABELS[s?.source] ?? s?.source}</Tag>
+                              <span style={{ fontSize: 'var(--fs-caption)' }}>
+                                <Tag color={SEG_COLORS[s?.source] ?? 'default'} style={{ margin: '0 6px 0 0', fontSize: 'var(--fs-caption)' }}>{SEG_LABELS[s?.source] ?? s?.source}</Tag>
                                 {s?.chars ?? 0} 字
                               </span>
                             ),
@@ -1867,7 +1867,7 @@ export default function ChatWindow({
             <Typography.Text strong className="subject">{agent ? agent.name : '对话'}</Typography.Text>
             {/* REQ-577/M392：直挂对话归属徽标（灰字轻量——只表归属不断言当前值即继承值） */}
             {conversation.engineering_id && (
-              <Tag style={{ color: 'var(--c-ink-3)', fontSize: 11 }} data-testid="ws-badge">
+              <Tag style={{ color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }} data-testid="ws-badge">
                 ▦ 工程《{engineerings?.find((w) => w.id === conversation.engineering_id)?.name ?? conversation.engineering_id}》
               </Tag>
             )}
@@ -2007,7 +2007,7 @@ export default function ChatWindow({
                 className="cmp-history"
                 items={[{
                   key: 'h',
-                  label: <Typography.Text type="secondary" style={{ fontSize: 12 }}>对比外的对话历史（{items.length} 条，收起以聚焦本轮对照）</Typography.Text>,
+                  label: <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>对比外的对话历史（{items.length} 条，收起以聚焦本轮对照）</Typography.Text>,
                   children: <Bubble.List items={listItems} role={bubbleRoles} />,
                 }]}
               />
@@ -2087,7 +2087,7 @@ export default function ChatWindow({
             <Button
               type="text"
               size="small"
-              style={{ color: 'var(--c-ink-3)', paddingInline: 4, fontSize: 12 }}
+              style={{ color: 'var(--c-ink-3)', paddingInline: 4, fontSize: 'var(--fs-caption)' }}
               icon={<span aria-hidden>🧠</span>}
               onClick={onFocusEngineeringMemory}
             >
@@ -2111,7 +2111,7 @@ export default function ChatWindow({
                   <Button type="primary" onClick={() => resolveExt('approve')}>批准本次</Button>
                   <Button danger onClick={() => resolveExt('deny')}>拒绝</Button>
                 </Space>
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                   由外部推理后端发起的工具权限请求，按当前审批档转由你决议；批准后工具在外部侧执行。停止运行等同拒绝。
                 </Typography.Text>
               </div>
@@ -2132,7 +2132,7 @@ export default function ChatWindow({
                 <Space size={8}>
                   <Button type="primary" onClick={() => void resumePaused()}>继续运行</Button>
                 </Space>
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                   续跑沿 checkpoint 定向恢复（跨重启可恢复）；输入纠偏指令后继续请发送新消息并选择「从暂停锚点重跑」——或在下方直接答复（将按新消息运行）。
                 </Typography.Text>
               </div>
@@ -2171,7 +2171,7 @@ export default function ChatWindow({
                     />
                     <Button type="primary" onClick={() => resolveConflict('third')} disabled={!thirdText.trim()}>裁决第三案</Button>
                   </Space.Compact>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     裁决后自动定向恢复续跑（decision_source=manual 留痕）；也可直接发送新消息（放弃本次挂起——裁决单仍留档）。
                   </Typography.Text>
                 </div>
@@ -2189,7 +2189,7 @@ export default function ChatWindow({
                     <Button type="primary" onClick={() => resume('approve')}>批准并执行</Button>
                     <Button danger onClick={() => resume('deny')}>拒绝</Button>
                   </Space>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     批准后工具将真实执行；拒绝会把拒答结果返回给智能体。也可直接发送新消息（放弃本次审批）。
                   </Typography.Text>
                 </div>
@@ -2219,7 +2219,7 @@ export default function ChatWindow({
                     />
                     <Button type="primary" onClick={() => resume()} disabled={!answer.trim()}>答复并继续</Button>
                   </Space.Compact>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     也可直接发送新消息（将放弃本次提问，按新问题运行）。
                   </Typography.Text>
                 </div>
@@ -2289,7 +2289,7 @@ export default function ChatWindow({
           onPressEnter={doSaveProfile}
           autoFocus
         />
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
           剖面捕获：智能体/模型/知识库/方案/温度/提示词改写/技能/历史口径。应用时按「剖面 &gt; 窗格单项 &gt; 智能体 &gt; 全局」合并。
         </Typography.Text>
       </Modal>

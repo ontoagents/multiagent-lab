@@ -59,7 +59,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
               </>
             }
           />
-          <Typography.Paragraph type="secondary" code style={{ fontSize: 12, wordBreak: 'break-all' }}>
+          <Typography.Paragraph type="secondary" code style={{ fontSize: 'var(--fs-caption)', wordBreak: 'break-all' }}>
             {error.message}
           </Typography.Paragraph>
           {info && (
@@ -70,7 +70,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
                   key: 'stack',
                   label: '组件栈（排查用）',
                   children: (
-                    <pre style={{ fontSize: 11, maxHeight: 240, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' }}>{info}</pre>
+                    <pre style={{ fontSize: 'var(--fs-caption)', maxHeight: 240, overflow: 'auto', margin: 0, whiteSpace: 'pre-wrap' }}>{info}</pre>
                   ),
                 },
               ]}

@@ -158,7 +158,7 @@ export default function SourceView({ ontologyId, currentVersion, spec, onRestore
             <>
               <div className="onto-sec" style={{ marginTop: 4 }}>
                 {listErr ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     版本列表不可用（{listErr}），仅显示当前版本 v{currentVersion ?? '—'}
                   </Typography.Text>
                 ) : (

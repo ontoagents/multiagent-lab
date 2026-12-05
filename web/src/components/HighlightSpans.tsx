@@ -32,7 +32,7 @@ export default function HighlightSpans({
     if (buf.length === 0) return
     if (cur) {
       out.push(
-        <mark key={out.length} style={{ background: color ?? '#ffe58f', padding: '0 1px', borderRadius: 2 }}>
+        <mark key={out.length} style={{ background: color ?? 'var(--c-warn-weak)', padding: '0 1px', borderRadius: 2 }}>
           {buf.join('')}
         </mark>,
       )

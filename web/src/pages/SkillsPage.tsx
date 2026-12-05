@@ -180,7 +180,7 @@ export default function SkillsPage() {
               <Tag style={{ margin: 0 }}>{filtered.length}</Tag>
             </div>
             <p className="work-head-desc">
-              技能是<strong>配置级能力包</strong>（提示词 + 工具白名单），不提供脚本执行环境；装配期按「主指令 + # 启用技能」拼接注入（§6.12）。
+              技能是<strong>配置级能力包</strong>（提示词 + 工具白名单），不提供脚本执行环境；运行时按「主指令 + # 启用技能」注入对话。
             </p>
           </div>
           {/* REQ-371 迭代：导入入口从工具条「更多」弹层上移至头部动作区（与新建并排，高频操作直达） */}
@@ -199,7 +199,7 @@ export default function SkillsPage() {
               }}
               onClick={() => setModal('new')}
               trigger={['click']}
-              icon={<DownOutlined style={{ fontSize: 10 }} />}
+              icon={<DownOutlined style={{ fontSize: 'var(--fs-caption)' }} />}
             >
               <span data-testid="skills-new-btn">
                 <PlusOutlined /> 新建技能
@@ -237,7 +237,7 @@ export default function SkillsPage() {
             title={
               <Space size={6}>
                 预留区
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>规划中</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>规划中</Typography.Text>
               </Space>
             }
             content={
@@ -258,7 +258,7 @@ export default function SkillsPage() {
           {loadErr ? (
             // REQ-492：Result 盒退役——一行警示文+重试文字钮
             <div className="work-empty" style={{ padding: '40px 32px', textAlign: 'left' }}>
-              <Typography.Text type="warning" style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
+              <Typography.Text type="warning" style={{ fontSize: 'var(--fs-body)', display: 'block', marginBottom: 8 }}>
                 技能后端未就绪：{loadErr}（M7 后端另行部署）
               </Typography.Text>
               <Button size="small" onClick={reload}>重试</Button>
@@ -288,14 +288,14 @@ export default function SkillsPage() {
                 return (
                 <div className="skill-card" key={s.id}>
                   <div className="skill-card-top">
-                    <span className="skill-card-icon" style={isColl ? { background: 'var(--c-primary-bg, #f0f5ff)', color: 'var(--c-primary, #4b5cc4)' } : undefined}>
+                    <span className="skill-card-icon" style={isColl ? { background: 'var(--c-primary-bg)', color: 'var(--c-primary)' } : undefined}>
                       {isColl ? <AppstoreOutlined /> : <ThunderboltOutlined />}
                     </span>
                     <span className="skill-card-name" title={s.name}>
                       {s.name}
                     </span>
                     {/* REQ-492：每卡标注合一灰字（≤1 灰字/卡） */}
-                    <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }} data-testid={isColl ? 'skill-kind-tag' : undefined}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flexShrink: 0 }} data-testid={isColl ? 'skill-kind-tag' : undefined}>
                       {[
                         isColl && '集合',
                         s.builtin && '内置',
@@ -641,7 +641,7 @@ function SkillModal({
         )}
         {isColl && (
           <Divider plain style={{ margin: '4px 0 0' }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               集合是容器：不注入自身指令，装配期按启用成员展开目录（REQ-373）
             </Typography.Text>
           </Divider>
@@ -657,7 +657,7 @@ function PreviewModal({ skill, instruction, onClose }: { skill: Skill; instructi
   const isColl = skill.kind === 'collection'
   return (
     <Modal open centered title={`注入预览 · ${skill.name}`} width={680} onCancel={onClose} footer={<Button onClick={onClose}>关闭</Button>}>
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
         {isColl ? (
           <>技能集合按启用成员展开为目录注入：每个成员独立一行（名称+描述），正文经 <Typography.Text code>load_skill</Typography.Text> 懒加载（REQ-373）。</>
         ) : (
@@ -707,12 +707,12 @@ function ImportResultModal({ rep, onClose }: { rep: SkillImportReport; onClose: 
         </Space>
         {skipped.length > 0 && (
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               跳过明细：同名已存在不覆盖 / 包内重名
             </Typography.Text>
             <div className="import-detail-list" data-testid="import-skip-list">
               {skipped.map((s, i) => (
-                <div key={i} style={{ fontSize: 12 }}>
+                <div key={i} style={{ fontSize: 'var(--fs-caption)' }}>
                   <Typography.Text code>{s.name}</Typography.Text> — {s.reason}
                 </div>
               ))}
@@ -721,12 +721,12 @@ function ImportResultModal({ rep, onClose }: { rep: SkillImportReport; onClose: 
         )}
         {failed.length > 0 && (
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               失败明细
             </Typography.Text>
             <div className="import-detail-list" data-testid="import-fail-list">
               {failed.map((f, i) => (
-                <div key={i} style={{ fontSize: 12, color: 'var(--c-danger, #cf1322)' }}>
+                <div key={i} style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-danger)' }}>
                   <Typography.Text code>{f.name}</Typography.Text> — {f.reason}
                 </div>
               ))}
@@ -735,12 +735,12 @@ function ImportResultModal({ rep, onClose }: { rep: SkillImportReport; onClose: 
         )}
         {(rep.notes ?? []).length > 0 && (
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
               导入标注：截断 / 资源超限跳过（诚实呈现）
             </Typography.Text>
             <div className="import-detail-list" data-testid="import-notes-list">
               {(rep.notes ?? []).map((n, i) => (
-                <div key={i} style={{ fontSize: 12 }}>
+                <div key={i} style={{ fontSize: 'var(--fs-caption)' }}>
                   <Typography.Text code>{n.skill}</Typography.Text> — {n.notes.join('；')}
                 </div>
               ))}

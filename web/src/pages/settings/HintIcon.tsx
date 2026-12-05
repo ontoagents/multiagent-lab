@@ -8,11 +8,11 @@ import { Tooltip } from 'antd'
 
 export default function HintIcon({ text, style }: { text: string; style?: React.CSSProperties }) {
   return (
-    <Tooltip title={<span style={{ fontSize: 12 }}>{text}</span>} placement="right" arrow>
+    <Tooltip title={<span style={{ fontSize: 'var(--fs-caption)' }}>{text}</span>} placement="right" arrow>
       <QuestionCircleOutlined
         aria-label={text}
         data-hint={text}
-        style={{ color: 'var(--c-ink-3, #9ca3af)', fontSize: 13, marginLeft: 6, cursor: 'help', ...style }}
+        style={{ color: 'var(--c-ink-3)', fontSize: 'var(--fs-body)', marginLeft: 6, cursor: 'help', ...style }}
       />
     </Tooltip>
   )

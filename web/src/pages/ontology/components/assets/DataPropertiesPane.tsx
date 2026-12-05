@@ -56,8 +56,8 @@ export default function DataPropertiesPane({ spec, ontologyId, onSaved }: { spec
   const columns: ColumnsType<DpRow> = [
     { title: '属性名', dataIndex: ['dp', 'name'], width: 200, render: (_: string, r) => (
       <span>
-        <Typography.Text strong style={{ fontSize: 12.5 }}>{r.dp.name}</Typography.Text>
-        {r.dp.label && <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>{r.dp.label}</Typography.Text>}
+        <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{r.dp.name}</Typography.Text>
+        {r.dp.label && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 6 }}>{r.dp.label}</Typography.Text>}
       </span>
     ) },
     { title: '定义', dataIndex: ['dp', 'definition'], ellipsis: true, render: (v: string) => v || <Typography.Text type="secondary">—</Typography.Text> },
@@ -207,7 +207,7 @@ export default function DataPropertiesPane({ spec, ontologyId, onSaved }: { spec
         <Space style={{ marginBottom: 8, width: '100%', justifyContent: 'flex-end' }}>{addBtn}</Space>
         <Empty
           description={
-            <span style={{ fontSize: 12, color: 'var(--c-ink-3)' }}>
+            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>
               本体尚无数据属性声明——点上方「新增属性声明」直接建（REQ-420 声明面 CRUD）；或经导入（owl:DatatypeProperty 自动捕获）、Spec JSON、LLM/结构化生成路径产生
             </span>
           }

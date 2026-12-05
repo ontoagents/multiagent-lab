@@ -24,7 +24,7 @@ function Section({ children, first, hint }: { children: React.ReactNode; first?:
       {children}
       {hint != null && (
         <Tooltip title={hint}>
-          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)', fontSize: 12 }} />
+          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }} />
         </Tooltip>
       )}
     </Divider>
@@ -158,7 +158,7 @@ export default function EngineeringSidePanel({
             {/* REQ-579/M394：候选数行动信号（run.finished 后拉取 REST 计数，不依赖实时事件；采纳后消减） */}
             {memCandidates > 0 && (
               <span
-                style={{ position: 'absolute', top: 2, right: 2, minWidth: 14, height: 14, borderRadius: 7, background: '#faad14', color: '#fff', fontSize: 10, lineHeight: '14px', textAlign: 'center', padding: '0 3px' }}
+                style={{ position: 'absolute', top: 2, right: 2, minWidth: 14, height: 14, borderRadius: 7, background: 'var(--c-warn)', color: '#fff', fontSize: 'var(--fs-caption)', lineHeight: '14px', textAlign: 'center', padding: '0 3px' }}
                 data-testid="eng-memory-badge"
               >
                 {memCandidates > 99 ? '99+' : memCandidates}
@@ -385,10 +385,10 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
           分层句+归属可选句一步到位，原「互不替代」表述被关系句末句承接）。
           REQ-622-9268/M432-9268：关系句收悬停 Tooltip 图标（正文只留锚名；句单源不变，呈现点收窄）。 */}
       <div style={{ marginBottom: 10 }} data-testid="eng-anchor">
-        <div style={{ fontSize: 13, fontWeight: 600 }}>
+        <div style={{ fontSize: 'var(--fs-body)', fontWeight: 600 }}>
           ▦ 工程《{engineering.name}》
           <Tooltip title={RELATION_SENTENCE}>
-            <InfoCircleOutlined style={{ marginLeft: 6, color: 'var(--c-ink-3)', fontSize: 12 }} />
+            <InfoCircleOutlined style={{ marginLeft: 6, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }} />
           </Tooltip>
         </div>
       </div>
@@ -440,7 +440,7 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
         {/* REQ-622-9268/M432-9268：绑定说明收悬停 Tooltip（Section hint） */}
         <Section hint="项目会话产物面板的「存笔记本」动作写入这里绑定的笔记本（一对多；自产成果资产层 REQ-495；直挂对话产物承接=REQ-586）。">笔记本绑定</Section>
         {boundNotebooks.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }} data-testid="eng-bind-empty">
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block' }} data-testid="eng-bind-empty">
             暂无绑定——从下方选择笔记本绑定，或先到「知识库」模块笔记本页签创建。
           </Typography.Text>
         ) : (
@@ -501,14 +501,14 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
               删工作区=容器脱钩唯记忆 CASCADE，与删项目（内容级联硬删）并置对照（文案单源=共享组件） */}
           <RelationConsequenceBlock kind="engineering" />
           {delStatsLoading || !delStats ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>正在统计名下资产…</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>正在统计名下资产…</Typography.Text>
           ) : (
             <div data-testid="ws-del-stats">
-              <Typography.Text type="secondary" style={{ fontSize: 12.5, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
                 名下有未完结任务（待开始/进行中/等你）的工程不能删除——先取消或完结；删除后归属项目解除归属（SET NULL）、
                 该工程的记忆与候选条目一并删除（CASCADE）、已完结任务级联删除。名下资产：
               </Typography.Text>
-              <ul style={{ fontSize: 12.5, lineHeight: 2, margin: '0 0 8px', paddingLeft: 18 }} data-testid="eng-del-stats">
+              <ul style={{ fontSize: 'var(--fs-caption)', lineHeight: 2, margin: '0 0 8px', paddingLeft: 18 }} data-testid="eng-del-stats">
                 <li>未完结任务：{delStats.openTasks} 个{delStats.openTasks > 0 ? '（须先取消或完结）' : ''}</li>
                 <li>已完结任务：{delStats.closedTasks} 个（随工程级联删除）</li>
                 <li>归属项目：{delStats.projects} 个（解除归属保留）</li>
@@ -594,7 +594,7 @@ function MemoryView({ engineering }: { engineering: Engineering }) {
   return (
     <div className="proj-view-body">
       <Section first>工程记忆（跨会话，显式确认）</Section>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }}>
         任务会话收尾自动生成候选，采纳后跨会话注入本工程的任务会话；全程可审计（黑箱记忆不做）。
       </Typography.Text>
       <Segmented
@@ -618,18 +618,18 @@ function MemoryView({ engineering }: { engineering: Engineering }) {
         </Button>
       </div>
       {loading ? (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>加载中…</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>加载中…</Typography.Text>
       ) : rows.length === 0 ? (
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block' }}>
           {bucket === 'candidate' ? '暂无候选——对话收尾自动生成，或手工记入。' : bucket === 'accepted' ? '暂无已入记忆。' : '暂无已否记录。'}
         </Typography.Text>
       ) : (
         <ul className="proj-entries" style={{ margin: 0, flexDirection: 'column' }}>
           {rows.map((m) => (
             <li key={m.id} className="proj-entry" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 12.5, lineHeight: 1.6 }}>{m.content}</span>
+              <span style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.6 }}>{m.content}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
-                <span style={{ fontSize: 11, color: 'var(--c-ink-3)' }}>
+                <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>
                   {m.source_conversation_id ? `溯源 · 会话 ${m.source_conversation_id.slice(0, 8)}` : '手工录入'}
                 </span>
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>

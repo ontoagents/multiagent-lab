@@ -237,7 +237,7 @@ export default function AgentsPage() {
             ) : (
               // REQ-488：空态单列一行灰字（REQ-483 视觉语言——去 Result 盒与开场大钮）
               <div className="page" style={{ padding: '48px 40px' }}>
-                <Typography.Text type="secondary" style={{ fontSize: 13 }} data-testid="agents-empty-quiet">
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-body)' }} data-testid="agents-empty-quiet">
                   在左侧选择智能体，与其开始对话；节点上的 ＋ 可新建对话。
                 </Typography.Text>
               </div>

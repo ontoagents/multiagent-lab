@@ -122,7 +122,7 @@ export function VizTabs({
       <div>
         {hasRuntime && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: 'var(--c-ink-3)' }}>数据源</span>
+            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>数据源</span>
             <Segmented
               size="small"
               value={src}
@@ -164,7 +164,7 @@ export function VizTabs({
           }}
         />
         {src === 'runtime' && (
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
             运行态视角为引擎实装 TBox（实例以计数后缀呈现）；全量实例浏览请切回仓库源（渐进通道可用）
           </Typography.Text>
         )}

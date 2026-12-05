@@ -213,7 +213,7 @@ export default function KnowledgePage() {
                 {n.label}
                 <Tag
                   color={view === n.key ? 'geekblue' : 'default'}
-                  style={{ margin: 0, marginInlineStart: 6, fontSize: 10, lineHeight: '16px', padding: '0 5px' }}
+                  style={{ margin: 0, marginInlineStart: 6, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 5px' }}
                 >
                   {kbs.filter((k) => modeOf(k) === n.key).length}
                 </Tag>

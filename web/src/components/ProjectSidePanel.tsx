@@ -36,7 +36,7 @@ function Section({ children, first, hint }: { children: ReactNode; first?: boole
       {children}
       {hint != null && (
         <Tooltip title={hint}>
-          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)', fontSize: 12 }} />
+          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }} />
         </Tooltip>
       )}
     </Divider>
@@ -105,7 +105,7 @@ function gitStatusTag(s?: string | null) {
       {hit.text}
     </Tag>
   ) : (
-    <span style={{ fontSize: 11, color: 'var(--c-ink-3)' }}>{hit.text}</span>
+    <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>{hit.text}</span>
   )
 }
 
@@ -338,7 +338,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
             <span>
               未绑定本地目录
               <br />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 绑定后，对话生成的文档（save_file）将写入此目录并在此可见。
               </Typography.Text>
             </span>
@@ -381,7 +381,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
 
       {err ? (
         // REQ-489：Alert 盒降盒——错误一行警示文（REQ-483 视觉语言）
-        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>目录读取失败：{err}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', padding: '6px 0' }}>目录读取失败：{err}</Typography.Text>
       ) : previewLoading ? (
         <Spin size="small" />
       ) : previewErr ? (
@@ -391,7 +391,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
               返回
             </Button>
           </div>
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>无法预览：{previewErr}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', padding: '6px 0' }}>无法预览：{previewErr}</Typography.Text>
         </>
       ) : preview ? (
         <>
@@ -428,7 +428,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
                     <Button
                       size="small"
                       type="text"
-                      style={{ marginLeft: 2, color: 'var(--c-ink-3)', fontSize: 11 }}
+                      style={{ marginLeft: 2, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }}
                       aria-label={`存笔记本 ${e.name}`}
                       data-testid={`save-notebook-${e.name}`}
                       onClick={(ev) => {
@@ -476,7 +476,7 @@ function gitCodeTag(code: string) {
   }
   const hit = map[code] ?? { color: 'default', text: code || '—' }
   return (
-    <Tag color={hit.color} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+    <Tag color={hit.color} style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
       {hit.text}
     </Tag>
   )
@@ -586,7 +586,7 @@ function GitView({ project }: { project: Project }) {
     return (
       <div className="proj-view-body">
         {/* REQ-489：Alert 盒降盒——错误一行警示文 */}
-        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>Git 信息读取失败：{err}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)', display: 'block', padding: '6px 0' }}>Git 信息读取失败：{err}</Typography.Text>
       </div>
     )
   }
@@ -617,7 +617,7 @@ function GitView({ project }: { project: Project }) {
             {patch?.path || '提交完整 diff'}
           </span>
         </div>
-        {patchLoading ? <Spin size="small" /> : patchErr ? <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>无法查看 diff：{patchErr}</Typography.Text> : <pre className="proj-preview">{patch?.text || '（空 diff）'}</pre>}
+        {patchLoading ? <Spin size="small" /> : patchErr ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', padding: '6px 0' }}>无法查看 diff：{patchErr}</Typography.Text> : <pre className="proj-preview">{patch?.text || '（空 diff）'}</pre>}
       </div>
     )
   }
@@ -678,7 +678,7 @@ function GitView({ project }: { project: Project }) {
                 {(c.refs ?? []).length > 0 && (
                   <span className="git-refs">
                     {(c.refs ?? []).map((rf) => (
-                      <Tag key={rf} color={rf === 'HEAD' ? 'gold' : 'blue'} style={{ marginInlineStart: 4, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                      <Tag key={rf} color={rf === 'HEAD' ? 'gold' : 'blue'} style={{ marginInlineStart: 4, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                         {rf}
                       </Tag>
                     ))}
@@ -897,7 +897,7 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
             <button
               type="button"
               className="proj-ws-chip"
-              style={{ fontSize: 12, lineHeight: '22px', padding: '0 10px' }}
+              style={{ fontSize: 'var(--fs-caption)', lineHeight: '22px', padding: '0 10px' }}
               data-testid="proj-ws-forward-chip"
               title={`默认值转发源：工程「${workspaces.find((w) => w.id === project.engineering_id)?.name ?? project.engineering_id}」——点击到工程模块查看`}
               onClick={() => {
@@ -1005,7 +1005,7 @@ function CollabView({ project, agents, onChanged }: { project: Project; agents: 
         </Form.Item>
         {collabMode === 'transfer' && (
           // REQ-489：Alert 盒降盒——警示一行文（保留警示色；REQ-622：选择后果属即时反馈不收 tooltip）
-          <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
             transfer 为官方 NOT RECOMMENDED 路线（REQ-208 定案保留对照）：控制权转移后协调者失去编排权，委派韧性（错误降级/超时/可继续）仅 agent_as_tool 承载——新项目建议 agent_as_tool。
           </Typography.Text>
         )}

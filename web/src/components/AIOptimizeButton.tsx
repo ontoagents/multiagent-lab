@@ -70,29 +70,29 @@ export default function AIOptimizeButton({
       >
         <div style={{ display: 'flex', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>当前内容</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>当前内容</Typography.Text>
             <pre
               style={{
                 margin: '4px 0 0', padding: 10, maxHeight: 380, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                background: '#f6f7fb', border: '1px solid #e3e6f0', borderRadius: 8, fontSize: 12, lineHeight: 1.6,
+                background: 'var(--c-bg)', border: '1px solid var(--c-line-strong)', borderRadius: 8, fontSize: 'var(--fs-caption)', lineHeight: 1.6,
               }}
             >
               {value || '（空）'}
             </pre>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>优化后（点击「采用」回填）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>优化后（点击「采用」回填）</Typography.Text>
             <pre
               style={{
                 margin: '4px 0 0', padding: 10, maxHeight: 380, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                background: '#f0f9ff', border: '1px solid #b8e0ff', borderRadius: 8, fontSize: 12, lineHeight: 1.6,
+                background: 'var(--c-ok-weak)', border: '1px solid var(--c-icon-soft)', borderRadius: 8, fontSize: 'var(--fs-caption)', lineHeight: 1.6,
               }}
             >
               {optimized ?? '生成中…'}
             </pre>
           </div>
         </div>
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
           优化由「平台助手」（内置系统级 Agent，REQ-166）完成；不采用则当前内容不变。
         </Typography.Text>
       </Modal>

@@ -37,10 +37,10 @@ export default function ObservePanel({
       />
       {/* REQ-336：自调用轨迹「显示设置」归并（轨迹页只留轨迹） */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 10 }}>
-        <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           深度思考过程 <Switch size="small" checked={showReasoning} onChange={(v) => patchConvCfg({ showReasoning: v })} />
         </span>
-        <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ fontSize: 'var(--fs-caption)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           原始事件 JSON <Switch size="small" checked={showRaw} onChange={setShowRaw} />
         </span>
       </div>

@@ -233,7 +233,7 @@ export default function PipelinePane() {
       ) : (
         <Space size={6} wrap style={{ marginBottom: 12 }}>
           {(pipelines ?? []).map((p) => (
-            <Tag.CheckableTag key={p.id} checked={p.id === activeId} onChange={() => setActiveId(p.id)} style={{ fontSize: 13 }}>
+            <Tag.CheckableTag key={p.id} checked={p.id === activeId} onChange={() => setActiveId(p.id)} style={{ fontSize: 'var(--fs-body)' }}>
               {p.name}
               {p.ontology_id ? ` · ${p.ontology_id.replace('onto_', '')}` : ''}
             </Tag.CheckableTag>
@@ -263,9 +263,9 @@ export default function PipelinePane() {
                       {done ? '已完成' : '打卡'}
                     </Button>
                     <b>{c.title}</b>
-                    {c.detail && <span style={{ fontSize: 12 }}> — {c.detail}</span>}
+                    {c.detail && <span style={{ fontSize: 'var(--fs-caption)' }}> — {c.detail}</span>}
                     {c.entry_url && (
-                      <a href={c.entry_url} target="_blank" rel="noreferrer" style={{ fontSize: 12, marginLeft: 6 }}>
+                      <a href={c.entry_url} target="_blank" rel="noreferrer" style={{ fontSize: 'var(--fs-caption)', marginLeft: 6 }}>
                         入口 ↗
                       </a>
                     )}
@@ -289,7 +289,7 @@ export default function PipelinePane() {
                 <Space size={8}>
                   <span>{STAGE_NAMES[sid] ?? sid}</span>
                   {sel && (
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                       当前：{tools.find((t) => t.id === sel.tool)?.name ?? sel.tool}
                     </Typography.Text>
                   )}
@@ -297,7 +297,7 @@ export default function PipelinePane() {
               }
               style={{ marginBottom: 8 }}
             >
-              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>
                 {STAGE_TIPS[sid]}
               </Typography.Paragraph>
               <Space size={6} wrap>
@@ -314,7 +314,7 @@ export default function PipelinePane() {
                       title={t.learning}
                     >
                       {t.name}
-                      <Tag color={mt.color} style={{ marginInlineStart: 6, marginInlineEnd: 0, fontSize: 11 }}>
+                      <Tag color={mt.color} style={{ marginInlineStart: 6, marginInlineEnd: 0, fontSize: 'var(--fs-caption)' }}>
                         {mt.text}
                       </Tag>
                     </Button>
@@ -342,7 +342,7 @@ export default function PipelinePane() {
           placeholder="名称（如「推理对照工具链」）"
           onPressEnter={createPipeline}
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           创建后每阶段预置 builtin 默认项，打开即可用；配置只是"换工具"。
         </Typography.Text>
       </Modal>

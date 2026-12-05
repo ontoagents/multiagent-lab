@@ -204,7 +204,7 @@ export default function WikiPage({ kbs, loadErr, onReloadKBs, onCreate, focusId,
             <span className="cfg-label">min_score（相似度下限 0~1）</span>
             <InputNumber min={0} max={1} step={0.05} precision={2} value={minScore} onChange={(v) => setMinScore(typeof v === 'number' ? v : null)} style={{ width: 160 }} />
           </label>
-          <Typography.Text type="secondary" style={{ fontSize: 12, alignSelf: 'center' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', alignSelf: 'center' }}>
             wiki 检索读页非读片段，无能力开关（REQ-241）
           </Typography.Text>
         </div>
@@ -241,7 +241,7 @@ export default function WikiPage({ kbs, loadErr, onReloadKBs, onCreate, focusId,
           hasReady ? (
             <Space size={6}>
               {searchMeta?.mode && <Tag color="cyan" style={{ margin: 0 }}>{searchMeta.mode}</Tag>}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 命中按相似度排序（index 页不参与）
               </Typography.Text>
             </Space>
@@ -269,7 +269,7 @@ export default function WikiPage({ kbs, loadErr, onReloadKBs, onCreate, focusId,
             disabled={!hasReady}
             onChange={(v) => setTopK(typeof v === 'number' ? v : null)}
             style={{ width: 128 }}
-            prefix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>TopK</Typography.Text>}
+            prefix={<Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>TopK</Typography.Text>}
           />
           <Button type="primary" disabled={!hasReady} loading={searching} onClick={doSearch}>
             检索
@@ -418,16 +418,16 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
       }
     >
       {/* REQ-491：开场 Alert 降盒——警示色一行文（成本说明中性保留） */}
-      <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
+      <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
         LLM Wiki = 写时合成层：重建按文档数产生模型调用（每文档 1 次摘要 + 聚合页批量 1 次），内容未变更的文档自动跳过；检索读页非读片段，零 embedding 依赖。
       </Typography.Text>
       {lastResult && (
         lastResult.degraded ? (
-          <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
+          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
             {`上次重建（降级）：${lastResult.pages} 页 · 模型调用 ${lastResult.llm_calls} 次 · 跳过 ${lastResult.skipped_docs} 篇 · ${lastResult.duration_ms}ms${lastResult.warnings?.length ? '——' + lastResult.warnings.join('；') : ''}`}
           </Typography.Text>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 12 }}>
             {`上次重建：${lastResult.pages} 页 · 模型调用 ${lastResult.llm_calls} 次 · 跳过 ${lastResult.skipped_docs} 篇 · ${lastResult.duration_ms}ms`}
           </Typography.Text>
         )
@@ -445,10 +445,10 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
               label: (
                 <Space size={6}>
                   {/* REQ-491：类型标注灰字化 */}
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     {WIKI_TYPE_META[t].label}
                   </Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                     {groups[t].length} 页
                   </Typography.Text>
                 </Space>
@@ -460,16 +460,16 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
                       key={p.id}
                       className="wiki-page-row"
                       onClick={() => setPreview(p)}
-                      style={{ cursor: 'pointer', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--c-border, #d9dcec)', display: 'flex', alignItems: 'center', gap: 8 }}
+                      style={{ cursor: 'pointer', padding: '6px 10px', borderRadius: 6, border: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 8 }}
                     >
-                      <Typography.Text strong style={{ fontSize: 13 }}>
+                      <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>
                         {p.title}
                       </Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.content_md.replace(/[#*\[\]\n]/g, ' ').slice(0, 80)}
                       </Typography.Text>
                       <Tooltip title={`溯源 ${p.sources.length} 个 chunk`}>
-                        <Tag style={{ margin: 0, fontSize: 11 }}>溯源 {p.sources.length}</Tag>
+                        <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>溯源 {p.sources.length}</Tag>
                       </Tooltip>
                     </div>
                   ))}
@@ -485,7 +485,7 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
           preview && (
             <Space size={8}>
               {/* REQ-491：类型标注灰字化 */}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 {WIKI_TYPE_META[preview.page_type]?.label ?? preview.page_type}
               </Typography.Text>
               <span>{preview.title}</span>
@@ -498,7 +498,7 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
         {preview && (
           <>
             {preview.sources.length > 0 && (
-              <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 来源 chunk：{preview.sources.length} 个（{preview.sources.slice(0, 6).join('、')}
                 {preview.sources.length > 6 ? ' …' : ''}）（原文下钻：chat 命中卡与检索试运行命中点 doc 名）
               </Typography.Paragraph>

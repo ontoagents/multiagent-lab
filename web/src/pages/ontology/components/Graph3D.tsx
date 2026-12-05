@@ -24,7 +24,7 @@ import type { Spec } from '../../../api/types'
 // 只读边界：编辑永远回 React Flow GraphEditor（REQ-71）。
 // ---------------------------------------------------------------------------
 
-const PALETTE = ['#4f46e5', '#0891b2', '#ca8a04', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0d9488']
+const PALETTE = ['var(--c-brand)', '#0891b2', 'var(--c-warn)', 'var(--c-err)', 'var(--c-ok)', '#9333ea', 'var(--c-warn)', '#0d9488']
 /** R1③：边装饰（箭头/粒子）启用的边数阈值——超过走纯 LineSegments 快路径 */
 const LINK_DECOR_THRESHOLD = 800
 /** REQ-185③：图例面板宽度三常量与 localStorage 键 */
@@ -70,7 +70,7 @@ function labelMaterial(text: string, color: string): THREE.SpriteMaterial {
     ctx.strokeStyle = color
     ctx.lineWidth = 3
     ctx.stroke()
-    ctx.fillStyle = '#1f2937'
+    ctx.fillStyle = 'var(--c-ink)'
     ctx.fillText(text, 14, fs + 6)
     mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false })
     labelMatPool.set(key, mat)
@@ -119,7 +119,7 @@ function buildGraphData(spec: Spec) {
       colorMemo.set(name, rootHit)
       return rootHit
     }
-    let color = '#6b7280'
+    let color = 'var(--c-ink-2)'
     const c = conceptBy.get(name)
     for (const p of c?.parents ?? []) {
       if (names.has(p)) {
@@ -147,7 +147,7 @@ function buildGraphData(spec: Spec) {
   for (const inst of spec.instances ?? []) {
     nodes.push({
       id: `i:${inst.name}`, kind: 'instance', name: inst.name, label: inst.name,
-      color: names.has(inst.concept) ? colorOf(inst.concept) : '#6b7280',
+      color: names.has(inst.concept) ? colorOf(inst.concept) : 'var(--c-ink-2)',
       concept: inst.concept, attributes: inst.attributes, radius: 3.2,
     })
     if (names.has(inst.concept)) links.push({ source: `i:${inst.name}`, target: `c:${inst.concept}`, kind: 'instance', label: '属于' })
@@ -556,7 +556,7 @@ export default function Graph3D({
     if (!n || !n.__threeObj) return
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(1.6, 0.15, 8, 32),
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.8 }),
+      new THREE.MeshBasicMaterial({ color: 'var(--c-warn)', transparent: true, opacity: 0.8 }),
     )
     ring.position.copy(n.__threeObj.position)
     ring.scale.setScalar(n.radius * 1.1)
@@ -771,7 +771,7 @@ export default function Graph3D({
   return (
     <div style={{ display: 'flex', gap: 0, alignItems: 'stretch' }}>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-        <div ref={containerRef} className="viz-3d-box" style={{ width: '100%', height: canvasH, borderRadius: 8, background: dark3d ? 'linear-gradient(180deg,#0f172a 0%,#1e293b 100%)' : 'linear-gradient(180deg,#f2f4fb 0%,#e8ebf5 100%)' }}>
+        <div ref={containerRef} className="viz-3d-box" style={{ width: '100%', height: canvasH, borderRadius: 8, background: dark3d ? 'linear-gradient(180deg,var(--c-ink) 0%,var(--c-ink) 100%)' : 'linear-gradient(180deg,var(--c-bg-soft) 0%,var(--c-bg-soft) 100%)' }}>
           {hasConcepts && measured && (
             <ForceGraph3D
               key={`viz-${vizKey}`}
@@ -842,7 +842,7 @@ export default function Graph3D({
             图例
           </Button>
         )}
-        <div style={{ position: 'absolute', zIndex: 5, bottom: 8, left: 10, fontSize: 11, color: 'var(--ant-color-text-tertiary, #888)' }}>
+        <div style={{ position: 'absolute', zIndex: 5, bottom: 8, left: 10, fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
           拖拽旋转 · 滚轮缩放 · 点击聚焦 · Shift+点击两节点高亮最短路径 · 根与高度数节点带标签（LOD）
         </div>
       </div>
@@ -913,7 +913,7 @@ export default function Graph3D({
                 }}
                 aria-label="渐进装载开关"
               >
-                <span style={{ fontSize: 12 }}>渐进装载{overThreshold ? '（超阈值）' : ''}</span>
+                <span style={{ fontSize: 'var(--fs-caption)' }}>渐进装载{overThreshold ? '（超阈值）' : ''}</span>
               </Checkbox>
               {expanding && <Spin size="small" />}
             </div>
@@ -1000,7 +1000,7 @@ export default function Graph3D({
             </Space>
 
             <div className="onto-flow-info-title spaced">图例</div>
-            <div className="onto-flow-legend"><span className="onto-flow-legend-badge" style={{ borderRadius: '50%', background: '#4f46e5' }} />概念（球体，按顶层根着色）</div>
+            <div className="onto-flow-legend"><span className="onto-flow-legend-badge" style={{ borderRadius: '50%', background: 'var(--c-brand)' }} />概念（球体，按顶层根着色）</div>
             <div className="onto-flow-legend"><span className="onto-flow-legend-badge" style={{ transform: 'rotate(45deg)', background: '#9333ea' }} />实例（八面体，继承概念色）</div>
             <div className="onto-flow-legend"><span className="onto-flow-legend-line rel" />实线 = 关系</div>
             <div className="onto-flow-legend"><span className="onto-flow-legend-line parent" />暗线 = 继承 / 属于</div>
@@ -1008,8 +1008,8 @@ export default function Graph3D({
             <div className="onto-flow-info-title spaced">
               根概念显隐（勾选=显示 · 点名定位）
               <Space size={2} style={{ marginLeft: 'auto' }}>
-                <Button size="small" type="text" style={{ fontSize: 11, height: 20, padding: '0 4px' }} onClick={() => setHiddenRoots(new Set())}>全显</Button>
-                <Button size="small" type="text" style={{ fontSize: 11, height: 20, padding: '0 4px' }} onClick={() => setHiddenRoots(new Set((data.roots ?? []).map((r) => r.name)))}>全隐</Button>
+                <Button size="small" type="text" style={{ fontSize: 'var(--fs-caption)', height: 20, padding: '0 4px' }} onClick={() => setHiddenRoots(new Set())}>全显</Button>
+                <Button size="small" type="text" style={{ fontSize: 'var(--fs-caption)', height: 20, padding: '0 4px' }} onClick={() => setHiddenRoots(new Set((data.roots ?? []).map((r) => r.name)))}>全隐</Button>
               </Space>
             </div>
             <Input
@@ -1077,7 +1077,7 @@ export default function Graph3D({
                         <span className="onto-flow-detail-label">属性</span>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                           {attrs.slice(0, 10).map(([k, v]) => (
-                            <Typography.Text key={k} style={{ fontSize: 12 }}>{k}: {String(v)}</Typography.Text>
+                            <Typography.Text key={k} style={{ fontSize: 'var(--fs-caption)' }}>{k}: {String(v)}</Typography.Text>
                           ))}
                         </div>
                       </div>
@@ -1087,7 +1087,7 @@ export default function Graph3D({
                 {selected.kind === 'concept' && (
                   <div className="onto-flow-detail-row">
                     <span className="onto-flow-detail-label">实例</span>
-                    <Typography.Text style={{ fontSize: 12 }}>{counts.get(selected.name) ?? 0} 个</Typography.Text>
+                    <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{counts.get(selected.name) ?? 0} 个</Typography.Text>
                   </div>
                 )}
                 {onRequest2D && (

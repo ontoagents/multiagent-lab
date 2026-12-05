@@ -151,14 +151,14 @@ function TextDiffPane({ ontologyId, fromV, toV }: { ontologyId: string; fromV: n
     return <Skeleton active paragraph={{ rows: 8 }} />
   }
   return (
-    <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, maxHeight: 480, overflow: 'auto' }}>
+    <div style={{ border: '1px solid var(--c-line)', borderRadius: 6, maxHeight: 480, overflow: 'auto' }}>
       <ReactDiffViewer
         oldValue={texts.from}
         newValue={texts.to}
         splitView
         leftTitle={`v${fromV}（起始）`}
         rightTitle={`v${toV}（目标）`}
-        styles={{ contentText: { fontSize: 12, lineHeight: '18px' }, gutter: { minWidth: 36 } }}
+        styles={{ contentText: { fontSize: 'var(--fs-caption)', lineHeight: '18px' }, gutter: { minWidth: 36 } }}
       />
     </div>
   )
@@ -256,12 +256,12 @@ export default function VersionDiff({ ontologyId, versions, currentVersion }: { 
       ) : (
         <>
           <div style={{ display: 'flex', gap: 24, margin: '8px 0' }}>
-            <Statistic title="概念" value={result.concepts.added.length} suffix={`/ +${result.concepts.added.length} -${result.concepts.removed.length} ~${result.concepts.changed.length}`} valueStyle={{ fontSize: 14 }} />
-            <Statistic title="关系" value={result.relations.added.length} suffix={`/ +${result.relations.added.length} -${result.relations.removed.length} ~${result.relations.changed.length}`} valueStyle={{ fontSize: 14 }} />
-            <Statistic title="实例" value={result.instances.added.length} suffix={`/ +${result.instances.added.length} -${result.instances.removed.length} ~${result.instances.changed.length}`} valueStyle={{ fontSize: 14 }} />
-            <Statistic title="变更合计" value={total} valueStyle={{ fontSize: 14 }} />
+            <Statistic title="概念" value={result.concepts.added.length} suffix={`/ +${result.concepts.added.length} -${result.concepts.removed.length} ~${result.concepts.changed.length}`} valueStyle={{ fontSize: 'var(--fs-content)' }} />
+            <Statistic title="关系" value={result.relations.added.length} suffix={`/ +${result.relations.added.length} -${result.relations.removed.length} ~${result.relations.changed.length}`} valueStyle={{ fontSize: 'var(--fs-content)' }} />
+            <Statistic title="实例" value={result.instances.added.length} suffix={`/ +${result.instances.added.length} -${result.instances.removed.length} ~${result.instances.changed.length}`} valueStyle={{ fontSize: 'var(--fs-content)' }} />
+            <Statistic title="变更合计" value={total} valueStyle={{ fontSize: 'var(--fs-content)' }} />
           </div>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>
             v{result.from_version} → v{result.to_version}；+ 新增 / − 删除 / ~ 修改
           </Typography.Paragraph>
           <Tabs

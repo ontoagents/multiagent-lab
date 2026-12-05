@@ -104,7 +104,7 @@ export default function Composer({
                 key={`${f.name}-${i}`}
                 closable
                 onClose={() => setAttachFiles((prev) => prev.filter((_, j) => j !== i))}
-                style={{ fontSize: 11 }}
+                style={{ fontSize: 'var(--fs-caption)' }}
               >
                 📎 {f.name}
               </Tag>
@@ -233,7 +233,7 @@ export default function Composer({
           footer={
             <div className="chat-chips">
               {cmpOn ? (
-                <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                   对比模式 · {cmpPaneCount} 窗格独立配置（知识库/本体/技能承载于各窗格头，本区不参与配置）
                 </Typography.Text>
               ) : (<>

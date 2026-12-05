@@ -62,7 +62,7 @@ export default function OntologyCompanionGraph({ ontologyId }: { ontologyId: str
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
-          <span style={{ fontSize: 12 }}>
+          <span style={{ fontSize: 'var(--fs-caption)' }}>
             暂无智能体绑定该本体——在「智能体」侧板伴生配置中绑定后，对话确认入图的知识在此呈现成长图
           </span>
         }
@@ -77,7 +77,7 @@ export default function OntologyCompanionGraph({ ontologyId }: { ontologyId: str
         )}
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={<span style={{ fontSize: 12 }}>伴生子图暂无确认入图内容——候选确认后成长图在此呈现</span>}
+          description={<span style={{ fontSize: 'var(--fs-caption)' }}>伴生子图暂无确认入图内容——候选确认后成长图在此呈现</span>}
         />
       </div>
     )
@@ -86,7 +86,7 @@ export default function OntologyCompanionGraph({ ontologyId }: { ontologyId: str
     <div>
       <div style={{ marginBottom: 8 }}>
         <Tooltip title={`伴生子图 ${graph.graph}（绑定者：${boundNames}）`}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             绑定者：{boundNames} · 节点 {graph.nodes?.length ?? 0} · 边 {graph.edges?.length ?? 0}
             {!graph.engine_running && ' · 宿主方案未运行（空图快照）'}
           </Typography.Text>

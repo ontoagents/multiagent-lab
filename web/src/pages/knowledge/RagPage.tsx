@@ -257,7 +257,7 @@ export default function RagPage({ kbs, loadErr, onReloadKBs, onCreate, focusId, 
                 hasReady ? (
                   <Space size={6}>
                     {searchMeta?.mode && <Tag color="blue" style={{ margin: 0 }}>{searchMeta.mode}</Tag>}
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                       命中按相似度排序
                     </Typography.Text>
                   </Space>
@@ -285,7 +285,7 @@ export default function RagPage({ kbs, loadErr, onReloadKBs, onCreate, focusId, 
                   disabled={!hasReady}
                   onChange={(v) => setTopK(typeof v === 'number' ? v : null)}
                   style={{ width: 128 }}
-                  prefix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>TopK</Typography.Text>}
+                  prefix={<Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>TopK</Typography.Text>}
                 />
                 <Button type="primary" disabled={!hasReady} loading={searching} onClick={doSearch}>
                   检索
@@ -293,7 +293,7 @@ export default function RagPage({ kbs, loadErr, onReloadKBs, onCreate, focusId, 
               </div>
               {searchMeta?.degraded && (
                 <div style={{ marginTop: 12 }}>
-                  <span style={{ color: 'var(--c-ink-2)', fontSize: 12 }}>降级：{searchMeta.error ?? '检索降级'}</span>
+                  <span style={{ color: 'var(--c-ink-2)', fontSize: 'var(--fs-caption)' }}>降级：{searchMeta.error ?? '检索降级'}</span>
                 </div>
               )}
               <HitsList hits={hits} kbId={active?.id} />

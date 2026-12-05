@@ -149,26 +149,26 @@ export default function PlanConfirmCard({ draftJson, onConfirm, onCancel }: {
           {depthGroups.map(([depth, nodes]) => (
             <div key={depth} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {depth > 0 && (
-                <Typography.Text type="secondary" style={{ fontSize: 11, paddingLeft: 8 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', paddingLeft: 8 }}>
                   ↓ 上一步完成后{nodes.length > 1 ? '，以下可并行' : '：'}
                 </Typography.Text>
               )}
               {nodes.map((n) => (
-                <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', border: '1px solid var(--c-border, #eee)', borderRadius: 6 }}>
+                <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 6 }}>
                   <Checkbox
                     checked={!skipIds.includes(n.id)}
                     onChange={(e) =>
                       setSkipIds((prev) => (e.target.checked ? prev.filter((x) => x !== n.id) : [...prev, n.id]))
                     }
                   />
-                  <Typography.Text style={{ fontSize: 13 }}>
+                  <Typography.Text style={{ fontSize: 'var(--fs-body)' }}>
                     {TYPE_LABEL[n.type] ?? n.type}·{n.name || n.id}
                   </Typography.Text>
                   {n.parallel && (
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>可并行</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>可并行</Typography.Text>
                   )}
                   {n.writes && n.writes.length > 0 && (
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                       记录{n.writes.length} 项结果
                     </Typography.Text>
                   )}
@@ -189,7 +189,7 @@ export default function PlanConfirmCard({ draftJson, onConfirm, onCancel }: {
                   {condEdges.map((e, i) => {
                     const toName = preview.nodes.find((n) => n.id === e.to)?.name ?? e.to
                     return (
-                      <Typography.Text key={i} style={{ fontSize: 12 }}>
+                      <Typography.Text key={i} style={{ fontSize: 'var(--fs-caption)' }}>
                         {e.condition ? conditionHuman(e.condition) : "无条件"}，就执行「{toName}」；否则跳过该步。
                       </Typography.Text>
                     )
@@ -199,7 +199,7 @@ export default function PlanConfirmCard({ draftJson, onConfirm, onCancel }: {
             />
           )}
           {skipIds.length > 0 && (
-            <Typography.Text type="warning" style={{ fontSize: 12 }}>
+            <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)' }}>
               将跳过 {skipIds.length} 个步骤（确认后按此执行）。
             </Typography.Text>
           )}
@@ -211,20 +211,20 @@ export default function PlanConfirmCard({ draftJson, onConfirm, onCancel }: {
             value={specRaw}
             onChange={(e) => setSpecRaw(e.target.value)}
             autoSize={{ minRows: 10, maxRows: 24 }}
-            style={{ fontFamily: 'monospace', fontSize: 12 }}
+            style={{ fontFamily: 'monospace', fontSize: 'var(--fs-caption)' }}
           />
         </>
       )}
 
       {parseErr && mode === '高级' && (
-        <Typography.Text type="danger" style={{ fontSize: 12 }}>{parseErr}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>{parseErr}</Typography.Text>
       )}
 
       <Space>
         <Button type="primary" onClick={confirm}>确认按此计划执行</Button>
         {onCancel && <Button onClick={onCancel}>取消</Button>}
       </Space>
-      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
         确认后按确认态执行（跳过的步骤不执行）；高级态可直接编辑计划 JSON。
       </Typography.Text>
       {/* PlusOutlined/DeleteOutlined 预留（步骤增删随 REQ-552 计划层联调扩展） */}

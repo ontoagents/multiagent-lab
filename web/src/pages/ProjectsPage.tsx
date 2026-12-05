@@ -228,9 +228,9 @@ export default function ProjectsPage() {
                       </span>
                     ),
                   }
-                : { title: <Typography.Text type="secondary" style={{ fontSize: 12 }}>未选择项目</Typography.Text> },
+                : { title: <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>未选择项目</Typography.Text> },
               ...(currentConv && currentConv.scope === 'project'
-                ? [{ title: <Typography.Text type="secondary" style={{ fontSize: 12 }}>{currentConv.title || '未命名对话'}</Typography.Text> }]
+                ? [{ title: <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{currentConv.title || '未命名对话'}</Typography.Text> }]
                 : []),
             ]}
           />
@@ -251,7 +251,7 @@ export default function ProjectsPage() {
               // REQ-489：空态一钮+模板收菜单（Result 盒与四钮群退役；对齐 REQ-488 空态灰字语言；
               // 项目配置入口由常驻侧板竖条承载〔REQ-237〕，此处不再重复）
               <div className="page" style={{ padding: '48px 40px' }}>
-                <Typography.Text type="secondary" style={{ fontSize: 13 }} data-testid="projects-empty-quiet">
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-body)' }} data-testid="projects-empty-quiet">
                   在左侧选择项目，与其开始对话；会话界面与智能体视图一致。
                 </Typography.Text>
                 {activeProject && (

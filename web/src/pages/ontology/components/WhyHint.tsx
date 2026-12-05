@@ -20,13 +20,13 @@ export default function WhyHint({ children, testid }: { children: React.ReactNod
           label: (
             <Space size={4}>
               <QuestionCircleOutlined style={{ color: 'var(--c-brand)' }} />
-              <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                 为什么这样建模？（方法论决策点）
               </Typography.Text>
             </Space>
           ),
           children: (
-            <Typography.Text type="secondary" style={{ fontSize: 12, lineHeight: 1.7, display: 'block' }} data-testid={testid}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', lineHeight: 1.7, display: 'block' }} data-testid={testid}>
               {children}
             </Typography.Text>
           ),

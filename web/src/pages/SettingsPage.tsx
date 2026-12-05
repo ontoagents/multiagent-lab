@@ -155,7 +155,7 @@ export default function SettingsPage() {
           {g.name}
           {/* 界面优化批：只区分内置/自定义供应商（不再供应商×协议正交拆行） */}
           {/* REQ-493：分类标注灰字化 */}
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, marginInlineStart: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', fontWeight: 400, marginInlineStart: 6 }}>
             {isBuiltinVendor(g.anchor.name) ? '内置' : '自定义'}
           </Typography.Text>
         </Typography.Text>
@@ -173,8 +173,8 @@ export default function SettingsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }} data-testid="provider-proto-pairs">
             {pairs.map((m) => (
               <div key={`${m.protocol}::${m.base_url}`} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <Typography.Text type="secondary" style={{ margin: 0, fontSize: 12 }}>{m.protocol === 'anthropic' ? 'anthropic' : 'openai'}</Typography.Text>
-                <Typography.Text code style={{ fontSize: 12 }} ellipsis>{m.base_url}</Typography.Text>
+                <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{m.protocol === 'anthropic' ? 'anthropic' : 'openai'}</Typography.Text>
+                <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }} ellipsis>{m.base_url}</Typography.Text>
               </div>
             ))}
           </div>
@@ -187,7 +187,7 @@ export default function SettingsPage() {
       width: '14%',
       render: (_, g) => {
         const withKey = g.members.find((m) => m.has_key)
-        return <Typography.Text type={withKey ? 'secondary' : 'warning'} style={{ fontSize: 12 }}>{withKey ? withKey.api_key_hint : '未设置'}</Typography.Text>
+        return <Typography.Text type={withKey ? 'secondary' : 'warning'} style={{ fontSize: 'var(--fs-caption)' }}>{withKey ? withKey.api_key_hint : '未设置'}</Typography.Text>
       },
     },
     {
@@ -196,12 +196,12 @@ export default function SettingsPage() {
       width: '9%',
       render: (_, g) => {
         const on = g.members.filter((m) => m.enabled).length
-        if (on === g.members.length) return <Typography.Text type="secondary" style={{ fontSize: 12 }}>启用</Typography.Text>
-        if (on === 0) return <Typography.Text type="secondary" style={{ fontSize: 12 }}>停用</Typography.Text>
+        if (on === g.members.length) return <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>启用</Typography.Text>
+        if (on === 0) return <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>停用</Typography.Text>
         return <Tag color="orange" style={{ margin: 0 }}>启用 {on}/{g.members.length}</Tag>
       },
     },
-    { title: '模型数', key: 'count', width: '6%', align: 'center', render: (_, g) => <Typography.Text type="secondary" style={{ fontSize: 12 }}>{g.members.length}</Typography.Text> },
+    { title: '模型数', key: 'count', width: '6%', align: 'center', render: (_, g) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{g.members.length}</Typography.Text> },
     {
       title: '操作',
       key: 'ops',
@@ -249,16 +249,16 @@ export default function SettingsPage() {
 
   // 展开区：一条连接一行（模型名 / 类型 / 默认 / 操作）
   const modelColumns: ColumnsType<ModelConnection> = [
-    { title: '模型', dataIndex: 'model_name', render: (v: string) => <Typography.Text code style={{ fontSize: 12 }}>{v}</Typography.Text> },
+    { title: '模型', dataIndex: 'model_name', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{v}</Typography.Text> },
     { title: '类型', dataIndex: 'conn_type', width: '24%', render: (t: string, c) => (
       <Space size={4}>
         {/* REQ-493：类型标注灰字化 */}
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t === 'chat' ? 'chat' : 'embedding'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{t === 'chat' ? 'chat' : 'embedding'}</Typography.Text>
         {/* REQ-177①：协议为连接属性，混合协议组内逐连接可见 */}
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{c.protocol === 'anthropic' ? 'anthropic' : 'openai'}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{c.protocol === 'anthropic' ? 'anthropic' : 'openai'}</Typography.Text>
       </Space>
     ) },
-    { title: '默认', dataIndex: 'is_default', width: '16%', render: (_, c) => (c.is_default ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>{c.conn_type} 默认</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>) },
+    { title: '默认', dataIndex: 'is_default', width: '16%', render: (_, c) => (c.is_default ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{c.conn_type} 默认</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>) },
     {
       title: '操作',
       key: 'ops',
@@ -416,7 +416,7 @@ export default function SettingsPage() {
                     一键备份（zip：三库快照+项目文件+密钥+伴生快照+智能体文件）
                   </Button>
                 </Space>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
                   升级指南见平台知识「部署与运行」（16 号）：桌面覆盖升级 / 引擎容器重建（REQ-236）/ 迁移自动跑（REQ-391 schema_migrations）。
                 </Typography.Text>
               </Space>
@@ -457,7 +457,7 @@ export default function SettingsPage() {
 
               {!hasChat && !loadErr && (
                 // REQ-493：开场 Alert 降盒——一行灰字引导
-                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 12, lineHeight: 1.7 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }}>
                   尚未配置可用的对话模型——预置了「DeepSeek（预置）」连接：填入 API Key 并启用、设为默认，即可开始对话。
                 </Typography.Text>
               )}
@@ -690,7 +690,7 @@ function StatsView() {
         />
         {range && (
           <>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{from} ~ {to}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{from} ~ {to}</Typography.Text>
             <Button type="link" size="small" onClick={() => setRange(null)}>清除</Button>
           </>
         )}
@@ -746,14 +746,14 @@ function InferencePanel() {
       render: (v: string, r) => (
         <Space size={6}>
           <span style={{ fontWeight: 600 }}>{v}</span>
-          {r.default && <Typography.Text type="secondary" style={{ fontSize: 12 }}>默认</Typography.Text>}
+          {r.default && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>默认</Typography.Text>}
         </Space>
       ),
     },
     {
       title: '状态', dataIndex: 'available', width: 110,
       render: (ok: boolean, r) => ok
-        ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>可用{r.version ? ` · ${r.version}` : ''}</Typography.Text>
+        ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>可用{r.version ? ` · ${r.version}` : ''}</Typography.Text>
         : <Tag color="default" style={{ margin: 0 }}>未发现</Tag>,
     },
     {
@@ -766,7 +766,7 @@ function InferencePanel() {
     },
     {
       title: '路径 / 说明', key: 'where',
-      render: (_, r) => <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.path || r.reason || '-'}</Typography.Text>,
+      render: (_, r) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{r.path || r.reason || '-'}</Typography.Text>,
     },
   ]
 
@@ -888,7 +888,7 @@ function SecurityPanel() {
             导入配置
           </Button>
         </Upload>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           智能体 / 项目 / 模型连接 / 技能 四域 JSON（换机与备份；key 脱敏不导出——连接导入后需重录密钥；同名配置跳过不覆盖）
         </Typography.Text>
       </div>
@@ -947,7 +947,7 @@ function SecurityPanel() {
         dataSource={data?.conversations ?? []}
         columns={[
           { title: '标题', dataIndex: 'title', ellipsis: true },
-          { title: '归属', dataIndex: 'scope', width: 90, render: (v: string) => (v === 'agent' ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>智能体</Typography.Text> : <Typography.Text type="secondary" style={{ fontSize: 12 }}>项目</Typography.Text>) },
+          { title: '归属', dataIndex: 'scope', width: 90, render: (v: string) => (v === 'agent' ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>智能体</Typography.Text> : <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>项目</Typography.Text>) },
           { title: '消息数', dataIndex: 'messages', width: 90, render: (v: number) => fmtNum(v) },
           { title: '更新时间', dataIndex: 'updated_at', width: 180, render: (v: string) => (v || '').replace('T', ' ').slice(0, 16) },
           {

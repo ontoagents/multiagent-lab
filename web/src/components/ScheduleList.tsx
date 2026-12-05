@@ -84,7 +84,7 @@ export default function ScheduleList() {
         ]}
       />
       {rows.length === 0 && !loading && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
           暂无定时任务——会话设置（头部 ⋮）可配置定时续跑。
         </Typography.Text>
       )}

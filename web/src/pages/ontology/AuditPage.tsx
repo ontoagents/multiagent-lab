@@ -70,7 +70,7 @@ export default function AuditPage() {
                 消费与审计
               </Typography.Title>
               {/* REQ-490：页头 Tag 灰字化 */}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>消费侧观测台 · 决策留痕</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>消费侧观测台 · 决策留痕</Typography.Text>
             </div>
             <p className="work-head-desc">
               观测本体装载后的消费面（消费一览 / 关键词快查 / 运行态实渲 / SPARQL / AI 消费 / 问题验收导航），构建与治理决策全程留痕可溯源。知识库文本抽取知识图谱的展示与治理在知识库模块。
@@ -88,7 +88,7 @@ export default function AuditPage() {
         </div>
 
         {/* 状态条：运行方案聚合 + 质量低分警示（REQ-234① 口径，只警示不阻断）；REQ-490 三件套瘦身为灰字一行 */}
-        <div className="sema-status" style={{ fontSize: 12.5, color: 'var(--c-ink-2, var(--c-ink))', padding: '2px 0 10px' }}>
+        <div className="sema-status" style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2, var(--c-ink))', padding: '2px 0 10px' }}>
           {profiles === null ? (
             <Typography.Text type="secondary">运行方案加载中…</Typography.Text>
           ) : running.length === 0 ? (
@@ -96,7 +96,7 @@ export default function AuditPage() {
               暂无运行中的本体方案——到「本体运行」栏启动（或创建）运行方案后，此处展示装载版本与质量快照。
             </Typography.Text>
           ) : warnCount > 0 ? (
-            <Typography.Text type="warning" style={{ fontSize: 12.5 }}>
+            <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)' }}>
               {running.length} 个运行方案消费中 · 质量低分警示 ×{warnCount}（快照异步快评写入，仅警示不阻断）。
             </Typography.Text>
           ) : (
@@ -110,7 +110,7 @@ export default function AuditPage() {
         {loadErr && (
           <div style={{ margin: '6px 0 10px' }} data-testid="audit-load-error">
             {/* LoadErrorAlert 由各页签内嵌；此处页级提示承载方案加载失败 */}
-            <Typography.Text type="danger" style={{ fontSize: 12.5 }}>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>
               运行方案加载失败：{loadErr}
             </Typography.Text>
             <Button size="small" type="link" onClick={loadProfiles}>

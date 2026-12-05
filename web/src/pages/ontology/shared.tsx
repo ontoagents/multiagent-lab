@@ -59,7 +59,7 @@ export const PROFILE_BADGE: Record<RuntimeProfile['status'], { status: BadgeProp
 }
 
 export const ERR_COLUMNS: ColumnsType<ValidationError> = [
-  { title: '路径', dataIndex: 'path', width: 260, render: (v: string) => <Tag style={{ margin: 0, fontFamily: 'var(--mono)', fontSize: 12 }}>{v}</Tag> },
+  { title: '路径', dataIndex: 'path', width: 260, render: (v: string) => <Tag style={{ margin: 0, fontFamily: 'var(--mono)', fontSize: 'var(--fs-caption)' }}>{v}</Tag> },
   { title: '问题', dataIndex: 'message' },
 ]
 

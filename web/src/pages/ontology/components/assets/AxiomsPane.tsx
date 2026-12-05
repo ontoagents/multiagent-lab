@@ -100,7 +100,7 @@ export default function AxiomsPane({ spec, ontologyId, onSaved }: { spec: Spec |
         return <Tag color={m.color} style={{ margin: 0 }}>{m.label}</Tag>
       },
     },
-    { title: '主体概念', dataIndex: ['ax', 'subject'], width: 180, render: (v: string) => <Typography.Text strong style={{ fontSize: 12.5 }}>{v}</Typography.Text> },
+    { title: '主体概念', dataIndex: ['ax', 'subject'], width: 180, render: (v: string) => <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{v}</Typography.Text> },
     {
       title: '目标概念',
       dataIndex: ['ax', 'targets'],
@@ -174,7 +174,7 @@ export default function AxiomsPane({ spec, ontologyId, onSaved }: { spec: Spec |
       >
         <Space direction="vertical" size={10} style={{ width: '100%' }}>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>公理类型</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>公理类型</Typography.Text>
             <Select
               style={{ width: '100%' }}
               value={form.type}
@@ -184,7 +184,7 @@ export default function AxiomsPane({ spec, ontologyId, onSaved }: { spec: Spec |
             />
           </div>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>主体概念{editing ? '（组键，不可改）' : ''}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>主体概念{editing ? '（组键，不可改）' : ''}</Typography.Text>
             <Select
               style={{ width: '100%' }}
               showSearch
@@ -197,7 +197,7 @@ export default function AxiomsPane({ spec, ontologyId, onSaved }: { spec: Spec |
             />
           </div>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>目标概念（多选 ≥1）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>目标概念（多选 ≥1）</Typography.Text>
             <Select
               mode="multiple"
               style={{ width: '100%' }}
@@ -210,7 +210,7 @@ export default function AxiomsPane({ spec, ontologyId, onSaved }: { spec: Spec |
               data-testid="axiom-targets-select"
             />
           </div>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
             语义提示：互斥=两类无共同实例（推理器可检出不一致）；等价=两类同延。保存即触发校验（悬空引用拒绝）。
           </Typography.Text>
         </Space>

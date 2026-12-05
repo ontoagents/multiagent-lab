@@ -225,7 +225,7 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
       {ontoId && masterySummary && (
         <div style={{ marginBottom: 12 }}>
           <Space size={14} align="center">
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>概念掌握度（均分）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>概念掌握度（均分）</Typography.Text>
             <Progress percent={Math.round(masterySummary.avg * 100)} style={{ width: 200, margin: 0 }} size="small" />
             <Tag color={masterySummary.weak > 0 ? 'gold' : 'green'} style={{ margin: 0 }}>
               {masterySummary.weak > 0 ? `${masterySummary.weak} 个薄弱概念（<0.5）` : '无薄弱概念'}
@@ -234,7 +234,7 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
           {mastery && mastery.length > 0 && (
             <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {mastery.slice(0, 12).map((m) => (
-                <Tag key={m.concept_name} color={m.score >= 0.8 ? 'green' : m.score >= 0.5 ? 'gold' : 'red'} style={{ margin: 0, fontSize: 11 }}>
+                <Tag key={m.concept_name} color={m.score >= 0.8 ? 'green' : m.score >= 0.5 ? 'gold' : 'red'} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>
                   {m.concept_name} {m.score.toFixed(2)}（{m.correct_count}/{m.asked_count}）
                 </Tag>
               ))}
@@ -245,7 +245,7 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
 
       {ontoId && (
         <div style={{ marginBottom: 12 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>掌握度子图（绿 ≥0.8 / 金 ≥0.5 / 红 &lt;0.5 / 灰=从未考察；薄弱与未考察概念下一轮出题优先）</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>掌握度子图（绿 ≥0.8 / 金 ≥0.5 / 红 &lt;0.5 / 灰=从未考察；薄弱与未考察概念下一轮出题优先）</Typography.Text>
           <div style={{ marginTop: 6 }}>
             <MasteryGraph key={ontoId} ontoId={ontoId} refreshKey={graphKey} />
           </div>
@@ -258,7 +258,7 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
             type="text"
             size="small"
             icon={<HistoryOutlined />}
-            style={{ color: 'var(--c-text-secondary, #8a8fa3)', paddingInline: 4 }}
+            style={{ color: 'var(--c-text-secondary)', paddingInline: 4 }}
             onClick={() => {
               const next = !showAttempts
               setShowAttempts(next)
@@ -270,16 +270,16 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
           {showAttempts && (
             <div style={{ marginTop: 6 }}>
               {attempts && attempts.length === 0 && (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>暂无批改记录（提交作答后此处留档可回溯）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>暂无批改记录（提交作答后此处留档可回溯）</Typography.Text>
               )}
               {(attempts ?? []).map((a) => (
-                <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0', borderBottom: '1px dashed var(--c-border, #eef0f6)' }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{(a.created_at || '').replace('T', ' ').slice(0, 16)}</Typography.Text>
-                  <Tag color={VERDICT_COLOR[a.verdict] ?? 'default'} style={{ margin: 0, fontSize: 11 }}>{VERDICT_TEXT[a.verdict] ?? a.verdict} · {(a.score * 100).toFixed(0)}</Tag>
-                  <Typography.Text style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0', borderBottom: '1px dashed var(--c-border)' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap' }}>{(a.created_at || '').replace('T', ' ').slice(0, 16)}</Typography.Text>
+                  <Tag color={VERDICT_COLOR[a.verdict] ?? 'default'} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{VERDICT_TEXT[a.verdict] ?? a.verdict} · {(a.score * 100).toFixed(0)}</Tag>
+                  <Typography.Text style={{ fontSize: 'var(--fs-caption)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {(a.question || a.quiz_item_id).slice(0, 40)} → {a.answer || '（空）'}
                   </Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>{TYPE_TEXT[a.question_type] ?? a.question_type}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{TYPE_TEXT[a.question_type] ?? a.question_type}</Typography.Text>
                 </div>
               ))}
             </div>
@@ -303,17 +303,17 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
             title={
               <span>
                 {/* REQ-545/M352：预检徽标（可答=绿/存疑=金/未预检不显——运行平面不可达时如实无标） */}
-                {q.coverage_verdict === 'answerable' && <Tag color="green" style={{ marginInlineEnd: 6, fontSize: 11 }}>可答</Tag>}
-                {q.coverage_verdict === 'not_answerable' && <Tag color="gold" style={{ marginInlineEnd: 6, fontSize: 11 }}>存疑</Tag>}
+                {q.coverage_verdict === 'answerable' && <Tag color="green" style={{ marginInlineEnd: 6, fontSize: 'var(--fs-caption)' }}>可答</Tag>}
+                {q.coverage_verdict === 'not_answerable' && <Tag color="gold" style={{ marginInlineEnd: 6, fontSize: 'var(--fs-caption)' }}>存疑</Tag>}
                 {q.question}
               </span>
             }
           >
             <div style={{ marginBottom: 8 }}>
               {(q.concept_names ?? []).map((c) => (
-                <Tag key={c} style={{ margin: '0 6px 0 0', fontSize: 11 }}>{c}</Tag>
+                <Tag key={c} style={{ margin: '0 6px 0 0', fontSize: 'var(--fs-caption)' }}>{c}</Tag>
               ))}
-              <Tag style={{ margin: 0, fontSize: 11 }} color="default">{q.difficulty === 'applied' ? '应用' : '基础'} · {TYPE_TEXT[q.question_type ?? 'short_answer']}</Tag>
+              <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }} color="default">{q.difficulty === 'applied' ? '应用' : '基础'} · {TYPE_TEXT[q.question_type ?? 'short_answer']}</Tag>
             </div>
             {objective ? (
               <Radio.Group
@@ -340,14 +340,14 @@ export default function QuizPane({ ontologies }: { ontologies: Ontology[] }) {
               {g && (
                 <>
                   <Tag color={VERDICT_COLOR[g.verdict]} style={{ margin: 0 }}>{VERDICT_TEXT[g.verdict]} · {(g.score * 100).toFixed(0)} 分</Tag>
-                  <Typography.Text style={{ fontSize: 13 }}>{g.feedback}</Typography.Text>
+                  <Typography.Text style={{ fontSize: 'var(--fs-body)' }}>{g.feedback}</Typography.Text>
                 </>
               )}
             </Space>
             {revealed[q.id] && (
-              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--c-bg-soft, #f6f7fb)', borderRadius: 6 }}>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>参考答案</Typography.Text>
-                <div className="chat-md" style={{ fontSize: 13, lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>{q.answer}</div>
+              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--c-bg-soft)', borderRadius: 6 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>参考答案</Typography.Text>
+                <div className="chat-md" style={{ fontSize: 'var(--fs-body)', lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>{q.answer}</div>
               </div>
             )}
           </Card>
