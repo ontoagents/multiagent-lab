@@ -13,7 +13,7 @@ import (
 // Memory 工程记忆行（status: candidate|accepted|rejected）。
 type Memory struct {
 	ID                   string `json:"id"`
-	EngineeringID        string `json:"workspace_id"`
+	EngineeringID        string `json:"engineering_id"` // REQ-638-cf06 T3：wire 键切换
 	Content              string `json:"content"`
 	SourceConversationID string `json:"source_conversation_id"` // 行级溯源：来源会话（空=手工录入）
 	SourceMessageID      string `json:"source_message_id"`      // 行级溯源：来源消息（空=手工录入/整轮汇总）

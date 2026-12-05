@@ -163,7 +163,7 @@ func (s *Store) CreateConversation(c *Conversation) (*Conversation, error) {
 	// REQ-548/M355：project_id/engineering_id 互斥校验（应用层补位——scope CHECK 不动 SQLite 无法
 	// ALTER 实测坐实；本函数为唯一写入口，单点守卫覆盖）
 	if c.ProjectID != nil && *c.ProjectID != "" && c.EngineeringID != nil && *c.EngineeringID != "" {
-		return nil, &HTTPError{Status: 400, Msg: "project_id and workspace_id are mutually exclusive"}
+		return nil, &HTTPError{Status: 400, Msg: "project_id and engineering_id are mutually exclusive"}
 	}
 	if c.Title == "" {
 		c.Title = "新对话"

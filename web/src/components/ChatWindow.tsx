@@ -25,7 +25,7 @@ import type {
   ModelConnection,
   Project,
   RuntimeProfile,
-  Workspace,
+  Engineering,
 } from '../api/types'
 import { useUI } from '../store/ui'
 import KBContentModal from './KBContentModal'
@@ -148,19 +148,19 @@ export default function ChatWindow({
   conversation,
   agents,
   projects,
-  workspaces,
+  engineerings,
   onConversationUpdated,
   onToggleSidePanel,
-  onFocusWorkspaceMemory,
+  onFocusEngineeringMemory,
   initialDraft,
 }: {
   conversation: Conversation
   agents: Agent[]
   projects: Project[]
-  /** REQ-577/M392：工作区清单（直挂对话头部徽标解析工作区名；页面层已拉取传入） */
-  workspaces?: Workspace[]
-  /** REQ-579/M394：流尾记忆候选行动信号点击——直达工作区侧板记忆视图（focus 协议扩展） */
-  onFocusWorkspaceMemory?: () => void
+  /** REQ-577/M392：工程清单（直挂对话头部徽标解析工程名；页面层已拉取传入） */
+  engineerings?: Engineering[]
+  /** REQ-579/M394：流尾记忆候选行动信号点击——直达工程侧板记忆视图（focus 协议扩展） */
+  onFocusEngineeringMemory?: () => void
   onConversationUpdated: () => void
   /** REQ-336：侧板开合（⋮会话设置「智能体配置」入口复用；由页面持有状态与面板） */
   onToggleSidePanel?: () => void
@@ -1248,10 +1248,10 @@ export default function ChatWindow({
                 <RunMetaLine
                   summary={it.summary}
                   onSaveNotebook={
-                    conversation.workspace_id && workspaces?.length
+                    conversation.engineering_id && engineerings?.length
                       ? (f) => {
-                          const w = workspaces.find((x) => x.id === conversation.workspace_id)
-                          if (w) setNbSaveTarget({ workspace: w, file: f })
+                          const w = engineerings.find((x) => x.id === conversation.engineering_id)
+                          if (w) setNbSaveTarget({ engineering: w, file: f })
                         }
                       : undefined
                   }
@@ -1393,20 +1393,20 @@ export default function ChatWindow({
   const [iterStat, setIterStat] = useState<{ k: number; n: number | null } | null>(null)
   // REQ-579/M394：本轮记忆候选数——REST 兜底拉取（不依赖实时事件）+SSE candidates 增量+终态刷新
   const [memCandCount, setMemCandCount] = useState(0)
-  // REQ-586/M401：直挂产物存笔记本（工作区直挂模式 SaveToNotebookModal）
-  const [nbSaveTarget, setNbSaveTarget] = useState<{ workspace: Workspace; file: { name: string; path?: string; size?: number } } | null>(null)
-  const wsIdForMem = conversation.workspace_id
+  // REQ-586/M401：直挂产物存笔记本（工程直挂模式 SaveToNotebookModal）
+  const [nbSaveTarget, setNbSaveTarget] = useState<{ engineering: Engineering; file: { name: string; path?: string; size?: number } } | null>(null)
+  const engIdForMem = conversation.engineering_id
   useEffect(() => {
-    if (!wsIdForMem) return
+    if (!engIdForMem) return
     let live = true
-    const pull = () => api.listMemories(wsIdForMem, 'candidate').then((r) => { if (live) setMemCandCount((r ?? []).length) }).catch(() => {})
+    const pull = () => api.listMemories(engIdForMem, 'candidate').then((r) => { if (live) setMemCandCount((r ?? []).length) }).catch(() => {})
     pull()
     window.addEventListener('ws-memory-refresh', pull)
     return () => {
       live = false
       window.removeEventListener('ws-memory-refresh', pull)
     }
-  }, [conversation.id, wsIdForMem])
+  }, [conversation.id, engIdForMem])
   const handleRunEvent = ({ event, data }: { event: string; data: any }) => {
     const payload = data?.data ?? {}
     if (event === 'run.interrupted') {
@@ -1866,9 +1866,9 @@ export default function ChatWindow({
           <>
             <Typography.Text strong className="subject">{agent ? agent.name : '对话'}</Typography.Text>
             {/* REQ-577/M392：直挂对话归属徽标（灰字轻量——只表归属不断言当前值即继承值） */}
-            {conversation.workspace_id && (
+            {conversation.engineering_id && (
               <Tag style={{ color: 'var(--c-ink-3)', fontSize: 11 }} data-testid="ws-badge">
-                ▦ 工作区《{workspaces?.find((w) => w.id === conversation.workspace_id)?.name ?? conversation.workspace_id}》
+                ▦ 工程《{engineerings?.find((w) => w.id === conversation.engineering_id)?.name ?? conversation.engineering_id}》
               </Tag>
             )}
           </>
@@ -1903,7 +1903,7 @@ export default function ChatWindow({
               companionOntos={companionOntos}
               isProjectScope={isProjectScope}
               project={project}
-              workspaces={workspaces}
+              engineerings={engineerings}
               subjectName={subjectName}
               onToggleSidePanel={onToggleSidePanel}
               onClose={() => setConvSetOpen(false)}
@@ -2082,14 +2082,14 @@ export default function ChatWindow({
         )}
         {/* REQ-483③：悬浮「停止生成」与「工作中」胶囊退役——计时行入流（listItems 尾）、停止由 Sender 加载态内建钮承接 */}
         {/* REQ-579/M394：流尾记忆候选行动信号（灰字行——点击直达侧板记忆视图；无候选零打扰） */}
-        {memCandCount > 0 && onFocusWorkspaceMemory && (
+        {memCandCount > 0 && onFocusEngineeringMemory && (
           <div style={{ padding: '2px 4px' }} data-testid="mem-cand-row">
             <Button
               type="text"
               size="small"
               style={{ color: 'var(--c-ink-3)', paddingInline: 4, fontSize: 12 }}
               icon={<span aria-hidden>🧠</span>}
-              onClick={onFocusWorkspaceMemory}
+              onClick={onFocusEngineeringMemory}
             >
               本轮抽取 {memCandCount} 条记忆候选 · 待确认——点击前往侧板记忆视图
             </Button>
@@ -2325,10 +2325,10 @@ export default function ChatWindow({
         />
       )}
       <DelegatePanel conversationId={conversation.id} open={delegatesOpen} onClose={() => setDelegatesOpen(false)} />
-      {/* REQ-586/M401：直挂产物「存笔记本」（工作区直挂模式——按 workspace_id 解析绑定；未绑定引导前往绑定入口） */}
+      {/* REQ-586/M401：直挂产物「存笔记本」（工程直挂模式——按 engineering_id 解析绑定；未绑定引导前往绑定入口） */}
       {nbSaveTarget && (
         <SaveToNotebookModal
-          workspace={nbSaveTarget.workspace}
+          engineering={nbSaveTarget.engineering}
           file={nbSaveTarget.file}
           onClose={() => setNbSaveTarget(null)}
         />

@@ -86,10 +86,11 @@ func TestMigration095RenamesWorkspaceToEngineering(t *testing.T) {
 		t.Fatalf("旧表/旧索引应已更名: 残留 %s 个", got)
 	}
 
-	// ② 存量数据零丢失，归属列已换名
+	// ② 存量数据零丢失，归属列已换名（直挂会话的归属随后被 096 回落置空——见
+	// TestMigration096FallsBackDirectConversations；此处断言其最终态）
 	for _, c := range []struct{ name, q, want string }{
 		{"工程行", `SELECT name FROM engineering WHERE id='ws1'`, "旧工作区"},
-		{"直挂会话归属", `SELECT engineering_id FROM conversation WHERE id='c_dir'`, "ws1"},
+		{"直挂会话回落（迁移 096）", `SELECT COUNT(*) FROM conversation WHERE id='c_dir' AND engineering_id IS NULL`, "1"},
 		{"项目归属", `SELECT engineering_id FROM project WHERE id='pj1'`, "ws1"},
 		{"笔记本绑定", `SELECT engineering_id FROM notebook WHERE id='nb1'`, "ws1"},
 		{"记忆作用域", `SELECT engineering_id FROM memory WHERE id='m1'`, "ws1"},

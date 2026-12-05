@@ -1,15 +1,15 @@
 import { create } from 'zustand'
 import { toast } from '../lib/antd'
 
-export type PageKey = 'agents' | 'projects' | 'workspaces' | 'ontology' | 'knowledge' | 'skills' | 'reference' | 'settings'
+export type PageKey = 'agents' | 'projects' | 'engineerings' | 'ontology' | 'knowledge' | 'skills' | 'reference' | 'settings'
 
 /** PageKey ↔ URL path 双向映射（刷新/前进后退保持当前页面） */
 const PAGE_PATHS: Record<PageKey, string> = {
   agents: '/',
   projects: '/projects',
-  // REQ-613-b6cc/M421-b6cc 工作区独立模块路由（121 号 R1①：/workspaces 新增）；R1② 起 /projects
-  //   语义归位纯项目页（页签退役，REQ-614-9fb4/M422-9fb4）
-  workspaces: '/workspaces',
+  // REQ-613-b6cc/M421-b6cc 独立模块路由（121 号 R1①）；REQ-638-cf06/M446-cf06 起
+  //   模块更名「工程」，路由 /workspaces→/engineerings（旧路径在 pageFromPath 兼容回落）
+  engineerings: '/engineerings',
   ontology: '/ontology',
   knowledge: '/knowledge',
   skills: '/skills',
@@ -20,6 +20,8 @@ function pageFromPath(pathname: string): PageKey {
   const p = pathname.replace(/\/+$/, '') || '/'
   // D-O15：原 Semantica 独立栏（/semantica）并入本体模块第五栏「消费与审计」，旧链接回落本体页
   if (p === '/semantica') return 'ontology'
+  // REQ-638-cf06/M446-cf06：旧工作区路由回落工程页（模块更名，旧链接/书签不断）
+  if (p === '/workspaces') return 'engineerings'
   const hit = (Object.entries(PAGE_PATHS) as [PageKey, string][]).find(([, v]) => v === p)
   return hit ? hit[0] : 'agents' // 未知路径回落首页
 }

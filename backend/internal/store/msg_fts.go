@@ -45,7 +45,7 @@ type MsgFTSHit struct {
 	Content        string  `json:"content"` // 全文（前端截摘要）
 	Score          float64 `json:"score"`
 	Scope          string  `json:"scope"`        // agent|project（会话归属判据）
-	EngineeringID  *string `json:"workspace_id"` // 直挂会话归属工程
+	EngineeringID  *string `json:"engineering_id"` // 直挂会话归属工程（REQ-638-cf06 T3 wire 键切换）
 	ProjectID      *string `json:"project_id"`   // 项目会话归属项目
 }
 

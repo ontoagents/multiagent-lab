@@ -266,8 +266,9 @@ func (s *Server) deleteAgent(w http.ResponseWriter, r *http.Request) {
 // ---- Projects ----
 
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
-	// REQ-550/M357：workspace_id 过滤参（工程侧板 projects 视图按归属列项目；缺省=全量不变）
-	if engID := r.URL.Query().Get("workspace_id"); engID != "" {
+	// REQ-550/M357：engineering_id 过滤参（正名，REQ-638-cf06 T3 自 workspace_id 切换；旧键输入别名至 T6。
+// 工程侧板 projects 视图按归属列项目；缺省=全量不变）
+	if engID := queryAlias(r.URL.Query(), "engineering_id", "workspace_id"); engID != "" {
 		ps, err := s.Store.ListProjectsByEngineering(engID)
 		if err != nil {
 			writeErr(w, err)
@@ -292,7 +293,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	var p store.Project
-	if err := decodeJSON(r, &p); err != nil {
+	if err := decodeJSONAlias(r, &p, wsKeyAlias); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -328,7 +329,7 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 	var p store.Project
-	if err := decodeJSON(r, &p); err != nil {
+	if err := decodeJSONAlias(r, &p, wsKeyAlias); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -351,13 +352,13 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 }
 
 // setProjectEngineering REQ-550/M357：归属/解除项目到工程（PUT /api/projects/{id}/engineering，
-// body {workspace_id}，空=解除）。归属变更是显式动作，不并入整行 PUT（UpdateProject SQL 不写
-// workspace_id 列——防整行保存误清归属）。
+// body {engineering_id}，空=解除；旧键 workspace_id 输入别名至 T6）。归属变更是显式动作，不并入整行
+// PUT（UpdateProject SQL 不写 engineering_id 列——防整行保存误清归属）。
 func (s *Server) setProjectEngineering(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		EngineeringID string `json:"workspace_id"`
+		EngineeringID string `json:"engineering_id"`
 	}
-	if err := decodeJSON(r, &body); err != nil {
+	if err := decodeJSONAlias(r, &body, map[string]string{"workspace_id": "engineering_id"}); err != nil {
 		writeErr(w, err)
 		return
 	}

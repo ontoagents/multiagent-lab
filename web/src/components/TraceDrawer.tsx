@@ -730,11 +730,11 @@ function RunBlock({
         {(() => {
           const started = run.allEvents.find((e) => e.type === 'run.started')
           const d = typeof started?.data === 'string' ? JSON.parse(started.data || '{}') : (started?.data ?? {})
-          const wsd = d.workspace_defaults
-          return wsd?.workspace_id ? (
-            <Tooltip title="创建时继承来源的运行审计信号（库/方案默认值写时复制自该工作区）">
+          const wsd = d.engineering_defaults // REQ-638-cf06 T3：事件键随 wire 键切换
+          return wsd?.engineering_id ? (
+            <Tooltip title="创建时继承来源的运行审计信号（库/方案默认值写时复制自该工程）">
               <Tag style={{ margin: 0, fontSize: 10 }} data-testid={`ws-inherit-${run.runId}`}>
-                ▦ 继承自工作区《{wsd.workspace_name ?? wsd.workspace_id}》
+                ▦ 继承自工程《{wsd.engineering_name ?? wsd.engineering_id}》
               </Tag>
             </Tooltip>
           ) : null

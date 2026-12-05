@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons'
 import { useEffect, useState } from 'react'
 import { readTheme, THEME_EVENT, toggleTheme } from '../lib/theme'
+import { api } from '../api/client'
 import { useUI, type PageKey } from '../store/ui'
 
 // ---------------------------------------------------------------------------
@@ -36,16 +37,58 @@ const PAGES: { key: PageKey; label: string; icon: ReactNode }[] = [
   //   「项目」恢复独立导航（label/图标回 REQ-597 前形态——ProjectOutlined；key/route 语义归位），
   //   执行容器（平铺树/项目会话/协作模板/Git 文件）完整体验回归项目模块。
   { key: 'projects', label: '项目', icon: <ProjectOutlined /> },
-  // REQ-613-b6cc/M421-b6cc 工作区独立模块导航项（121 号 R1①：key=workspaces，路由 /workspaces，
-  //   ▦ 容器图标语言与树/头部一致）——领域容器（场景默认值/直挂对话/笔记本/记忆/名下项目）完整体验。
-  //   REQ-597「导航恒落工作区」宿主反转口径退役：两模块分立、互链表达包含（121 号 §4.1）。
-  { key: 'workspaces', label: '工作区', icon: <AppstoreOutlined /> }, // REQ-618-36a1/M426-36a1：Home→Appstore（四格场景矩阵=工作台隐喻，与 ProjectOutlined=项目区分；⌂ house 语义退役）
+  // REQ-613-b6cc/M421-b6cc 独立模块导航项（121 号 R1①）；REQ-638-cf06/M446-cf06 更名「工程」
+  //   （key=engineerings，路由 /engineerings；▦ 图标语言保留）——任务板＋场景默认值＋笔记本/记忆。
+  { key: 'engineerings', label: '工程', icon: <AppstoreOutlined /> }, // REQ-618-36a1/M426-36a1：Appstore（四格场景矩阵=工作台隐喻，与 ProjectOutlined=项目区分）
   { key: 'ontology', label: '本体', icon: <ApartmentOutlined /> },
   { key: 'knowledge', label: '知识库', icon: <DatabaseOutlined /> },
   { key: 'skills', label: '技能', icon: <ThunderboltOutlined /> },
 ]
 
 const COLLAPSE_KEY = 'eino.globalnav.collapsed'
+
+/**
+ * REQ-638-cf06/M446-cf06「等你」聚合入口（124 号 §4.5：侧栏常驻总数，入口不放设置页）：
+ * 各工程 task_waiting_count 求和（GET /api/engineerings 计数尾列，15s 轻轮询——单用户开销可忽略；
+ * dataVersion 变化即拉——任务确认/取消后即时消减）。点击进入工程页并套 status=waiting 筛选
+ * （eino.eng.waiting=1 由 EngineeringPage 消费）。总数为 0 不渲染（不占导航位）。
+ */
+function WaitingEntry({ collapsed }: { collapsed: boolean }) {
+  const { setPage, dataVersion } = useUI()
+  const [total, setTotal] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const load = () => api.listEngineerings().then((ws) => {
+      if (alive) setTotal((ws ?? []).reduce((n, w) => n + (w.task_waiting_count ?? 0), 0))
+    }).catch(() => {})
+    load()
+    const t = setInterval(load, 15000)
+    return () => { alive = false; clearInterval(t) }
+  }, [dataVersion])
+  if (total <= 0) return null
+  const go = () => {
+    try { sessionStorage.setItem('eino.eng.waiting', '1') } catch { /* 静默 */ }
+    setPage('engineerings')
+    window.dispatchEvent(new CustomEvent('eino:goto.engineering'))
+  }
+  const btn = (
+    <button
+      type="button"
+      className="gn-item"
+      aria-label={`等你处理的任务 ${total} 个`}
+      data-testid="eng-waiting-entry"
+      onClick={go}
+    >
+      <span className="gn-item-icon" style={{ position: 'relative' }}>
+        ⏳
+        {!collapsed && (
+          <span style={{ marginLeft: 6, fontSize: 11, color: '#faad14', fontWeight: 600 }}>{total} 等你</span>
+        )}
+      </span>
+    </button>
+  )
+  return collapsed ? <Tooltip title={`等你处理的任务 ${total} 个`} placement="right">{btn}</Tooltip> : btn
+}
 
 /** 品牌标记（多智能体联结点，内联 SVG 非 emoji；TopNav 同源迁入） */
 function BrandMark() {
@@ -165,6 +208,8 @@ export default function GlobalNav() {
       </nav>
 
       <div className="gn-foot">
+        {/* REQ-638-cf06「等你」聚合入口（总数>0 才出现；点击进工程页并套 waiting 筛选） */}
+        <WaitingEntry collapsed={collapsed} />
         <ThemeToggle collapsed={collapsed} />
         {/* 界面瘦身：平台知识（低频阅读入口）自主导航组移入底部工具区，设置上方同组；
             Tooltip/aria 语义沿原导航项不变（收起态 Tooltip 右置、data-page/aria-current 保留） */}

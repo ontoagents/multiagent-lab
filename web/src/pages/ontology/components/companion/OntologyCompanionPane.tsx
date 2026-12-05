@@ -59,7 +59,8 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
     setMetaLoading(true)
     Promise.all([
       companionApi.listOntologyAgents(ontologyId).catch(() => [] as Agent[]),
-      api.listConversations({ scope: 'agent' }).catch(() => []),
+      // REQ-638-cf06：伴生统计需全量（任务会话默认剔除）
+      api.listConversations({ scope: 'agent', include_task_bound: true }).catch(() => []),
       api.listConversations({ scope: 'project' }).catch(() => []),
     ])
       .then(([ags, agentConvs, projectConvs]) => {

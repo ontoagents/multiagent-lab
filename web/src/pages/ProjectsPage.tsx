@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Breadcrumb, Button, Dropdown, Splitter, Typography } from 'antd'
 import { DownOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Conversation, Project, Workspace } from '../api/types'
+import type { Agent, Conversation, Project, Engineering } from '../api/types'
 import { useUI } from '../store/ui'
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember } from '../lib/layout'
 import { pushRecent } from '../lib/recent' // REQ-616-aa64/M424-aa64 A7（121 号 R3）
@@ -15,9 +15,9 @@ import DevTeamTemplate from '../components/DevTeamTemplate'
 
 /**
  * 项目模块（REQ-614-9fb4/M422-9fb4 双模块分立 R1②，121 号 §4.1：REQ-597 页签结构退役，
- * 模块体=加工作区前的项目体验归位）：
- * 左栏为项目折叠列表（每节点常驻「＋新对话」「⚙配置」；已归属项目行「⌂ 工作区《X》」chip 互链跳
- * 工作区模块），右侧为与智能体视图一致的对话窗口；协作模板入口与模板弹窗原位保留（不迁移）。
+ * 模块体=加工程前的项目体验归位）：
+ * 左栏为项目折叠列表（每节点常驻「＋新对话」「⚙配置」；已归属项目行「⌂ 工程《X》」chip 互链跳
+ * 工程模块），右侧为与智能体视图一致的对话窗口；协作模板入口与模板弹窗原位保留（不迁移）。
  * REQ-103：项目配置改为右侧边栏配置视图（原 ProjectModal 编辑表单迁入）；ProjectModal 仅用于新建。
  * 深链（121 号 §5.2 重排后）：eino.focus.project→本模块选中项目+开侧板（eino:goto.project 事件+
  * 挂载消费双入口）；eino.focus.conv（scope=project）→本模块打开该会话（分流基座 lib/deepLink）。
@@ -28,8 +28,8 @@ export default function ProjectsPage() {
   const [agents, setAgents] = useState<Agent[]>([])
   const [loadErr, setLoadErr] = useState<string | null>(null) // REQ-515/M322 三态收口
   const [convs, setConvs] = useState<Conversation[]>([])
-  // 归属 chip 名称解析（REQ-614-9fb4 R1②：⌂ 工作区《X》chip——清单拉取失败静默=chip 回落显 id）
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
+  // 归属 chip 名称解析（REQ-614-9fb4 R1②：⌂ 工程《X》chip——清单拉取失败静默=chip 回落显 id）
+  const [workspaces, setEngineerings] = useState<Engineering[]>([])
   // REQ-536/M390 现场恢复：选中项目进 sessionStorage（eino.project.active）
   const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
     try {
@@ -45,7 +45,7 @@ export default function ProjectsPage() {
     } catch {}
   }, [activeProjectId])
   // REQ-580/M395：项目侧深链（eino.focus.project）——选中该项目+开侧板+config 视图（SaveToNotebook
-  // 未归属分支/工作区总览名下项目卡直达）。REQ-614-9fb4 R1② 重排：事件键 eino:goto.projtab.project
+  // 未归属分支/工程总览名下项目卡直达）。REQ-614-9fb4 R1② 重排：事件键 eino:goto.projtab.project
   // 退役改 eino:goto.project（页签语义退役）；并补挂载消费——跨模块导航（setPage('projects')）后本组件
   // 重新挂载、事件派发发生在挂载前收不到，键由挂载消费承接（121 号 §5.2）。
   // 删键时机=命中才删（AgentsPage 协议）：跨模块挂载首轮 projects 尚未载入，未命中即删会丢键。
@@ -118,7 +118,7 @@ export default function ProjectsPage() {
     api.listAgents().then(setAgents).catch(() => setAgents([]))
     api.listConversations().then(setConvs).catch(() => setConvs([]))
     // REQ-614-9fb4 R1②：归属 chip 名称解析清单（全量；失败静默=chip 回落显 id）
-    api.listWorkspaces().then(setWorkspaces).catch(() => setWorkspaces([]))
+    api.listEngineerings().then(setEngineerings).catch(() => setEngineerings([]))
   }
 
   useEffect(reload, [dataVersion])
@@ -151,15 +151,15 @@ export default function ProjectsPage() {
     setPanelView('config')
   }
 
-  /** REQ-614-9fb4 R1②：项目行「⌂ 工作区《X》」chip → 工作区模块并选中该工作区（121 号 §4.1 互链）。
-   *  跨模块导航：写 focus.workspace 键后 setPage（WorkspacePage 挂载消费选中+开侧板绑定入口）；
+  /** REQ-614-9fb4 R1②：项目行「⌂ 工程《X》」chip → 工程模块并选中该工程（121 号 §4.1 互链）。
+   *  跨模块导航：写 focus.workspace 键后 setPage（EngineeringPage 挂载消费选中+开侧板绑定入口）；
    *  事件同批派发（同模块常驻场景由响应式监听承接——虽本 chip 恒跨模块，协议对称保留）。 */
-  const openWorkspaceInWorkspaceModule = (wsId: string) => {
+  const openEngineeringInEngineeringModule = (wsId: string) => {
     try {
-      sessionStorage.setItem('eino.focus.workspace', wsId)
+      sessionStorage.setItem('eino.focus.engineering', wsId)
     } catch { /* 配额满静默（沿 REQ-509 口径） */ }
-    useUI.getState().setPage('workspaces')
-    window.dispatchEvent(new CustomEvent('eino:goto.workspace'))
+    useUI.getState().setPage('engineerings')
+    window.dispatchEvent(new CustomEvent('eino:goto.engineering'))
   }
 
   const onProjectCreated = (id: string) => {
@@ -183,7 +183,7 @@ export default function ProjectsPage() {
           mode="project"
           agents={[]}
           projects={projects}
-          workspaces={workspaces}
+          engineerings={workspaces}
           conversations={convs}
           activeAgentId={null}
           activeProjectId={activeProjectId}
@@ -194,14 +194,14 @@ export default function ProjectsPage() {
           onNewConversation={newConversation}
           onConfigureAgent={() => {}}
           onConfigureProject={configureProject}
-          onOpenWorkspace={openWorkspaceInWorkspaceModule}
+          onOpenEngineering={openEngineeringInEngineeringModule}
           loadErr={loadErr}
           onRetry={reload}
         />
       </Splitter.Panel>
       <Splitter.Panel className="content-panel">
         {/* REQ-616-aa64/M424-aa64 A5（121 号 R3）：面包屑各模块内独立（分立语义——跨模块层级
-            不出现在同一面包屑；项目模块「项目 › 项目 P1 › 会话」+归属行 chip 跳工作区模块） */}
+            不出现在同一面包屑；项目模块「项目 › 项目 P1 › 会话」+归属行 chip 跳工程模块） */}
         <div style={{ padding: '8px 16px 0' }} data-testid="proj-breadcrumb">
           <Breadcrumb
             items={[
@@ -211,15 +211,15 @@ export default function ProjectsPage() {
                     title: (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         {activeProject.name}
-                        {activeProject.workspace_id && (
+                        {activeProject.engineering_id && (
                           <button
                             type="button"
                             className="proj-ws-chip"
                             data-testid="proj-breadcrumb-ws-chip"
-                            title={`已归属工作区「${workspaces.find((w) => w.id === activeProject.workspace_id)?.name ?? activeProject.workspace_id}」——点击到工作区模块查看`}
-                            onClick={() => openWorkspaceInWorkspaceModule(activeProject.workspace_id!)}
+                            title={`已归属工程「${workspaces.find((w) => w.id === activeProject.engineering_id)?.name ?? activeProject.engineering_id}」——点击到工程模块查看`}
+                            onClick={() => openEngineeringInEngineeringModule(activeProject.engineering_id!)}
                           >
-                            ⌂ 工作区《{workspaces.find((w) => w.id === activeProject.workspace_id)?.name ?? activeProject.workspace_id}》
+                            ⌂ 工程《{workspaces.find((w) => w.id === activeProject.engineering_id)?.name ?? activeProject.engineering_id}》
                           </button>
                         )}
                       </span>
@@ -240,7 +240,7 @@ export default function ProjectsPage() {
                 conversation={currentConv}
                 agents={agents}
                 projects={projects}
-                workspaces={workspaces}
+                engineerings={workspaces}
                 onConversationUpdated={reload}
                 onToggleSidePanel={() => setSidePanelOpen((o) => !o)}
               />

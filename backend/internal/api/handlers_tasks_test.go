@@ -167,16 +167,17 @@ func TestEngineeringRoutesAliasDualPath(t *testing.T) {
 		t.Fatalf("正名应读到别名的记忆: %d %v", code, got)
 	}
 
-	// ⑥ 项目归属子路由：正名与别名改的是同一列（载荷键 workspace_id 为过渡 wire 键）
+	// ⑥ 项目归属子路由：正名与别名改的是同一列（REQ-638-cf06 T3 wire 键切换：输出键 engineering_id，
+	// 旧键 workspace_id 仅输入别名——别名路径用旧键发送验证别名通道）
 	proj, err := srv.Store.CreateProject(&store.Project{Name: "团队"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/engineering", map[string]any{"workspace_id": e1}); code != 200 || obj(got)["workspace_id"] != e1 {
+	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/engineering", map[string]any{"engineering_id": e1}); code != 200 || obj(got)["engineering_id"] != e1 {
 		t.Fatalf("正名归属应 200: %d %v", code, got)
 	}
-	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/workspace", map[string]any{"workspace_id": e2}); code != 200 || obj(got)["workspace_id"] != e2 {
-		t.Fatalf("别名归属应 200: %d %v", code, got)
+	if code, _, got := do("PUT", "/api/projects/"+proj.ID+"/workspace", map[string]any{"workspace_id": e2}); code != 200 || obj(got)["engineering_id"] != e2 {
+		t.Fatalf("别名归属（旧键输入）应 200: %d %v", code, got)
 	}
 	if p, _ := srv.Store.GetProject(proj.ID); p.EngineeringID != e2 {
 		t.Fatalf("别名归属应落到同一列: %q", p.EngineeringID)

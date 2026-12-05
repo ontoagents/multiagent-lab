@@ -4,7 +4,7 @@ package api
 // 五端点：GET/POST /api/engineerings、GET/PUT/DELETE /api/engineerings/{id}。
 // 工程仅承载创建时默认值（KB 库/本体方案/默认智能体）与对话归属，M1 无运行期语义。
 // REQ-636-0ed0/M444-0ed0（124 号 §4.7 D18）：路径自 /api/workspaces 更名，正名与过渡别名在
-// registerEngineeringRoutes 同函数挂载。载荷里的 workspace_id 等前后端 wire 键随 T3 前端同批切换。
+// registerEngineeringRoutes 同函数挂载。wire 键已随 REQ-638-cf06 T3 切至 engineering_id（旧键仅输入别名，REQ-641 摘除）。
 
 import (
 	"net/http"

@@ -1274,7 +1274,7 @@ function QueryMountPane({ profile, profilesErr }: { profile: RuntimeProfile; pro
   useEffect(() => {
     let alive = true
     api
-      .listConversations()
+      .listConversations({ include_task_bound: true }) // REQ-638-cf06/D11：运行诊断需全量会话
       .then((cs) => {
         if (alive) setConvs(cs.filter((c) => c.runtime_profile_id === profile.id))
       })

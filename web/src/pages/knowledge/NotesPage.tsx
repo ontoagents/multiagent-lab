@@ -10,11 +10,11 @@ import EmptyGuide from '../../components/EmptyGuide'
 // ---------------------------------------------------------------------------
 // REQ-495/M304 笔记本 Notes（自产成果文档资产层——Q-23 定位「自产成果（沉淀）」载体）。
 // IA=知识库姊妹页签（三拍板①：外源/自产对仗，升格独立模块沿 REQ-180 先例留触发）；
-// 绑定=工作区一对多（三拍板②+Q-24 实体反转宿主端=REQ-548 workspace 实体）；
+// 绑定=工程一对多（三拍板②+Q-24 实体反转宿主端=REQ-548 workspace 实体）；
 // 源=MVP 两源（本地目录+git 本地克隆路径 pull+walk，mtime 触碰同步跳过未变页）；
 // KB 回流=引用语义（三拍板③：KB 登记笔记本为语料源、笔记本单源不拷贝，页触碰自动重索引——
 // 文档标题确定性前缀【笔记本】{pageID 前 8 位}）；编辑渲染沿 chat-md 同构。
-// 基底 2da4421（REQ-548 M1a workspace 实体先行——notebook.workspace_id 绑定零返工）。
+// 基底 2da4421（REQ-548 M1a workspace 实体先行——notebook.engineering_id 绑定零返工）。
 // ---------------------------------------------------------------------------
 
 export default function NotesPage({ createOpen, onCreate, onCreateClose }: { createOpen: boolean; onCreate: () => void; onCreateClose: () => void }) {
@@ -27,7 +27,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
   const [newName, setNewName] = useState('')
   const [newDesc, setNewDesc] = useState('')
   const [newWS, setNewWS] = useState<string | undefined>(undefined)
-  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([])
+  const [workspaces, setEngineerings] = useState<{ id: string; name: string }[]>([])
   const [syncPath, setSyncPath] = useState('')
   const [syncKind, setSyncKind] = useState<'local' | 'git'>('local')
   const [syncing, setSyncing] = useState(false)
@@ -37,8 +37,8 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
   const [busy, setBusy] = useState(false)
 
   const active = notebooks?.find((n) => n.id === activeId) ?? null
-  // REQ-617-87d8/M425-87d8 R4（121 号 §5.4-⑦）：「已绑工作区」不带名→带《X》——绑定名经
-  // listWorkspaces 映射（加载失败静默降级空清单，回落显 id——数据链路不确定处如实不臆造名）
+  // REQ-617-87d8/M425-87d8 R4（121 号 §5.4-⑦）：「已绑工程」不带名→带《X》——绑定名经
+  // listEngineerings 映射（加载失败静默降级空清单，回落显 id——数据链路不确定处如实不臆造名）
   const wsNameOf = (id: string) => workspaces.find((w) => w.id === id)?.name ?? id
 
   const loadNotebooks = () => {
@@ -51,7 +51,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
     api.listNotebookSources(id).then((rs) => setKbSources((rs ?? []).map((r) => r.kb_id))).catch(() => setKbSources([]))
   }
   useEffect(() => { loadNotebooks() }, [])
-  useEffect(() => { api.listWorkspaces().then((ws) => setWorkspaces(ws ?? [])).catch(() => setWorkspaces([])) }, [])
+  useEffect(() => { api.listEngineerings().then((ws) => setEngineerings(ws ?? [])).catch(() => setEngineerings([])) }, [])
   useEffect(() => { api.listKBs().then(setKbs).catch(() => setKbs([])) }, [])
   useEffect(() => { if (activeId) loadPages(activeId) }, [activeId])
 
@@ -65,7 +65,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
     if (!newName.trim()) { showToast('请输入名称', 'err'); return }
     setBusy(true)
     try {
-      const n = await api.createNotebook({ name: newName.trim(), description: newDesc.trim(), workspace_id: newWS || undefined })
+      const n = await api.createNotebook({ name: newName.trim(), description: newDesc.trim(), engineering_id: newWS || undefined })
       showToast('笔记本已创建')
       onCreateClose()
       setNewName(''); setNewDesc(''); setNewWS(undefined)
@@ -169,7 +169,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
                   <span className="side-item-name" title={n.name}>{n.name}</span>
                 </div>
                 <div className="side-item-meta">
-                  <span>{n.workspace_id ? `已绑工作区《${wsNameOf(n.workspace_id)}》` : '个人资产'}</span>
+                  <span>{n.engineering_id ? `已绑工程《${wsNameOf(n.engineering_id)}》` : '个人资产'}</span>
                   <span className="dot">·</span>
                   <span>{n.description || '未填写描述'}</span>
                 </div>
@@ -180,7 +180,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
             <EmptyGuide
               title="创建第一个笔记本"
               steps={[
-                '点击下方「＋ 新建笔记本」，可绑定工作区',
+                '点击下方「＋ 新建笔记本」，可绑定工程',
                 '写页面，或同步本地目录 / git 源',
                 '知识库登记引用回流，页触碰自动重索引',
               ]}
@@ -200,9 +200,9 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
               <div className="work-head-text">
                 <div className="work-head-title">
                   <Typography.Title level={4} style={{ margin: 0 }}>{active.name}</Typography.Title>
-                  {active.workspace_id && (
+                  {active.engineering_id && (
                     <Typography.Text type="secondary" style={{ fontSize: 13, fontWeight: 400, verticalAlign: 'middle' }}>
-                      已绑工作区《{wsNameOf(active.workspace_id)}》
+                      已绑工程《{wsNameOf(active.engineering_id)}》
                     </Typography.Text>
                   )}
                 </div>
@@ -293,7 +293,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
         )}
       </div>
 
-      {/* 新建笔记本弹窗（绑定工作区一对多——可空=个人资产；open 态由壳承载，页签行「新建笔记本」与空态引导两入口） */}
+      {/* 新建笔记本弹窗（绑定工程一对多——可空=个人资产；open 态由壳承载，页签行「新建笔记本」与空态引导两入口） */}
       <Modal
         open={createOpen}
         title="新建笔记本"
@@ -310,11 +310,11 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
             style={{ width: '100%' }}
             value={newWS}
             onChange={setNewWS}
-            placeholder="绑定工作区（可选——一对多；不绑=个人资产）"
+            placeholder="绑定工程（可选——一对多；不绑=个人资产）"
             options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
           />
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            绑定后该笔记本作为工作区成果输出端（M1a workspace 实体一对多）；引用回流：知识库可登记本笔记本为语料源（引用语义+触碰同步）。
+            绑定后该笔记本作为工程成果输出端（M1a workspace 实体一对多）；引用回流：知识库可登记本笔记本为语料源（引用语义+触碰同步）。
           </Typography.Text>
         </Space>
       </Modal>

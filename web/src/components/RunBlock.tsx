@@ -289,7 +289,7 @@ export function RunMetaLine({ summary, onSaveNotebook }: { summary: RunBlockSumm
               <span className="msg-meta-fname">{f.name || f.path}</span>
               {f.path && f.name && f.path !== f.name ? <span className="msg-meta-fpath">{f.path}</span> : null}
               {typeof f.size === 'number' && f.size > 0 ? <span className="msg-meta-fsize">{fmtSize(f.size)}</span> : null}
-              {/* REQ-586/M401：直挂产物「存笔记本」消费动作（SaveToNotebookModal 按 workspace_id 解析绑定） */}
+              {/* REQ-586/M401：直挂产物「存笔记本」消费动作（SaveToNotebookModal 按 engineering_id 解析绑定） */}
               {onSaveNotebook && (
                 <Button
                   size="small"

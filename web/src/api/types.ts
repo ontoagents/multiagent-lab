@@ -163,8 +163,8 @@ export interface Project {
   coordinator: string
   /** REQ-101：绑定的本地目录（绝对路径；空串 = 未绑定） */
   local_dir: string
-  /** REQ-550/M357 可选归属工作区（空 = 未归属；新会话经项目层转发工作区默认值） */
-  workspace_id?: string | null
+  /** REQ-550/M357 可选归属工程（空 = 未归属；新会话经项目层转发工程默认值；wire 键随 T3 切换） */
+  engineering_id?: string | null
   /** REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①，项目会话数）——工作区总览名下项目卡数据源 */
   conv_count?: number
   created_at: string
@@ -265,8 +265,9 @@ export interface Conversation {
   scope: 'agent' | 'project'
   agent_id: string | null
   project_id: string | null
-  /** REQ-548/M355 工作区归属（NULL=无归属存量行为不变；删工作区 SET NULL 回落智能体页） */
-  workspace_id?: string | null
+  /** REQ-548/M355 工程归属（REQ-638-cf06 T3 wire 键自 workspace_id 切换；NULL=无归属；删工程 SET NULL）。
+   *  非空且 scope=agent = 任务绑定会话（智能体页隐藏，D11） */
+  engineering_id?: string | null
   title: string
   kb_id: string | null
   enable_kb: boolean
@@ -795,8 +796,8 @@ export interface ImportReport {
 
 /** AI 草案结果（POST /api/ontologies/ai-draft） */
 export interface ExtractedCQ { cq: string; origin?: string }
-/** REQ-548/M355 工作区领域容器（Q-24 实体反转——前端绑定选择器消费） */
-export interface Workspace {
+/** REQ-548/M355 工程领域容器（REQ-636-0ed0 起 workspace 更名 engineering；wire 键随 REQ-638-cf06 T3 切换） */
+export interface Engineering {
   id: string
   name: string
   description: string
@@ -805,16 +806,85 @@ export interface Workspace {
   default_agent_id: string
   created_at: string
   updated_at: string
-  /** REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①，仅 GET /api/workspaces 列表行携带）：
-   *  树徽标「N 项目 · M 对话」与工作区总览数据源；conv_count=直挂 ∪ 归属项目会话 */
+  /** REQ-636-0ed0/M444-0ed0 任务计数尾列（顶层任务口径；树徽标「N 进行中 · M 等你」与侧栏等你总数数据源） */
+  task_active_count?: number
+  task_waiting_count?: number
+  /** 过渡计数键（前端 T3 已不消费，REQ-641 随后端过渡列一并摘除） */
   project_count?: number
   conv_count?: number
+}
+
+// ---- REQ-637-6740/M445-6740 任务实体与 REQ-638-cf06/M446-cf06 任务板前端 ----
+
+export type TaskStatus = 'todo' | 'in_progress' | 'waiting' | 'done' | 'cancelled'
+export type TaskWaitingKind = '' | 'question' | 'approval' | 'decision' | 'deliverable' | 'failed'
+
+/** 任务（一件事；124 号 §4.1） */
+export interface Task {
+  id: string
+  engineering_id: string
+  title: string
+  description: string
+  acceptance: string[]
+  status: TaskStatus
+  waiting_kind: TaskWaitingKind
+  assignee_type: 'agent' | 'project'
+  assignee_id: string
+  confirm_mode: 'manual' | 'auto'
+  work_dir: string
+  conversation_id: string
+  deliverable?: unknown
+  wake_count: number
+  position: number
+  created_at: string
+  updated_at: string
+  done_at?: string
+  cancelled_at?: string
+}
+
+/** 任务详情（GET /api/tasks/{id}）：任务字段＋绑定会话＋上下文回执 */
+export interface TaskDetailResp extends Task {
+  conversation: Conversation | null
+  context: {
+    engineering: Engineering | null
+    memory_scope: string
+    work_dir: string
+    work_dir_effective: string
+  }
+}
+
+/** 任务评论 / 状态记录 / 时间线条目 */
+export interface TaskComment {
+  id: string
+  task_id: string
+  content: string
+  run_id?: string
+  created_at: string
+}
+export interface TaskStatusLog {
+  id: string
+  task_id: string
+  from_status: string
+  to_status: string
+  waiting_kind: TaskWaitingKind
+  reason: string
+  run_id?: string
+  actor: string
+  created_at: string
+}
+export interface TaskTimelineItem {
+  kind: 'status' | 'comment'
+  id: string
+  created_at: string
+  run_id?: string
+  status?: TaskStatusLog
+  comment?: TaskComment
 }
 
 /** REQ-551/M358 工作区记忆（Q-23 衍生②转正载体——候选/已入/已否三态，行级溯源可审计） */
 export interface MemoryRec {
   id: string
-  workspace_id: string
+  engineering_id: string
   content: string
   source_conversation_id: string
   source_message_id: string
@@ -823,12 +893,12 @@ export interface MemoryRec {
   updated_at: string
 }
 
-/** REQ-495/M304 笔记本（自产成果文档资产层；workspace_id 绑定 REQ-548 workspace 实体一对多） */
+/** REQ-495/M304 笔记本（自产成果文档资产层；engineering_id 绑定工程实体一对多；wire 键随 T3 切换） */
 export interface Notebook {
   id: string
   name: string
   description: string
-  workspace_id?: string
+  engineering_id?: string
   created_at: string
   updated_at: string
 }

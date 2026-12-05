@@ -378,21 +378,13 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 	// 沿 effectiveApprovalPolicy 先例——仅归属项目的会话携带，对 audit 语义）
 	if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
 		if p, perr := s.Store.GetProject(*conv.ProjectID); perr == nil && p.EngineeringID != "" {
-			engData := map[string]any{"workspace_id": p.EngineeringID}
-			if eng, werr := s.Store.GetEngineering(p.EngineeringID); werr == nil {
-				engData["workspace_name"] = eng.Name
-			}
-			startData["workspace_defaults"] = engData
+			startData["engineering_defaults"] = engineeringDefaultsData(s.Store, p.EngineeringID)
 		}
 	}
-	// REQ-582/M397：直挂路径同发 workspace_defaults（workspace_id/name 同构——项目转发路径逐字节
+	// REQ-582/M397：直挂路径同发 engineering_defaults（键名随 REQ-638-cf06 T3 wire 键切换——项目转发路径逐字节
 	// 不变；审计面消「直挂会话创建时继承不可见」缺口，与 REQ-584 Trace chip 前端消费配对）
 	if engID := conv.EngineeringID; engID != nil && *engID != "" {
-		engData := map[string]any{"workspace_id": *engID}
-		if eng, werr := s.Store.GetEngineering(*engID); werr == nil {
-			engData["workspace_name"] = eng.Name
-		}
-		startData["workspace_defaults"] = engData
+		startData["engineering_defaults"] = engineeringDefaultsData(s.Store, *engID)
 	}
 	// REQ-291：运行配置审计——当轮生效的推理参数恒落（未设置不臆造数值，缺省=跟随后端协议默认，
 	// anthropic 通道温度钳 [0,1] 与 max_tokens 兜底见 modelbuild；协议级整形不在本键还原范围）
@@ -2021,6 +2013,16 @@ func (s *Service) emitAndRecord(_ context.Context, conv *store.Conversation, run
 	}
 }
 
+// engineeringDefaultsData REQ-582/M397 继承来源事件数据（REQ-638-cf06 T3 wire 键切换：
+// engineering_defaults.engineering_id/engineering_name；旧 workspace_* 键随 T3 摘除）。
+func engineeringDefaultsData(st *store.Store, engID string) map[string]any {
+	data := map[string]any{"engineering_id": engID}
+	if eng, err := st.GetEngineering(engID); err == nil {
+		data["engineering_name"] = eng.Name
+	}
+	return data
+}
+
 // AssembleSummary 供 API 返回 agent 概要信息（模型标签）。
 func (s *Service) AssembleSummary(ctx context.Context, agent *store.Agent) (string, error) {
 	rt, err := s.Assembler.Assemble(ctx, agent, &store.Conversation{})
@@ -2081,7 +2083,7 @@ func (s *Service) recallMemory(ctx context.Context, conv *store.Conversation, ag
 	for _, m := range mems {
 		b.WriteString("- " + m.Content + "\n")
 	}
-	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "workspace_id": engID, "count": len(mems)}), emit)
+	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "engineering_id": engID, "count": len(mems)}), emit)
 	return append(histMsgs, schema.SystemMessage(strings.TrimSpace(b.String())))
 }
 

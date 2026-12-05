@@ -70,7 +70,8 @@ func (s *Server) touchRemovePage(page *store.NotePage) {
 }
 
 func (s *Server) listNotebooks(w http.ResponseWriter, r *http.Request) {
-	ns, err := s.Store.ListNotebooks(r.URL.Query().Get("workspace_id"))
+	// REQ-638-cf06 T3：查询参正名 engineering_id，旧键 workspace_id 输入别名（REQ-641 摘除）
+	ns, err := s.Store.ListNotebooks(queryAlias(r.URL.Query(), "engineering_id", "workspace_id"))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -83,7 +84,7 @@ func (s *Server) listNotebooks(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) {
 	var n store.Notebook
-	if err := decodeJSON(r, &n); err != nil {
+	if err := decodeJSONAlias(r, &n, wsKeyAlias); err != nil { // REQ-638-cf06 T3：旧键输入别名
 		writeErr(w, err)
 		return
 	}
@@ -106,7 +107,7 @@ func (s *Server) getNotebook(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateNotebook(w http.ResponseWriter, r *http.Request) {
 	var n store.Notebook
-	if err := decodeJSON(r, &n); err != nil {
+	if err := decodeJSONAlias(r, &n, wsKeyAlias); err != nil { // REQ-638-cf06 T3：旧键输入别名
 		writeErr(w, err)
 		return
 	}

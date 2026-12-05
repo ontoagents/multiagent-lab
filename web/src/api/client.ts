@@ -13,7 +13,11 @@ import type {
   MemoryRec,
   Notebook,
   NotePage,
-  Workspace,
+  Engineering,
+  Task,
+  TaskComment,
+  TaskDetailResp,
+  TaskTimelineItem,
   AiDraftResult,
   BuildQualitySummary,
   QualityScoreRow,
@@ -161,6 +165,66 @@ async function reqSparql(url: string, query: string, accept?: string, nl?: strin
   return { raw: text, json }
 }
 
+// ---- REQ-637-6740/M445-6740 任务运行端点 ＋ REQ-638-cf06/M446-cf06 任务板（124 号 §5）----
+
+export const listTasks = (q: { engineering_id?: string; status?: string; q?: string; assignee_id?: string; top?: boolean } = {}) => {
+  const p = new URLSearchParams()
+  if (q.engineering_id) p.set('engineering_id', q.engineering_id)
+  if (q.status) p.set('status', q.status)
+  if (q.q) p.set('q', q.q)
+  if (q.assignee_id) p.set('assignee_id', q.assignee_id)
+  if (q.top === false) p.set('top', 'false')
+  const qs = p.toString()
+  return req<Task[]>(`/api/tasks${qs ? `?${qs}` : ''}`)
+}
+
+/** 建任务（start:true 即建即跑——返回 SSE 流需走 startTask，本方法仅用于不启动创建）。 */
+export const createTask = (body: Record<string, unknown>) =>
+  req<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
+
+export const getTask = (id: string) => req<TaskDetailResp>(`/api/tasks/${encodeURIComponent(id)}`)
+export const updateTask = (id: string, body: Record<string, unknown>) =>
+  req<Task>(`/api/tasks/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })
+export const deleteTask = (id: string) => req<{ ok: string }>(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const confirmTask = (id: string) =>
+  req<{ confirmed: boolean; task: Task }>(`/api/tasks/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: '{}' })
+export const stopTask = (id: string) =>
+  req<{ stopped: boolean; task: Task }>(`/api/tasks/${encodeURIComponent(id)}/stop`, { method: 'POST', body: '{}' })
+export const cancelTask = (id: string) =>
+  req<{ cancelled: boolean; task: Task }>(`/api/tasks/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: '{}' })
+export const commentTask = (id: string, content: string, trigger: boolean) =>
+  req<TaskComment | { steered: boolean }>(`/api/tasks/${encodeURIComponent(id)}/comments`, { method: 'POST', body: JSON.stringify({ content, trigger }) })
+export const taskTimeline = (id: string) =>
+  req<{ items: TaskTimelineItem[] }>(`/api/tasks/${encodeURIComponent(id)}/timeline`)
+
+/** 任务打回（意见落评论并发起新运行——SSE；前端经 startTask 语义之外的专用端点发起新一轮）。
+ *  reject 返回 SSE 流，走 streamRun 同款通道。 */
+export function rejectTask(
+  taskId: string,
+  content: string,
+  onEvent: (ev: { event: string; data: any }) => void,
+): { abort: () => void; done: Promise<void> } {
+  return streamRun(`/api/tasks/${encodeURIComponent(taskId)}/reject`, { content }, onEvent)
+}
+
+/** 任务发起运行（SSE——与 runConversation 同契约，meta 带 task_id；暂停会话即续跑）。 */
+/** 任务评论并触发（无活跃运行＝发起新运行——SSE；运行中请走 commentTask JSON 通道＝steer）。 */
+export function commentTaskStream(
+  taskId: string,
+  content: string,
+  onEvent: (ev: { event: string; data: any }) => void,
+): { abort: () => void; done: Promise<void> } {
+  return streamRun(`/api/tasks/${encodeURIComponent(taskId)}/comments`, { content, trigger: true }, onEvent)
+}
+
+export function startTask(
+  taskId: string,
+  body: { input?: string; debug_level?: number; debug_persist?: boolean } = {},
+  onEvent: (ev: { event: string; data: any }) => void,
+): { abort: () => void; done: Promise<void> } {
+  return streamRun(`/api/tasks/${encodeURIComponent(taskId)}/start`, body, onEvent)
+}
+
 export const api = {
   // agents
   listAgents: () => req<Agent[]>('/api/agents'),
@@ -184,7 +248,7 @@ export const api = {
   resetAgentMcpToken: (id: string) => req<{ token_mask: string }>(`/api/agents/${id}/mcp-serve/reset`, { method: 'POST' }),
 
   // projects
-  listProjects: (q: { workspace_id?: string } = {}) => req<Project[]>(`/api/projects${q.workspace_id ? `?workspace_id=${encodeURIComponent(q.workspace_id)}` : ''}`),
+  listProjects: (q: { engineering_id?: string } = {}) => req<Project[]>(`/api/projects${q.engineering_id ? `?engineering_id=${encodeURIComponent(q.engineering_id)}` : ''}`),
   createProject: (p: Partial<Project>) => req<Project>('/api/projects', { method: 'POST', body: JSON.stringify(p) }),
   updateProject: (id: string, p: Partial<Project>, ifMatch?: string) =>
     req<Project>(`/api/projects/${id}`, {
@@ -228,16 +292,18 @@ export const api = {
 
   // conversations
   /** REQ-583/M398：工作区维度作用范围提示（count 只读）+显式追赶（沿 project apply 同构） */
-  workspaceDirectDefaultsCount: (id: string) =>
-    req<{ total: number; stale: number }>(`/api/workspaces/${encodeURIComponent(id)}/direct-defaults-count`),
-  applyWorkspaceDefaultsDirect: (id: string) =>
-    req<{ updated: number }>(`/api/workspaces/${encodeURIComponent(id)}/apply`, { method: 'POST' }),
-  listConversations: (q: { scope?: string; agent_id?: string; project_id?: string; workspace_id?: string } = {}) => {
+  engineeringDirectDefaultsCount: (id: string) =>
+    req<{ total: number; stale: number }>(`/api/engineerings/${encodeURIComponent(id)}/direct-defaults-count`),
+  applyEngineeringDefaultsDirect: (id: string) =>
+    req<{ updated: number }>(`/api/engineerings/${encodeURIComponent(id)}/apply`, { method: 'POST' }),
+  listConversations: (q: { scope?: string; agent_id?: string; project_id?: string; engineering_id?: string; include_task_bound?: boolean } = {}) => {
     const params = new URLSearchParams()
     if (q.scope) params.set('scope', q.scope)
     if (q.agent_id) params.set('agent_id', q.agent_id)
     if (q.project_id) params.set('project_id', q.project_id)
-    if (q.workspace_id) params.set('workspace_id', q.workspace_id)
+    if (q.engineering_id) params.set('engineering_id', q.engineering_id)
+    // REQ-638-cf06/D11：智能体任务会话默认从列表剔除，全量调用方（定时续跑清单等）显式带 true
+    if (q.include_task_bound) params.set('include_task_bound', 'true')
     const qs = params.toString()
     return req<Conversation[]>(`/api/conversations${qs ? '?' + qs : ''}`)
   },
@@ -581,10 +647,10 @@ export const api = {
   steerConversation: (id: string, message: string) =>
     req<{ steered: boolean }>(`/api/conversations/${id}/steer`, { method: 'POST', body: JSON.stringify({ message }) }),
   /** REQ-528/M335：会话内容检索（FTS5 trigram——跨会话按消息正文定位；<3 rune 空集回落标题过滤）。
-   *  REQ-616-aa64/M424-aa64 D1（121 号 R3）：hit 补 scope/workspace_id/project_id 判据——
+   *  REQ-616-aa64/M424-aa64 D1（121 号 R3）：hit 补 scope/engineering_id/project_id 判据（wire 键随 REQ-638-cf06 T3 切换）——
    *  命中会话不在当前模块载荷时按 scope 分流跨模块打开（lib/deepLink gotoConversation） */
   searchMessages: (kw: string, role?: string) =>
-    req<{ hits: { conversation_id: string; message_id: string; role: string; content: string; score: number; scope: string; workspace_id?: string | null; project_id?: string | null }[] }>(`/api/search/messages?kw=${encodeURIComponent(kw)}${role ? `&role=${role}` : ''}`),
+    req<{ hits: { conversation_id: string; message_id: string; role: string; content: string; score: number; scope: string; engineering_id?: string | null; project_id?: string | null }[] }>(`/api/search/messages?kw=${encodeURIComponent(kw)}${role ? `&role=${role}` : ''}`),
   /** REQ-208：打断 */
   interruptDelegate: (id: string) => req<ConversationDelegate>(`/api/delegates/${id}/interrupt`, { method: 'POST' }),
   /** REQ-208：冷恢复/续跑 */
@@ -671,22 +737,22 @@ export const api = {
       body: JSON.stringify({ path, name }),
     }),
   // ---- REQ-495/M304 笔记本 Notes（自产成果文档资产层；KB 回流=引用语义+触碰同步） ----
-  listWorkspaces: () => req<Workspace[]>('/api/workspaces'),
+  listEngineerings: () => req<Engineering[]>('/api/engineerings'),
   // ---- REQ-549/M356 工作区页 M1b（Q-24 分层批②；M1a 五端点的前端消费补全） ----
-  createWorkspace: (w: Partial<Workspace>) => req<Workspace>('/api/workspaces', { method: 'POST', body: JSON.stringify(w) }),
-  getWorkspace: (id: string) => req<Workspace>(`/api/workspaces/${encodeURIComponent(id)}`),
-  updateWorkspace: (id: string, w: Partial<Workspace>) => req<Workspace>(`/api/workspaces/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(w) }),
-  deleteWorkspace: (id: string) => req<{ ok: string }>(`/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  createEngineering: (w: Partial<Engineering>) => req<Engineering>('/api/engineerings', { method: 'POST', body: JSON.stringify(w) }),
+  getEngineering: (id: string) => req<Engineering>(`/api/engineerings/${encodeURIComponent(id)}`),
+  updateEngineering: (id: string, w: Partial<Engineering>) => req<Engineering>(`/api/engineerings/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(w) }),
+  deleteEngineering: (id: string) => req<{ ok: string }>(`/api/engineerings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   // ---- REQ-550/M357 项目归属与继承 M2（Q-24 分层批③；归属/解除+应用到现有会话幂等批量） ----
-  setProjectWorkspace: (id: string, workspaceId: string) => req<Project>(`/api/projects/${encodeURIComponent(id)}/workspace`, { method: 'PUT', body: JSON.stringify({ workspace_id: workspaceId }) }),
-  applyProjectWorkspace: (id: string) => req<{ updated: number }>(`/api/projects/${encodeURIComponent(id)}/workspace/apply`, { method: 'POST' }),
+  setProjectEngineering: (id: string, engineeringId: string) => req<Project>(`/api/projects/${encodeURIComponent(id)}/engineering`, { method: 'PUT', body: JSON.stringify({ engineering_id: engineeringId }) }),
+  applyProjectEngineering: (id: string) => req<{ updated: number }>(`/api/projects/${encodeURIComponent(id)}/engineering/apply`, { method: 'POST' }),
   // ---- REQ-551/M358 工作区记忆（候选确认+手工录入；可审计口径） ----
-  listMemories: (workspaceId: string, status?: string) => req<MemoryRec[]>(`/api/workspaces/${encodeURIComponent(workspaceId)}/memories${status ? `?status=${status}` : ''}`),
-  createMemory: (workspaceId: string, content: string) => req<MemoryRec>(`/api/workspaces/${encodeURIComponent(workspaceId)}/memories`, { method: 'POST', body: JSON.stringify({ content }) }),
+  listMemories: (engineeringId: string, status?: string) => req<MemoryRec[]>(`/api/engineerings/${encodeURIComponent(engineeringId)}/memories${status ? `?status=${status}` : ''}`),
+  createMemory: (engineeringId: string, content: string) => req<MemoryRec>(`/api/engineerings/${encodeURIComponent(engineeringId)}/memories`, { method: 'POST', body: JSON.stringify({ content }) }),
   decideMemory: (id: string, accept: boolean) => req<{ changed: boolean; memory: MemoryRec }>(`/api/memories/${encodeURIComponent(id)}/decide`, { method: 'POST', body: JSON.stringify({ accept }) }),
   deleteMemory: (id: string) => req<{ ok: string }>(`/api/memories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  /** REQ-495②段尾项：workspaceId 过滤（绑定 UI 与「存笔记本」按工作区解析绑定清单；空=全量） */
-  listNotebooks: (workspaceId?: string) => req<Notebook[]>(`/api/notebooks${workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''}`),
+  /** REQ-495②段尾项：engineeringId 过滤（绑定 UI 与「存笔记本」按工程解析绑定清单；空=全量） */
+  listNotebooks: (engineeringId?: string) => req<Notebook[]>(`/api/notebooks${engineeringId ? `?engineering_id=${encodeURIComponent(engineeringId)}` : ''}`),
   createNotebook: (n: Partial<Notebook>) => req<Notebook>('/api/notebooks', { method: 'POST', body: JSON.stringify(n) }),
   getNotebook: (id: string) => req<Notebook>(`/api/notebooks/${encodeURIComponent(id)}`),
   updateNotebook: (id: string, n: Partial<Notebook>) => req<Notebook>(`/api/notebooks/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(n) }),
@@ -1003,6 +1069,23 @@ export const api = {
     }),
   // REQ-338③：草稿版本链（中断续作/跨设备/审计回放取数口）
   ontoChatDrafts: (id: string) => req<OntoChatDraftVersion[]>(`/api/ontochat/sessions/${id}/drafts`),
+  // REQ-637-6740/M445-6740 任务 API（对象内简写引用模块级绑定；SSE 三件见文件尾独立导出）
+  listTasks,
+  createTask,
+  getTask,
+  updateTask,
+  deleteTask,
+  confirmTask,
+  stopTask,
+  cancelTask,
+  commentTask,
+  taskTimeline,
+  startTask: (taskId: string, body: { input?: string; debug_level?: number; debug_persist?: boolean } = {}, onEvent: (ev: { event: string; data: any }) => void) =>
+    startTask(taskId, body, onEvent),
+  commentTaskStream: (taskId: string, content: string, onEvent: (ev: { event: string; data: any }) => void) =>
+    commentTaskStream(taskId, content, onEvent),
+  rejectTask: (taskId: string, content: string, onEvent: (ev: { event: string; data: any }) => void) =>
+    rejectTask(taskId, content, onEvent),
 }
 
 /**
@@ -1086,6 +1169,7 @@ export function unpauseConversation(
 export async function pauseConversation(conversationId: string): Promise<{ paused: boolean }> {
   return req<{ paused: boolean }>(`/api/conversations/${conversationId}/pause`, { method: 'POST' })
 }
+
 
 /** SSE over fetch 公共流（运行 / 恢复共用；POST JSON → 逐事件回调）。 */
 function streamRun(

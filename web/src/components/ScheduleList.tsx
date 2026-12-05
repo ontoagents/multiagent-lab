@@ -29,7 +29,8 @@ export default function ScheduleList() {
 
   const load = () => {
     setLoading(true)
-    Promise.all([api.listSchedules(), api.listConversations()])
+    // REQ-638-cf06/D11：任务会话默认剔除，续跑清单需全量
+    Promise.all([api.listSchedules(), api.listConversations({ include_task_bound: true })])
       .then(([ss, cs]) => {
         setRows(ss)
         const m: Record<string, Conversation> = {}

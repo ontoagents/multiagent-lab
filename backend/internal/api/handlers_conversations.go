@@ -11,7 +11,8 @@ import (
 
 // ---- Conversations ----
 
-// listConversations GET /api/conversations?scope=&agent_id=&project_id=&workspace_id=——会话列表。
+// listConversations GET /api/conversations?scope=&agent_id=&project_id=&engineering_id=——会话列表。
+// 查询参 engineering_id 为正名（REQ-638-cf06 T3 wire 键切换）；workspace_id 作输入别名保留至 REQ-641。
 // REQ-637-6740/D11：智能体任务会话默认不出现在列表（任务会话在智能体页隐藏，由任务详情「展开过程」
 // 承载）；include_task_bound=true 显式包含（定时续跑列表等需要全量会话的调用方）。团队任务会话
 // 是项目会话，照常显示。
@@ -21,7 +22,7 @@ func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 		Scope:            q.Get("scope"),
 		AgentID:          q.Get("agent_id"),
 		ProjectID:        q.Get("project_id"),
-		EngineeringID:    q.Get("workspace_id"),
+		EngineeringID:    queryAlias(q, "engineering_id", "workspace_id"),
 		ExcludeTaskBound: q.Get("include_task_bound") != "true",
 	})
 	if err != nil {
@@ -63,7 +64,7 @@ func (s *Server) getConversation(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) updateConversation(w http.ResponseWriter, r *http.Request) {
 	var c store.Conversation
-	if err := decodeJSON(r, &c); err != nil {
+	if err := decodeJSONAlias(r, &c, wsKeyAlias); err != nil { // REQ-638-cf06 T3：旧键输入别名
 		writeErr(w, err)
 		return
 	}

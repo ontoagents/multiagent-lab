@@ -46,7 +46,7 @@ var Manifest = []Endpoint{
 	{Name: "agent_create", Method: "POST", Path: "/api/agents", Access: Rw, Desc: "创建智能体（body=JSON）"},
 	{Name: "agent_update", Method: "PUT", Path: "/api/agents/{id}", Access: Rw, Desc: "更新智能体（--from 自动 GET 取 If-Match 基线）"},
 	// ---- 会话 ----
-	{Name: "conversation_list", Method: "GET", Path: "/api/conversations", Access: Ro, Desc: "会话清单（agent_id/project_id/workspace_id 过滤）"},
+	{Name: "conversation_list", Method: "GET", Path: "/api/conversations", Access: Ro, Desc: "会话清单（agent_id/project_id/engineering_id 过滤）"},
 	{Name: "conversation_get", Method: "GET", Path: "/api/conversations/{id}", Access: Ro, Desc: "会话详情（phase 状态机）"},
 	{Name: "conversation_create", Method: "POST", Path: "/api/conversations", Access: Rw, Desc: "创建会话（scope=agent|project）"},
 	{Name: "conversation_delete", Method: "DELETE", Path: "/api/conversations/{id}", Access: Deny, Desc: "删除会话（删除类不开放——REQ-186 口径；页面可做）"},

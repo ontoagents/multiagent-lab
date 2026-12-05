@@ -161,7 +161,7 @@ type Project struct {
 	LocalDir     string `json:"local_dir"`     // 绑定的本地目录绝对路径（REQ-101 v0.17；空=未绑定）
 	// EngineeringID REQ-550/M357 可选归属工程（NULL=未归属存量行为不变；REFERENCES SET NULL——
 	// 删工程项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工程默认值，项目无独立覆盖面）
-	EngineeringID string   `json:"workspace_id"`
+	EngineeringID string   `json:"engineering_id"` // REQ-638-cf06 T3：wire 键自 workspace_id 切换（旧键仅作输入别名至 T6 摘除）
 	AgentIDs      []string `json:"agent_ids"`   // 成员 Agent
 	Coordinator   string   `json:"coordinator"` // 主 Agent（role=coordinator）
 	CreatedAt     string   `json:"created_at"`
@@ -174,7 +174,7 @@ type Project struct {
 // Engineering 工程（REQ-548/M355 建——原名工作区；REQ-636-0ed0/M444-0ed0 自 workspace 更名，Q-24 实体
 // 反转——项目之上的领域实体，项目保留执行层）。config 引用列（default_kb_id/default_profile_id/
 // default_agent_id）裸 TEXT 无 FK（106 号 mustFix-4：失效兜底=ResolveConvDefaults 求值校验，方案走
-// ontology.unavailable 降级路径）。归属字段 JSON 键 workspace_id 为过渡 wire 键，随 T3 前端同批切换。
+// ontology.unavailable 降级路径）。默认值三列 JSON 键自 T1 起即目标态。
 type Engineering struct {
 	ID               string `json:"id"`
 	Name             string `json:"name"`
@@ -201,7 +201,7 @@ type Notebook struct {
 	ID            string  `json:"id"`
 	Name          string  `json:"name"`
 	Description   string  `json:"description"`
-	EngineeringID *string `json:"workspace_id"`
+	EngineeringID *string `json:"engineering_id"` // REQ-638-cf06 T3：wire 键切换
 	CreatedAt     string  `json:"created_at"`
 	UpdatedAt     string  `json:"updated_at"`
 }
@@ -231,14 +231,14 @@ type KBNotebookSource struct {
 
 // Conversation 对话（scope=agent 直聊 / scope=project 项目对话）。
 // EngineeringID 工程归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES engineering SET NULL；
-// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。JSON 键 workspace_id
-// 为过渡 wire 键（REQ-636 T1 库列已更名 engineering_id，键随 T3 前端同批切换）。
+// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。JSON 键 engineering_id
+//（REQ-638-cf06 T3 自 workspace_id 切换，旧键仅作输入别名）。
 type Conversation struct {
 	ID            string  `json:"id"`
 	Scope         string  `json:"scope"`
 	AgentID       *string `json:"agent_id"`
 	ProjectID     *string `json:"project_id"`
-	EngineeringID *string `json:"workspace_id"`
+	EngineeringID *string `json:"engineering_id"` // REQ-638-cf06 T3：wire 键切换
 	// TaskID 会话→任务反向指针（REQ-636-0ed0/M444-0ed0，124 号 §4.1）：非空=该会话是某任务的绑定执行会话
 	// （运行联动、项目页徽标、智能体页隐藏均以此判定）；REFERENCES task ON DELETE SET NULL——删任务即解绑。
 	TaskID           *string `json:"task_id"`
