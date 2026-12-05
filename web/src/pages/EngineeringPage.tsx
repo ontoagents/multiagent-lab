@@ -5,11 +5,12 @@ import {
   CheckOutlined,
   DeleteOutlined,
   PlayCircleOutlined,
+  PlusOutlined,
   RedoOutlined,
   StopOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Task, TaskDeliverable, TaskDetailResp, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, StageGate, StagePlan, StageSubtaskSpec, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -148,13 +149,14 @@ export default function EngineeringPage() {
     api.listTasks().then(setTasks).catch(() => setTasks([]))
   }
   useEffect(reload, [dataVersion])
-  const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {})
 
-  // 轮询（124 号 §4.5）：当前工程有进行中任务时 3 秒轮询任务列表，否则静止
+  // 轮询（124 号 §4.5）：当前工程有进行中任务时 3 秒轮询，否则静止。T7 起轮询走 bumpData——
+  // 分层链路（阶段门唤醒编排器/子任务落实/整体确认）全部发生在 detached 运行上，没有用户动作
+  // 触发刷新；数据版本一变，看板与打开中的任务详情（含阶段视图）同轮刷新。
   useEffect(() => {
     const hasRunning = tasks.some((t) => t.engineering_id === activeEngineeringId && t.status === 'in_progress')
     if (!hasRunning) return
-    const t = setInterval(refreshTasks, 3000)
+    const t = setInterval(bumpData, 3000)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, activeEngineeringId])
@@ -216,7 +218,6 @@ export default function EngineeringPage() {
     return api.startTask(taskId, {}, (ev) => {
       if (ev.event === 'run.finished' || ev.event === 'run.error') {
         bumpData()
-        refreshTasks()
         onDone?.()
       }
     })
@@ -315,12 +316,10 @@ export default function EngineeringPage() {
                 launchTask={launchTask}
                 onChanged={() => {
                   bumpData()
-                  refreshTasks()
                 }}
                 onDeleted={() => {
                   setActiveTaskId(null)
                   bumpData()
-                  refreshTasks()
                 }}
               />
             ) : (
@@ -344,7 +343,6 @@ export default function EngineeringPage() {
                     launchTask={launchTask}
                     onChanged={() => {
                       bumpData()
-                      refreshTasks()
                     }}
                   />
                 ) : (
@@ -505,6 +503,8 @@ function TaskCard({
         <span style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={task.title}>
           {task.title}
         </span>
+        {task.parent_id && <Tag style={{ margin: 0, fontSize: 10 }}>子任务·阶段 {task.stage_no}</Tag>}
+        {!task.parent_id && task.plan?.split && <Tag style={{ margin: 0, fontSize: 10 }} data-testid={`task-plan-tag-${task.id}`}>{task.plan.stages.length} 阶段</Tag>}
         {task.confirm_mode === 'auto' && <Tag style={{ margin: 0, fontSize: 10 }}>问一句</Tag>}
         {task.status === 'waiting' && task.waiting_kind && (
           <Tag color="warning" style={{ margin: 0, fontSize: 10 }} data-testid={`task-waiting-${task.id}`}>{WAITING_LABEL[task.waiting_kind]}</Tag>
@@ -813,9 +813,173 @@ function TaskBoard({
   )
 }
 
+/** 计划预览卡（REQ-642-c3b2/M450-c3b2，124 号 §5「计划预览卡（T7）」）：时间线顶部——路线图待确认
+ *  （waiting·decision＋plan.split）时出现；可改阶段与门、增删阶段、改子任务；确认（服务端按计划
+ *  落实第一阶段并启动，不再经模型）／打回（编排器重出）。testid=task-plan-preview。 */
+function PlanPreviewCard({
+  taskId,
+  plan,
+  onDone,
+}: {
+  taskId: string
+  plan: StagePlan
+  onDone: () => void
+}) {
+  const { showToast } = useUI()
+  const [stages, setStages] = useState<StageGate[]>(() => JSON.parse(JSON.stringify(plan.stages ?? [])))
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [rejectText, setRejectText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const patchStage = (i: number, p: Partial<StageGate>) =>
+    setStages((ss) => ss.map((s, j) => (j === i ? { ...s, ...p } : s)))
+  const patchSub = (i: number, j: number, p: Partial<StageSubtaskSpec>) =>
+    setStages((ss) => ss.map((s, x) => (x === i ? { ...s, subtasks: (s.subtasks ?? []).map((sub, y) => (y === j ? { ...sub, ...p } : sub)) } : s)))
+  const doConfirm = async () => {
+    setBusy(true)
+    try {
+      const revised: StagePlan = { ...plan, split: true, stages }
+      const r = await api.taskPlanConfirm(taskId, revised)
+      showToast(`已确认——第 ${r.stage_no} 阶段 ${r.started} 个子任务已启动`)
+      onDone()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const doReject = async () => {
+    const content = rejectText.trim()
+    if (!content) {
+      showToast('打回意见不能为空', 'err')
+      return
+    }
+    setRejectOpen(false)
+    try {
+      await api.taskPlanReject(taskId, content)
+      showToast('已打回——编排者将按意见重新出路线图')
+      onDone()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    }
+  }
+  return (
+    <div data-testid="task-plan-preview" style={{ border: '1px solid var(--c-line, #e3e6f0)', borderRadius: 8, padding: '8px 10px', background: 'var(--c-bg-soft, #f6f7fb)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        <Tag color="warning" style={{ margin: 0, fontSize: 10 }}>路线图待确认</Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 11.5, flex: 1 }}>可直接修改阶段/门/子任务，确认后按此计划落实第一阶段并启动</Typography.Text>
+        <Button size="small" type="primary" loading={busy} onClick={doConfirm} data-testid="task-plan-confirm">确认路线图</Button>
+        <Button size="small" onClick={() => { setRejectText(''); setRejectOpen(true) }} data-testid="task-plan-reject">打回</Button>
+      </div>
+      {stages.map((st, i) => (
+        <div key={i} style={{ borderTop: i > 0 ? '1px dashed var(--c-line, #e3e6f0)' : undefined, padding: '6px 0' }}>
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <Tag style={{ margin: 0, fontSize: 10 }}>{i + 1}</Tag>
+            <Input size="small" value={st.name} onChange={(e) => patchStage(i, { name: e.target.value })} style={{ width: 180 }} placeholder={`阶段 ${i + 1} 名称`} data-testid={`task-plan-stage-name-${i + 1}`} />
+            <Select size="small" value={st.gate} onChange={(v) => patchStage(i, { gate: v })} style={{ width: 110 }} data-testid={`task-plan-gate-${i + 1}`}
+              options={[{ value: 'confirm', label: '逐个确认' }, { value: 'auto', label: '免确认' }]} />
+            <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={stages.length <= 1}
+              onClick={() => setStages((ss) => ss.filter((_, j) => j !== i))} data-testid={`task-plan-stage-del-${i + 1}`} />
+          </div>
+          {(st.subtasks ?? []).map((sub, j) => (
+            <div key={j} style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 4, paddingLeft: 24 }}>
+              <Input size="small" value={sub.title} onChange={(e) => patchSub(i, j, { title: e.target.value })} style={{ width: 150 }} placeholder="子任务标题" />
+              <Input size="small" value={sub.goal} onChange={(e) => patchSub(i, j, { goal: e.target.value })} style={{ flex: 1 }} placeholder="目标" />
+              <Input size="small" value={(sub.acceptance ?? []).join('；')} style={{ width: 170 }}
+                onChange={(e) => patchSub(i, j, { acceptance: e.target.value.split(/[；;]/).map((x) => x.trim()).filter(Boolean) })} placeholder="验收（分号分隔）" />
+              <Button size="small" type="text" danger icon={<DeleteOutlined />}
+                onClick={() => setStages((ss) => ss.map((s, x) => (x === i ? { ...s, subtasks: (s.subtasks ?? []).filter((_, y) => y !== j) } : s)))} />
+            </div>
+          ))}
+          <Button size="small" type="text" icon={<PlusOutlined />} style={{ marginTop: 2, marginLeft: 24, fontSize: 11 }}
+            onClick={() => patchStage(i, { subtasks: [...(st.subtasks ?? []), { title: '', goal: '', acceptance: [] }] })}>
+            加子任务
+          </Button>
+        </div>
+      ))}
+      <Button size="small" type="dashed" block icon={<PlusOutlined />} style={{ marginTop: 4 }}
+        disabled={stages.length >= 8}
+        onClick={() => setStages((ss) => [...ss, { name: `阶段 ${ss.length + 1}`, gate: 'confirm', subtasks: [] }])}>
+        加阶段
+      </Button>
+      <Modal
+        title="打回路线图"
+        open={rejectOpen}
+        onCancel={() => setRejectOpen(false)}
+        onOk={doReject}
+        okText="打回"
+        cancelText="取消"
+      >
+        <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} placeholder="哪里拆得不合适？编排者会按意见重新出路线图（意见落时间线）"
+          value={rejectText} onChange={(e) => setRejectText(e.target.value)} data-testid="task-plan-reject-input" />
+      </Modal>
+    </div>
+  )
+}
+
+/** 阶段视图（REQ-642-c3b2/M450-c3b2，124 号 §5「父任务详情『阶段』区（T7）」）：路线图条（阶段名、
+ *  门、落实状态）＋各阶段子任务卡（点开进子任务详情——复用任务详情）。testid=task-stages。 */
+function StageStrip({
+  plan,
+  groups,
+  currentStageNo,
+  onOpenTask,
+}: {
+  plan: StagePlan | null
+  groups: TaskStageGroup[]
+  currentStageNo: number
+  onOpenTask: (id: string) => void
+}) {
+  const stat = (n: number) => {
+    const g = groups.find((x) => x.stage_no === n)
+    if (!g || g.tasks.length === 0) return null
+    return { total: g.tasks.length, done: g.tasks.filter((t) => t.status === 'done').length }
+  }
+  return (
+    <div data-testid="task-stages" style={{ borderTop: '1px solid var(--c-line, #e3e6f0)', paddingTop: 6 }}>
+      <Typography.Text strong style={{ fontSize: 12 }}>阶段</Typography.Text>
+      {plan && plan.stages.length > 0 && (
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+          {plan.stages.map((st, i) => {
+            const n = i + 1
+            const s = stat(n)
+            const label = s ? `${s.done}/${s.total}` : n < currentStageNo ? '已落实' : n === currentStageNo ? '当前' : '未落实'
+            const color = s ? (s.done === s.total ? 'success' : 'processing') : n === currentStageNo ? 'warning' : 'default'
+            return (
+              <Tooltip key={n} title={`阶段 ${n} ${st.name} · ${st.gate === 'auto' ? '免确认' : '逐个确认'} · ${label}`}>
+                <Tag color={color} style={{ margin: 0, fontSize: 11 }} data-testid={`task-stage-${n}`}>
+                  {n} {st.name}·{st.gate === 'auto' ? '免确认' : '确认'} {label}
+                </Tag>
+              </Tooltip>
+            )
+          })}
+        </div>
+      )}
+      {groups.filter((g) => g.tasks.length > 0).map((g) => (
+        <div key={g.stage_no} style={{ marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            阶段 {g.stage_no}{g.name ? ` · ${g.name}` : ''}{g.gate === 'auto' ? ' · 免确认' : ''}
+          </Typography.Text>
+          {g.tasks.map((c) => (
+            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+              <Tag style={{ margin: 0, fontSize: 10 }} color={c.status === 'done' ? 'success' : c.status === 'in_progress' ? 'processing' : c.status === 'waiting' ? 'warning' : 'default'}>
+                {STATUS_LABEL[c.status]}{c.status === 'waiting' && c.waiting_kind ? `·${WAITING_LABEL[c.waiting_kind]}` : ''}
+              </Tag>
+              <a style={{ fontSize: 12 }} data-testid={`task-stage-sub-${c.id}`} onClick={() => onOpenTask(c.id)}>{c.title}</a>
+            </div>
+          ))}
+        </div>
+      ))}
+      {groups.length === 0 && (!plan || plan.stages.length === 0) && (
+        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>尚无阶段——启动后由编排者出路线图。</Typography.Text>
+      )}
+    </div>
+  )
+}
+
 /** 任务详情（右窗·选中任务，124 号 §6）：左任务卡字段栏（目标/验收/负责人/上下文回执）＋右时间线
  *  ＋底部评论框（「触发运行」开关）＋「展开过程」抽屉（绑定会话 ChatWindow——可看可插话，
- *  挂起答复/审批卡复用其内建能力；REQ-582 起的「配了看不出」由上下文回执承接呈现）。 */
+ *  挂起答复/审批卡复用其内建能力；REQ-582 起的「配了看不出」由上下文回执承接呈现）。
+ *  T7：父任务挂路线图预览卡（待确认时）＋阶段视图；子任务详情复用本组件，带「返回父任务」。 */
 function TaskDetail({
   taskId,
   agents,
@@ -825,6 +989,8 @@ function TaskDetail({
   launchTask,
   onChanged,
   onDeleted,
+  parentTaskId,
+  onBackParent,
 }: {
   taskId: string
   agents: Agent[]
@@ -835,6 +1001,9 @@ function TaskDetail({
   launchTask: (taskId: string, onDone?: () => void) => { abort: () => void; done: Promise<void> }
   onChanged: () => void
   onDeleted: () => void
+  /** T7 子任务视图：父任务 id 与返回回调（子任务详情复用任务详情，124 号 §5） */
+  parentTaskId?: string
+  onBackParent?: () => void
 }) {
   const { showToast } = useUI()
   const [detail, setDetail] = useState<TaskDetailResp | null>(null)
@@ -845,14 +1014,20 @@ function TaskDetail({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectText, setRejectText] = useState('')
+  // T7 分层面：子任务按阶段分组＋子任务详情内嵌导航（复用任务详情）
+  const [stageGroups, setStageGroups] = useState<TaskStageGroup[]>([])
+  const [subTaskId, setSubTaskId] = useState<string | null>(null)
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
 
   const load = () => {
     api.getTask(taskId).then(setDetail).catch((e) => showToast(e.message, 'err'))
     api.taskTimeline(taskId).then((r) => setTimeline(r.items ?? [])).catch(() => setTimeline([]))
+    api.taskChildren(taskId).then((r) => setStageGroups(r.groups ?? [])).catch(() => setStageGroups([]))
   }
   useEffect(load, [taskId, dataVersion])
+  // 切换任务主体时重置子详情导航
+  useEffect(() => setSubTaskId(null), [taskId])
   const refresh = () => {
     load()
     onChanged()
@@ -901,12 +1076,34 @@ function TaskDetail({
   const t = detail
   const open = ['todo', 'in_progress', 'waiting'].includes(t.status)
   const engName = engineerings.find((w) => w.id === t.engineering_id)?.name ?? t.engineering_id
+  // T7：选中子任务→内嵌渲染子任务详情（复用任务详情，带返回父任务）
+  if (subTaskId) {
+    return (
+      <TaskDetail
+        taskId={subTaskId}
+        agents={agents}
+        engineerings={engineerings}
+        projects={projects}
+        dataVersion={dataVersion}
+        launchTask={launchTask}
+        onChanged={onChanged}
+        onDeleted={() => { setSubTaskId(null); onChanged() }}
+        parentTaskId={taskId}
+        onBackParent={() => setSubTaskId(null)}
+      />
+    )
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }} data-testid="task-detail">
       <div style={{ display: 'flex', gap: 16, padding: '12px 20px', flex: 1, minHeight: 0 }}>
-        {/* 左：任务卡字段栏（可收起随 T7 阶段视图一并评估；本件先固定两栏） */}
+        {/* 左：任务卡字段栏（T7：父任务在字段栏下挂阶段视图——路线图条＋子任务卡） */}
         <div style={{ width: 320, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {parentTaskId && (
+              <Button size="small" type="link" style={{ padding: 0, fontSize: 12 }} onClick={onBackParent} data-testid="task-back-parent">
+                ← 返回父任务
+              </Button>
+            )}
             <Typography.Title level={5} style={{ margin: 0, flex: 1 }}>{t.title}</Typography.Title>
             <Tag data-testid="task-status-tag">{STATUS_LABEL[t.status]}{t.status === 'waiting' && t.waiting_kind ? `·${WAITING_LABEL[t.waiting_kind]}` : ''}</Tag>
           </div>
@@ -937,6 +1134,10 @@ function TaskDetail({
               <div>默认知识库/方案：{detail.context.engineering.default_kb_id || '未设'} / {detail.context.engineering.default_profile_id || '未设'}</div>
             )}
           </div>
+          {/* T7 阶段视图：父任务（parent_id 空）在字段栏下挂路线图条＋子任务卡；动作区置底不变 */}
+          {!t.parent_id && (t.plan?.split || stageGroups.length > 0) && (
+            <StageStrip plan={t.plan ?? null} groups={stageGroups} currentStageNo={t.stage_no} onOpenTask={setSubTaskId} />
+          )}
           {/* 动作区（按状态；「已完成」只有用户能点——D5） */}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 8 }}>
             {t.status === 'todo' && (
@@ -971,6 +1172,12 @@ function TaskDetail({
         {/* 右：时间线（124 号 §4.4 四类条目：运行卡/评论/状态记录/交付卡——REQ-639） */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto' }} data-testid="task-timeline">
           <Typography.Text strong style={{ fontSize: 12 }}>时间线</Typography.Text>
+          {/* T7 计划预览卡：路线图待确认（waiting·decision＋plan.split）时置于时间线顶部 */}
+          {!t.parent_id && t.status === 'waiting' && t.waiting_kind === 'decision' && t.plan?.split && (
+            <div style={{ marginTop: 8 }}>
+              <PlanPreviewCard taskId={t.id} plan={t.plan} onDone={refresh} />
+            </div>
+          )}
           {timeline.length === 0 ? (
             <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
               暂无记录——启动任务后这里会记录每次运行与状态变化。

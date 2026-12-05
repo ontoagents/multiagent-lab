@@ -26,6 +26,10 @@ func (s *Server) registerTaskRoutes() {
 	m.HandleFunc("POST /api/tasks/{id}/stop", s.stopTask)
 	m.HandleFunc("POST /api/tasks/{id}/cancel", s.cancelTask)
 	m.HandleFunc("GET /api/tasks/{id}/timeline", s.taskTimeline)
+	// REQ-642-c3b2 T7：分层任务（子任务按阶段分组/路线图确认与打回）
+	m.HandleFunc("GET /api/tasks/{id}/children", s.taskChildren)
+	m.HandleFunc("POST /api/tasks/{id}/plan/confirm", s.taskPlanConfirm)
+	m.HandleFunc("POST /api/tasks/{id}/plan/reject", s.taskPlanReject)
 }
 
 // listTasks GET /api/tasks?engineering_id=&status=&q=&assignee_id=——默认只返回顶层任务（看板只放

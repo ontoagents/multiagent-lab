@@ -63,6 +63,10 @@ type Assembler struct {
 	// KBRetriever REQ-430/M226：知识库检索闭包（外部成员上下文供给源之二；nil=KB 源不参与。
 	// 生产装配在 main.go 从 KBSource 适配器注入——经接口反转防包环，沿 REQ-355 R1 先例）。
 	KBRetriever func(ctx context.Context, kb *store.KnowledgeBase, query string, topK int, minScore float64) (string, error)
+	// OnSubtasksCreated REQ-642-c3b2/M450-c3b2 T7：分层编排器落实阶段子任务后的启动回调
+	// （api 接线：建绑定会话＋detached 启动——与 plan/confirm 端点落实第一阶段同语义；
+	// nil=只落任务不启动，单测/旧构造路径兼容）。
+	OnSubtasksCreated func(created []*store.Task)
 }
 
 // WorkflowMeta 工作流装配元数据（REQ-205/M40：workflow_mode 兑现——节点清单与模式，
@@ -1242,6 +1246,24 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 	}
 	// M8 §6.10-3：guide 注入——装配时取运行方案指引拼进 Agent 指引（失败并入降级；REQ-619 多选逐方案分段）
 	instruction := a.composeInstructionWithScope(ag, sc)
+	// REQ-642-c3b2/M450-c3b2：分层编排器——顶层任务（parent_id 空）的绑定会话挂编排器工具族
+	// （plan_propose/subtask_create/subtask_list/deliverable_read）＋编排简报（计划进度/当前阶段/
+	// 只编排不干活纪律）。子任务会话与普通会话不挂载。
+	if sc.Task != nil && sc.Task.ParentID == "" {
+		ot := orchestratorTools(OrchestratorToolDeps{Store: a.Store, TaskID: sc.Task.ID, ConvID: sc.ConversationID, OnSubtasksCreated: a.OnSubtasksCreated})
+		for _, t := range ot {
+			if ti, ierr := t.Info(ctx); ierr == nil && ti != nil && ti.Name != "" {
+				tb.SourceOf[ti.Name] = "builtin:orchestrator"
+			}
+			tb.Tools = append(tb.Tools, t)
+		}
+		if plan, _ := store.ParseStagePlan(sc.Task.Plan); plan != nil {
+			instruction += orchestratorBriefing(sc.Task, plan)
+		} else {
+			instruction += orchestratorProtocolBriefing
+		}
+		tb.Warnings = append(tb.Warnings, "已装配分层编排器工具族（plan_propose/subtask_create/subtask_list/deliverable_read）——只编排不干活，路线图提交后收束")
+	}
 	if len(sc.Mounts) > 0 && a.Ontology != nil {
 		for _, m := range sc.Mounts {
 			guide, gerr := a.Ontology.FetchGuide(ctx, m, "")

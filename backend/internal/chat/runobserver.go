@@ -103,6 +103,9 @@ func (s *Service) RecordRunError(conv *store.Conversation, ev *Event) {
 // 任务状态机事件（124 号 §4.2 转移表，store.NextStatus）。任务状态只经 ApplyTaskEvent 改。
 type TaskRunObserver struct {
 	Store *store.Store
+	// OnChildTransition REQ-642-c3b2/M450-c3b2 T7：子任务状态变化回调（含 parent_id 的任务）——
+	// api 接线做父任务状态上卷与阶段门检测。nil=不回调。
+	OnChildTransition func(taskID, from, to string)
 }
 
 // NewTaskRunObserver 构造任务状态联动观察器（登记到 Service.RunObservers 即生效）。
@@ -142,26 +145,49 @@ func (o *TaskRunObserver) OnRunTerminal(conv *store.Conversation, runID, reason 
 		return
 	}
 	ev := store.TaskEvent{Kind: store.EvRunFinished, Reason: reason}
-	switch reason {
-	case store.RunInterrupted:
-		// 挂起状态在终态事件之前已落库（handleInterrupted 先存后发 run.interrupted）；传入的会话对象是
-		// 运行启动时的快照，这里回读最新值。
-		if latest, err := o.Store.GetConversation(conv.ID); err == nil {
-			var st interruptState
-			if json.Unmarshal([]byte(latest.InterruptState), &st) == nil {
-				ev.Wait = store.WaitKindOfRunInterrupt(st.Kind)
+	// REQ-642 T7：计划驱动父任务的交付型收束闸——编排器轮次（出路线图/落实阶段）的运行收束不改父任务
+	// 状态也不落父任务交付卡（各子任务有自己的卡；父任务转移由计划工具与阶段门驱动）：
+	//   路线图待确认（waiting·decision）→保持，交预览门；阶段链在跑（有未完子任务）→保持进行中；
+	//   全部子任务终态后的收束（整体确认打回后的重交付轮）→正常走交付转移。
+	planHold := false
+	if reason == store.RunCompleted || reason == store.RunVerifyFailed || reason == store.RunMaxIterations {
+		if t, err := o.Store.GetTask(taskID); err == nil && t.ParentID == "" {
+			if plan, _ := store.ParseStagePlan(t.Plan); plan != nil && plan.Split {
+				if t.Status == store.TaskWaiting && t.WaitingKind == store.WaitDecision {
+					planHold = true
+				} else if n, err := o.Store.ParentUnfinishedChildren(t.ID); err == nil && n > 0 {
+					planHold = true
+				}
 			}
 		}
-	case store.RunCompleted:
-		ev.DelegatesRunning = o.delegatesRunning(conv.ID)
 	}
-	if _, applied, err := o.Store.ApplyTaskEvent(taskID, ev, store.ActorSystem, runID); err != nil {
-		log.Printf("[task] run %s terminal(%s): 应用状态失败: %v", runID, reason, err)
-	} else if applied {
-		log.Printf("[task] %s run %s 终态 %s", taskID, runID, reason)
+	if !planHold {
+		switch reason {
+		case store.RunInterrupted:
+			// 挂起状态在终态事件之前已落库（handleInterrupted 先存后发 run.interrupted）；传入的会话对象是
+			// 运行启动时的快照，这里回读最新值。
+			if latest, err := o.Store.GetConversation(conv.ID); err == nil {
+				var st interruptState
+				if json.Unmarshal([]byte(latest.InterruptState), &st) == nil {
+					ev.Wait = store.WaitKindOfRunInterrupt(st.Kind)
+				}
+			}
+		case store.RunCompleted:
+			ev.DelegatesRunning = o.delegatesRunning(conv.ID)
+		}
+		if got, applied, err := o.Store.ApplyTaskEvent(taskID, ev, store.ActorSystem, runID); err != nil {
+			log.Printf("[task] run %s terminal(%s): 应用状态失败: %v", runID, reason, err)
+		} else if applied {
+			log.Printf("[task] %s run %s 终态 %s", taskID, runID, reason)
+			// REQ-642 T7：子任务状态变化→父任务上卷＋阶段门（api 接线）
+			if o.OnChildTransition != nil {
+				o.OnChildTransition(taskID, string(ev.Kind), got.Status)
+			}
+		}
 	}
-	// 交付卡（交付型终态才组装——stopped/paused/interrupted/error 无「交付」语义）
-	if reason == store.RunCompleted || reason == store.RunVerifyFailed || reason == store.RunMaxIterations {
+	// 交付卡（交付型终态才组装——stopped/paused/interrupted/error 无「交付」语义）；计划驱动父任务
+	// 在收束闸内不落（同上——父任务的「交付」语义在整体确认，由阶段门驱动）
+	if !planHold && (reason == store.RunCompleted || reason == store.RunVerifyFailed || reason == store.RunMaxIterations) {
 		o.saveDeliverable(taskID, conv.ID, runID, reason)
 	}
 }

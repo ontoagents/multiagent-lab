@@ -684,3 +684,71 @@ func TestInstructionSegmentsTaskBrief(t *testing.T) {
 		t.Fatalf("非任务会话不应出现任务段")
 	}
 }
+
+// TestTaskRunObserverPlanHold REQ-642 T7：计划驱动父任务的交付型收束闸——路线图待确认保持
+// waiting·decision、阶段链在跑保持进行中（不落父任务交付卡）；全部子任务终态后的收束
+// （整体确认打回后的重交付轮）正常走交付转移。
+func TestTaskRunObserverPlanHold(t *testing.T) {
+	f := newTaskRunFixture(t)
+	fake := newFakeChatServer(t)
+	ag := f.agent(t, fake, "")
+	task, conv := f.task(t, ag, store.ConfirmManual, "")
+	plan := &store.StagePlan{Complexity: "high", Split: true, Stages: []store.StageGate{
+		{Name: "S1", Gate: store.GateConfirm, Subtasks: []store.StageSubtask{{Title: "a", Goal: "ga", Acceptance: []string{"ac"}}}},
+		{Name: "S2", Gate: store.GateConfirm, Subtasks: []store.StageSubtask{{Title: "b", Goal: "gb", Acceptance: []string{"ac"}}}},
+	}}
+	if err := f.st.SetTaskPlan(task.ID, plan); err != nil {
+		t.Fatal(err)
+	}
+	// ① 提案轮收束：父任务 waiting·decision（plan_propose 落的等待）→ completed 不改状态、不落交付卡
+	if _, _, err := f.st.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvStart}, store.ActorUser, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.st.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvSuspended, Wait: store.WaitDecision}, store.ActorSystem, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	f.obs.OnRunTerminal(conv, "r1", store.RunCompleted)
+	if got := f.state(t, task.ID); got.status != store.TaskWaiting || got.kind != store.WaitDecision {
+		t.Fatalf("路线图待确认应保持等你·裁决: %s/%s", got.status, got.kind)
+	}
+	if got, _ := f.st.GetTask(task.ID); len(got.Deliverable) != 0 {
+		t.Fatalf("提案轮不应落父任务交付卡: %s", string(got.Deliverable))
+	}
+	// ② 落实轮收束：父任务进行中＋有未完子任务 → completed 不改状态
+	if _, _, err := f.st.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvRunStarted}, store.ActorSystem, "r2"); err != nil {
+		t.Fatal(err)
+	}
+	sub, err := f.st.CreateSubtask(task, 1, store.StageSubtask{Title: "a", Goal: "ga", Acceptance: []string{"ac"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.st.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvStart}, store.ActorUser, "rs"); err != nil {
+		t.Fatal(err)
+	}
+	f.obs.OnRunTerminal(conv, "r2", store.RunCompleted)
+	if got := f.state(t, task.ID); got.status != store.TaskInProgress {
+		t.Fatalf("阶段链在跑应保持进行中: %s/%s", got.status, got.kind)
+	}
+	// ③ 全部子任务终态后的收束（重交付轮）：completed → 等你·待确认交付＋交付卡
+	if _, _, err := f.st.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvUserCancel}, store.ActorUser, ""); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.st.ParentUnfinishedChildren(task.ID); err != nil || n != 0 {
+		t.Fatalf("子任务取消后应无未完子任务: n=%d err=%v", n, err)
+	}
+	f.obs.OnRunTerminal(conv, "r3", store.RunCompleted)
+	if got := f.state(t, task.ID); got.status != store.TaskWaiting || got.kind != store.WaitDeliverable {
+		t.Fatalf("重交付轮应等你·待确认交付: %s/%s", got.status, got.kind)
+	}
+	if got, _ := f.st.GetTask(task.ID); len(got.Deliverable) == 0 {
+		t.Fatal("重交付轮应落父任务交付卡")
+	}
+	// ④ 失败收束不受闸保护：error → 等你·失败
+	if _, _, err := f.st.ApplyTaskEvent(task.ID, store.TaskEvent{Kind: store.EvRunStarted}, store.ActorSystem, "r4"); err != nil {
+		t.Fatal(err)
+	}
+	f.obs.OnRunTerminal(conv, "r4", store.RunError)
+	if got := f.state(t, task.ID); got.status != store.TaskWaiting || got.kind != store.WaitFailed {
+		t.Fatalf("运行失败应等你·失败: %s/%s", got.status, got.kind)
+	}
+}

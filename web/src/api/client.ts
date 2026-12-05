@@ -17,7 +17,9 @@ import type {
   Task,
   TaskComment,
   TaskDetailResp,
+  TaskStageGroup,
   TaskTimelineItem,
+  StagePlan,
   AiDraftResult,
   BuildQualitySummary,
   QualityScoreRow,
@@ -196,6 +198,17 @@ export const commentTask = (id: string, content: string, trigger: boolean) =>
   req<TaskComment | { steered: boolean }>(`/api/tasks/${encodeURIComponent(id)}/comments`, { method: 'POST', body: JSON.stringify({ content, trigger }) })
 export const taskTimeline = (id: string) =>
   req<{ items: TaskTimelineItem[] }>(`/api/tasks/${encodeURIComponent(id)}/timeline`)
+
+/** REQ-642-c3b2/M450-c3b2 分层任务 API（124 号 §4.8）：子任务按阶段分组、路线图确认（可带修订）/打回。 */
+export const taskChildren = (id: string) =>
+  req<{ groups: TaskStageGroup[]; total: number }>(`/api/tasks/${encodeURIComponent(id)}/children`)
+export const taskPlanConfirm = (id: string, plan?: StagePlan) =>
+  req<{ started: number; stage_no: number }>(`/api/tasks/${encodeURIComponent(id)}/plan/confirm`, {
+    method: 'POST',
+    body: JSON.stringify(plan ? { plan } : {}),
+  })
+export const taskPlanReject = (id: string, content: string) =>
+  req<{ ok: string }>(`/api/tasks/${encodeURIComponent(id)}/plan/reject`, { method: 'POST', body: JSON.stringify({ content }) })
 
 /** 任务打回（意见落评论并发起新运行——SSE；前端经 startTask 语义之外的专用端点发起新一轮）。
  *  reject 返回 SSE 流，走 streamRun 同款通道。 */
@@ -1080,6 +1093,9 @@ export const api = {
   cancelTask,
   commentTask,
   taskTimeline,
+  taskChildren,
+  taskPlanConfirm,
+  taskPlanReject,
   startTask: (taskId: string, body: { input?: string; debug_level?: number; debug_persist?: boolean } = {}, onEvent: (ev: { event: string; data: any }) => void) =>
     startTask(taskId, body, onEvent),
   commentTaskStream: (taskId: string, content: string, onEvent: (ev: { event: string; data: any }) => void) =>

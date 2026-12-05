@@ -309,6 +309,10 @@ func (s *Server) confirmTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	// REQ-642 T7：子任务确认→阶段门检测（全部 done→唤醒编排器/末阶段整体确认）＋父任务上卷
+	if t.ParentID != "" {
+		s.stageGateCheck(t)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"task": t, "confirmed": true})
 }
 

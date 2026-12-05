@@ -228,6 +228,7 @@ type TaskFilter struct {
 	AssigneeID    string
 	TopLevel      bool
 	ParentID      string
+	StageNo       int // REQ-642 T7：≥0=按阶段过滤（与 ParentID 同用）；未设（0 且 ParentID 空）不参与
 }
 
 // ListTasks 按过滤条件列出任务（看板序：position, created_at, id）。
@@ -254,6 +255,10 @@ func (s *Store) ListTasks(f TaskFilter) ([]*Task, error) {
 	if f.ParentID != "" {
 		q += ` AND parent_id = ?`
 		args = append(args, f.ParentID)
+		if f.StageNo > 0 { // REQ-642 T7：阶段过滤（与 ParentID 同用）
+			q += ` AND stage_no = ?`
+			args = append(args, f.StageNo)
+		}
 	} else if f.TopLevel {
 		q += ` AND parent_id IS NULL`
 	}
@@ -641,12 +646,12 @@ func (s *Store) ApplyTaskEvent(taskID string, ev TaskEvent, actor, runID string)
 	if !ok {
 		return cur, false, nil
 	}
-	return s.commitTaskTransition(cur, next, kind, reason, actor, runID)
+	return s.CommitTaskTransition(cur, next, kind, reason, actor, runID)
 }
 
 // commitTaskTransition 一次状态转移落库：任务行条件更新＋状态记录同事务。条件带读到的状态
 // （乐观锁基线）——并发事件先改了状态则本次不覆盖，返回当前最新任务。
-func (s *Store) commitTaskTransition(cur *Task, next, kind, reason, actor, runID string) (t *Task, applied bool, err error) {
+func (s *Store) CommitTaskTransition(cur *Task, next, kind, reason, actor, runID string) (t *Task, applied bool, err error) {
 	ts := now()
 	doneAt, cancelledAt := any(cur.DoneAt), any(cur.CancelledAt)
 	if next == TaskDone {
@@ -692,7 +697,7 @@ func (s *Store) ReconcileInterruptedTaskRuns() (int, error) {
 	}
 	n := 0
 	for _, t := range tasks {
-		if _, applied, err := s.commitTaskTransition(t, TaskTodo, "", "service_restart", ActorSystem, ""); err != nil {
+		if _, applied, err := s.CommitTaskTransition(t, TaskTodo, "", "service_restart", ActorSystem, ""); err != nil {
 			return n, err
 		} else if applied {
 			n++

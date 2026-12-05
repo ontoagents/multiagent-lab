@@ -837,11 +837,46 @@ export interface Task {
   conversation_id: string
   deliverable?: TaskDeliverable
   wake_count: number
+  /** 分层任务（REQ-642-c3b2/M450-c3b2，124 号 §4.8）：父任务 id（空=顶层）/所属阶段号 */
+  parent_id?: string
+  stage_no: number
+  kind?: string
+  plan?: StagePlan
   position: number
   created_at: string
   updated_at: string
   done_at?: string
   cancelled_at?: string
+}
+
+/** 分层路线图（编排器结构化输出，task.plan）：阶段名＋门＋（轮到时填实的）子任务清单 */
+export interface StagePlan {
+  complexity: string
+  split: boolean
+  skill_id?: string
+  stages: StageGate[]
+}
+export interface StageGate {
+  name: string
+  gate: 'confirm' | 'auto'
+  subtasks?: StageSubtaskSpec[]
+}
+export interface StageSubtaskSpec {
+  title: string
+  kind?: string
+  assignee_type?: string
+  assignee_id?: string
+  goal: string
+  acceptance: string[]
+  parallel?: boolean
+}
+
+/** 子任务按阶段分组（GET /api/tasks/{id}/children，T7 阶段视图数据面） */
+export interface TaskStageGroup {
+  stage_no: number
+  gate?: string
+  name?: string
+  tasks: Task[]
 }
 
 /** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：task.deliverable 单槽=最近一次 */

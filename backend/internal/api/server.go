@@ -199,6 +199,17 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	s.Delegates.StopRun = chatSvc.Stop
 	chatSvc.Assembler.Delegates = s.Delegates
 	s.Delegates.LoadOrphans()
+	// REQ-642-c3b2 T7：分层编排器落实阶段子任务后的启动回调（与 plan/confirm 端点落实第一阶段
+	// 同语义：建绑定会话＋detached 启动——第二阶段起由编排器 subtask_create 落实并经此启动）
+	chatSvc.Assembler.OnSubtasksCreated = func(created []*store.Task) {
+		for _, sub := range created {
+			if conv, err := s.ensureTaskConversation(sub); err == nil {
+				s.launchTaskRunDetached(conv.ID, taskStartInstruction)
+			} else {
+				log.Printf("[task] 子任务 %s 绑定会话失败: %v", sub.ID, err)
+			}
+		}
+	}
 	// REQ-637-6740/M445-6740：任务状态联动观察器挂核心运行路径——Run/Resume/定时续跑/A2A/后台委派
 	// 同一 chatSvc，一次登记全覆盖（非任务会话观察器自行短路）。启动对账在委派孤儿清点之后：
 	// 重启掐断的进行中运行收不到终态事件，进行中的任务回退为待开始（须在开始接受运行之前）。
@@ -208,6 +219,8 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	// REQ-640-e9c6/M448-e9c6：协调者自动回喂——父会话名下委派全部到终态时按回喂四规则校验并发起
 	// 协调者运行（仅任务绑定会话启用 D7，存量零变化）
 	s.Delegates.OnParentIdle = s.wakeTaskCoordinator
+	// REQ-642-c3b2 T7：子任务状态变化→父任务上卷＋阶段门检测（阶段完成唤醒编排器/末阶段整体确认）
+	s.wireTaskStageHooks(taskObs)
 	// REQ-387/M183：A2A 任务启动对账——悬挂 working 标 failed（重启中断诚实报错重新委派）
 	if n, err := st.MarkOrphanA2ATasks(); err == nil && n > 0 {
 		log.Printf("[a2a] 启动对账：%d 条悬挂任务标 failed（重启中断，可重新委派）", n)
