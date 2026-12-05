@@ -2,11 +2,13 @@ package api
 
 // REQ-642-c3b2/M450-c3b2 分层任务 API（124 号 §4.8/§5）：子任务清单（按阶段分组）、路线图确认
 // （服务端按计划落实第一阶段并启动，不再经模型）、路线图打回（编排器重出）、阶段门检测与编排器
-// 唤醒（阶段完成→唤醒；末阶段→父任务整体确认）。
+// 唤醒（阶段完成→唤醒；末阶段→父任务整体确认）；沉淀为工作流技能草稿（REQ-643 T8）。
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/ontoagents/ontoagents/backend/internal/chat"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
@@ -224,4 +226,74 @@ func (s *Server) wireTaskStageHooks(obs *chat.TaskRunObserver) {
 			}
 		}
 	}
+}
+
+// skillDraft 沉淀出的工作流技能草稿（124 号 §4.8「取实际的阶段与子任务结构生成技能草稿，
+// 经技能编辑界面确认后保存」——本端点只产草稿，入库走既有 POST /api/skills 由用户确认）。
+type skillDraft struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Instruction string `json:"instruction"`
+}
+
+// taskDistill POST /api/tasks/{id}/distill——沉淀为工作流技能草稿（REQ-643 T8）：前置=父任务
+// （parent_id 空）＋有拆分计划＋已完成（整体确认后）。草稿取实际的阶段与门（task.plan）＋已落实
+// 子任务形态（task 表实际行——标题/目标/每阶段 done 数），生成「适用判断/阶段/复杂度」三段正文；
+// 机制不含场景知识，草稿只是这次走通的编排的如实记录。
+func (s *Server) taskDistill(w http.ResponseWriter, r *http.Request) {
+	task, err := s.Store.GetTask(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if task.ParentID != "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "只有父任务可以沉淀工作流技能（子任务是阶段的具体执行）"})
+		return
+	}
+	plan, err := store.ParseStagePlan(task.Plan)
+	if err != nil || plan == nil || !plan.Split || len(plan.Stages) == 0 {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "该任务没有分层路线图，无从沉淀（低复杂度单层任务不产生编排）"})
+		return
+	}
+	if task.Status != store.TaskDone {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "任务完成后才可沉淀（整体确认之后的编排才值得固化为技能）"})
+		return
+	}
+	children, err := s.Store.ListTasks(store.TaskFilter{ParentID: task.ID, TopLevel: false})
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	byStage := map[int][]*store.Task{}
+	for _, c := range children {
+		byStage[c.StageNo] = append(byStage[c.StageNo], c)
+	}
+	var b strings.Builder
+	b.WriteString("【出计划方法（由任务《" + task.Title + "》沉淀）】\n## 适用判断\n" + strings.TrimSpace(task.Description) + "\n## 阶段\n")
+	for i, st := range plan.Stages {
+		n := i + 1
+		gate := "必须人工确认"
+		if st.Gate == store.GateAuto {
+			gate = "免确认（跑完即过）"
+		}
+		b.WriteString(fmt.Sprintf("%d. %s（门=%s）：%s\n", n, st.Name, st.Gate, gate))
+		for _, c := range byStage[n] {
+			goal := strings.TrimSpace(c.Description)
+			if len([]rune(goal)) > 60 {
+				goal = string([]rune(goal)[:60]) + "…"
+			}
+			b.WriteString(fmt.Sprintf("   - %s：%s\n", c.Title, goal))
+		}
+	}
+	b.WriteString("## 复杂度\n")
+	b.WriteString(fmt.Sprintf("本次实际拆 %d 阶段、%d 个子任务；类似规模参照此粒度，更简单的不拆（split=false），更复杂的在阶段边界再细化（已落实阶段不可改）。\n", len(plan.Stages), len(children)))
+	draft := skillDraft{
+		Name:        task.Title + " 工作流",
+		Description: "由任务《" + task.Title + "》整体确认后沉淀的工作流技能——" + strings.TrimSpace(task.Description),
+		Instruction: b.String(),
+	}
+	if len([]rune(draft.Description)) > 200 {
+		draft.Description = string([]rune(draft.Description)[:200])
+	}
+	writeJSON(w, http.StatusOK, draft)
 }

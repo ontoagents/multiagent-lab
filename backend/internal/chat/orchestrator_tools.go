@@ -35,6 +35,7 @@ func orchestratorTools(deps OrchestratorToolDeps) []einotool.BaseTool {
 		"提交分层路线图（结构化计划）。机制校验：阶段≤8、单阶段子任务≤8、每个子任务 goal 与 acceptance 非空、gate∈{confirm,auto}。不合规会被退回——重新出一次；仍不合规将降级为不拆分。提交成功后本轮应直接收束（等待用户确认路线图）。",
 		func(ctx context.Context, in struct {
 			Complexity string `json:"complexity" jsonschema:"复杂度：high|medium|low"`
+			SkillID    string `json:"skill_id,omitempty" jsonschema:"参照的工作流技能 id（按技能描述匹配或任务指定；无=留空）"`
 			Split      bool   `json:"split" jsonschema:"是否拆分（低复杂度=false，单层执行）"`
 			Stages     []struct {
 				Name     string `json:"name"`
@@ -55,7 +56,7 @@ func orchestratorTools(deps OrchestratorToolDeps) []einotool.BaseTool {
 				Error   string `json:"error,omitempty"`
 				Receipt string `json:"receipt,omitempty"`
 			}{}
-			plan := store.StagePlan{Complexity: in.Complexity, Split: in.Split}
+			plan := store.StagePlan{Complexity: in.Complexity, Split: in.Split, SkillID: in.SkillID}
 			for _, st := range in.Stages {
 				gate := store.StageGate{Name: st.Name, Gate: st.Gate}
 				for _, sub := range st.Subtasks {
@@ -245,19 +246,30 @@ func loadParentWithPlan(st *store.Store, taskID string) (*store.Task, *store.Sta
 }
 
 // orchestratorProtocolBriefing 首跑简报（无计划时）：判定复杂度→出路线图→收束（124 号 §4.8 编排器四件事的 1~2）。
-const orchestratorProtocolBriefing = `
+// T8：任务级手动指定的工作流技能（task.skill_id）在此点名——先读正文再出计划，并把 skill_id 写进计划。
+func orchestratorProtocolBriefing(task *store.Task) string {
+	manual := ""
+	if task != nil && task.SkillID != "" {
+		manual = fmt.Sprintf("本任务已指定工作流技能（skill_id=%s）——先用 load_skill 读其正文，参照其阶段与门出路线图，并把该 skill_id 写进 plan_propose。\n", task.SkillID)
+	}
+	return `
 
 # 编排协议（分层任务）
 你是本任务的编排者（只编排不干活）。本轮你要：
 1. 判定任务复杂度——一步能做完的用 plan_propose 提交 split=false；
-2. 较复杂任务用 plan_propose 提交全程路线图（阶段名＋门＋第一阶段的子任务拆分）；
-3. 提交成功后本轮收束——路线图会进预览卡等用户确认，不要继续调用工具。
+2. 较复杂任务先找工作流技能：` + manual + `可用技能里挑描述与本类任务匹配的（正文写「怎么出计划」——适用判断/阶段/复杂度），用 load_skill 读正文后参照其阶段与门出路线图，并把该技能 id 写进 plan_propose 的 skill_id；没有匹配的就按通用结构自己出；
+3. 用 plan_propose 提交全程路线图（阶段名＋门＋第一阶段的子任务拆分）；
+4. 提交成功后本轮收束——路线图会进预览卡等用户确认，不要继续调用工具。
 只编排不干活：具体执行由落实的子任务各自的运行承担。`
+}
 
 // orchestratorBriefing 唤醒轮简报（有计划时）：计划进度＋当前阶段＋落实指令（124 号 §4.8 编排器四件事的 3~4）。
 func orchestratorBriefing(task *store.Task, plan *store.StagePlan) string {
 	var b strings.Builder
 	b.WriteString("\n\n# 编排进度（分层任务）\n你是本任务的编排者（只编排不干活）。计划如下：\n")
+	if task.SkillID != "" {
+		b.WriteString(fmt.Sprintf("\n本任务已指定工作流技能（skill_id=%s）——修订路线图前用 load_skill 读其正文，参照其阶段与门。\n", task.SkillID))
+	}
 	for i, st := range plan.Stages {
 		state := "未落实"
 		if i+1 < task.StageNo {

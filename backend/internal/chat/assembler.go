@@ -1260,7 +1260,7 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 		if plan, _ := store.ParseStagePlan(sc.Task.Plan); plan != nil {
 			instruction += orchestratorBriefing(sc.Task, plan)
 		} else {
-			instruction += orchestratorProtocolBriefing
+			instruction += orchestratorProtocolBriefing(sc.Task)
 		}
 		tb.Warnings = append(tb.Warnings, "已装配分层编排器工具族（plan_propose/subtask_create/subtask_list/deliverable_read）——只编排不干活，路线图提交后收束")
 	}

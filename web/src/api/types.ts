@@ -842,6 +842,8 @@ export interface Task {
   stage_no: number
   kind?: string
   plan?: StagePlan
+  /** 任务级手动指定的工作流技能（REQ-643-034b T8；空=编排器按技能描述自行匹配） */
+  skill_id?: string
   position: number
   created_at: string
   updated_at: string
@@ -877,6 +879,13 @@ export interface TaskStageGroup {
   gate?: string
   name?: string
   tasks: Task[]
+}
+
+/** 沉淀出的工作流技能草稿（POST /api/tasks/{id}/distill，T8——入库走 POST /api/skills 由用户确认） */
+export interface SkillDraft {
+  name: string
+  description: string
+  instruction: string
 }
 
 /** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：task.deliverable 单槽=最近一次 */

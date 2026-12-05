@@ -10,7 +10,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, StageGate, StagePlan, StageSubtaskSpec, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Skill, StageGate, StagePlan, StageSubtaskSpec, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -135,8 +135,10 @@ export default function EngineeringPage() {
   const [panelView, setPanelView] = useState<EngineeringPanelView>('config')
 
   const [projects, setProjects] = useState<Project[]>([])
+  const [skills, setSkills] = useState<Skill[]>([])
   const reload = () => {
     api.listProjects().then(setProjects).catch(() => setProjects([]))
+    api.listSkills().then((ss) => setSkills(ss.filter((x) => x.kind !== 'collection'))).catch(() => setSkills([]))
     api.listEngineerings().then((ws) => {
       setEngineerings(ws)
       setLoadErr(null)
@@ -189,7 +191,7 @@ export default function EngineeringPage() {
   }
 
   /** 一句话建任务（TaskBoard 快捷建提交）：负责人缺省=工程默认智能体；「问一句」=auto＋建即跑 */
-  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean }) => {
+  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string }) => {
     if (!activeEngineering) {
       showToast('先在左侧选择一个工程，再建任务', 'err')
       return
@@ -203,6 +205,7 @@ export default function EngineeringPage() {
         assignee_type: opts.assigneeType ?? 'agent',
         confirm_mode: opts.auto ? 'auto' : 'manual',
         work_dir: opts.workDir || '',
+        skill_id: opts.skillId || undefined,
       })
       bumpData()
       setActiveTaskId(t.id)
@@ -340,6 +343,7 @@ export default function EngineeringPage() {
                     onKw={setKw}
                     onOpenTask={setActiveTaskId}
                     onQuickCreate={quickCreate}
+                    skills={skills}
                     launchTask={launchTask}
                     onChanged={() => {
                       bumpData()
@@ -560,6 +564,7 @@ function TaskBoard({
   onQuickCreate,
   launchTask,
   onChanged,
+  skills,
 }: {
   eng: Engineering
   tasks: Task[]
@@ -574,9 +579,11 @@ function TaskBoard({
   kw: string
   onKw: (v: string) => void
   onOpenTask: (id: string) => void
-  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean }) => void
+  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string }) => void
   launchTask: (taskId: string, onDone?: () => void) => { abort: () => void; done: Promise<void> }
   onChanged: () => void
+  /** 工作流技能候选（REQ-643 T8：任务级手动指定编排参照——普通技能，集合除外） */
+  skills?: Skill[]
 }) {
   const { showToast } = useUI()
   const [title, setTitle] = useState('')
@@ -586,6 +593,7 @@ function TaskBoard({
   const [assigneeId, setAssigneeId] = useState('')
   const [assigneeType, setAssigneeType] = useState<'agent' | 'project'>('agent')
   const [workDir, setWorkDir] = useState('')
+  const [skillId, setSkillId] = useState('')
   const [creating, setCreating] = useState(false)
   const inputRef = useRef<InputRef>(null)
   useEffect(() => {
@@ -603,11 +611,13 @@ function TaskBoard({
         assigneeType,
         workDir,
         auto,
+        skillId,
       })
       setTitle('')
       setAcceptanceText('')
       setWorkDir('')
       setAssigneeId('')
+      setSkillId('')
       setExpanded(false)
     } finally {
       setCreating(false)
@@ -707,6 +717,18 @@ function TaskBoard({
               value={acceptanceText}
               onChange={(e) => setAcceptanceText(e.target.value)}
               data-testid="eng-task-quick-acceptance"
+            />
+            <Select
+              size="small"
+              style={{ minWidth: 260 }}
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="工作流技能（可选——编排器出路线图的参照；不选则按描述自行匹配）"
+              value={skillId || undefined}
+              onChange={(v) => setSkillId(v ?? '')}
+              options={(skills ?? []).map((sk) => ({ value: sk.id, label: sk.name, title: sk.description }))}
+              data-testid="eng-task-quick-skill"
             />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <Select
@@ -1017,6 +1039,9 @@ function TaskDetail({
   // T7 分层面：子任务按阶段分组＋子任务详情内嵌导航（复用任务详情）
   const [stageGroups, setStageGroups] = useState<TaskStageGroup[]>([])
   const [subTaskId, setSubTaskId] = useState<string | null>(null)
+  // T8 沉淀面：整体确认后可把走通的编排沉淀为工作流技能草稿（确认后入库）
+  const [draft, setDraft] = useState<{ name: string; description: string; instruction: string } | null>(null)
+  const [distilling, setDistilling] = useState(false)
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
 
@@ -1166,6 +1191,22 @@ function TaskDetail({
             {!open && (
               <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => doAction(async () => { await api.deleteTask(t.id); onDeleted() })}>删除</Button>
             )}
+            {!t.parent_id && t.plan?.split && t.status === 'done' && (
+              <Button size="small" type="text" icon={<RedoOutlined />} loading={distilling}
+                onClick={async () => {
+                  setDistilling(true)
+                  try {
+                    setDraft(await api.taskDistill(t.id))
+                  } catch (e: any) {
+                    showToast(e.message, 'err')
+                  } finally {
+                    setDistilling(false)
+                  }
+                }}
+                data-testid="task-distill">
+                沉淀为工作流技能
+              </Button>
+            )}
           </div>
         </div>
 
@@ -1283,6 +1324,42 @@ function TaskDetail({
           onChange={(e) => setRejectText(e.target.value)}
           data-testid="task-reject-input"
         />
+      </Modal>
+
+      {/* 沉淀草稿 Modal（REQ-643 T8）：取走通编排的实际阶段/子任务结构生成草稿——用户改认后入库 */}
+      <Modal
+        title="沉淀为工作流技能（草稿确认）"
+        open={draft !== null}
+        onCancel={() => setDraft(null)}
+        onOk={async () => {
+          if (!draft) return
+          try {
+            await api.createSkill({ name: draft.name, description: draft.description, instruction: draft.instruction, tools: [], enabled: true })
+            showToast('工作流技能已入库——可在技能模块查看/修改')
+            setDraft(null)
+          } catch (e: any) {
+            showToast(e.message, 'err')
+          }
+        }}
+        okText="确认入库"
+        cancelText="取消"
+        width={640}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Input size="small" value={draft?.name ?? ''} onChange={(e) => draft && setDraft({ ...draft, name: e.target.value })} placeholder="技能名" data-testid="task-distill-name" />
+          <Input size="small" value={draft?.description ?? ''} onChange={(e) => draft && setDraft({ ...draft, description: e.target.value })} placeholder="描述（参与技能匹配）" />
+          <Input.TextArea
+            autoSize={{ minRows: 10, maxRows: 18 }}
+            value={draft?.instruction ?? ''}
+            onChange={(e) => draft && setDraft({ ...draft, instruction: e.target.value })}
+            placeholder="技能正文（怎么出计划：适用判断/阶段/复杂度）"
+            style={{ fontFamily: 'monospace', fontSize: 12 }}
+            data-testid="task-distill-instruction"
+          />
+          <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+            草稿取自本次走通的编排（实际阶段与门＋已落实子任务）；入库后作为普通技能可改可删，编排器出路线图时按描述匹配参照。
+          </Typography.Text>
+        </div>
       </Modal>
 
       {/* 「展开过程」抽屉（124 号 §6）：绑定会话 ChatWindow——可看可插话；挂起答复/审批卡复用内建能力 */}

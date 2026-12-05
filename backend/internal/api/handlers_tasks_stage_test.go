@@ -7,6 +7,7 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -262,5 +263,74 @@ func TestStageGateCheck(t *testing.T) {
 	got2, _ := srv.Store.GetTask(parent2.ID)
 	if got2.Status != store.TaskWaiting || got2.WaitingKind != store.WaitDeliverable {
 		t.Fatalf("末阶段完成应整体确认: %s/%s", got2.Status, got2.WaitingKind)
+	}
+}
+
+// TestTaskDistill REQ-643 T8：沉淀为工作流技能草稿——守卫（子任务/无计划/未完成 409）＋
+// 草稿内容（实际阶段与门＋已落实子任务形态＋拆分指引）。
+func TestTaskDistill(t *testing.T) {
+	srv, do, parent, _ := stageFixture(t)
+	// 守卫：未完成（todo）→ 409
+	if code, _, _ := do("POST", "/api/tasks/"+parent.ID+"/distill", nil); code != 409 {
+		t.Fatalf("未完成任务沉淀应 409: %d", code)
+	}
+	// 守卫：无计划任务 → 409
+	noPlan, err := srv.Store.CreateTask(&store.Task{EngineeringID: parent.EngineeringID, Title: "无计划", AssigneeID: parent.AssigneeID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := do("POST", "/api/tasks/"+noPlan.ID+"/distill", nil); code != 409 {
+		t.Fatalf("无计划沉淀应 409: %d", code)
+	}
+	// 走完整链：落实阶段 1 子任务并到 done，父任务整体确认→done
+	tp := testStagePlan()
+	created, err := srv.Store.FulfilPlanStage(parent, 1, tp.Stages[0].Subtasks, tp.Stages[0].Gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := created[0]
+	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvStart}, store.ActorUser, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvRunFinished, Reason: store.RunCompleted}, store.ActorSystem, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvUserConfirm}, store.ActorUser, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	// 单测不经观察器/阶段门——父任务直接推到等你·交付（deliverable 等待子类只经运行转移落，
+	// EvSuspended 会归一为 question——用 CommitTaskTransition 直推）再整体确认
+	cur, _ := srv.Store.GetTask(parent.ID)
+	if _, _, err := srv.Store.CommitTaskTransition(cur, store.TaskWaiting, store.WaitDeliverable, "test", store.ActorSystem, "r2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := srv.Store.ApplyTaskEvent(parent.ID, store.TaskEvent{Kind: store.EvUserConfirm}, store.ActorUser, "r2"); err != nil {
+		t.Fatal(err)
+	}
+	// 守卫：子任务沉淀 → 409
+	if code, _, _ := do("POST", "/api/tasks/"+sub.ID+"/distill", nil); code != 409 {
+		t.Fatalf("子任务沉淀应 409: %d", code)
+	}
+	// 正常：草稿带实际阶段/门/子任务形态
+	code, _, body := do("POST", "/api/tasks/"+parent.ID+"/distill", nil)
+	if code != 200 {
+		t.Fatalf("沉淀应 200: %d %v", code, body)
+	}
+	raw, _ := json.Marshal(body)
+	var draft struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Instruction string `json:"instruction"`
+	}
+	if err := json.Unmarshal(raw, &draft); err != nil {
+		t.Fatal(err)
+	}
+	if draft.Name == "" || len(draft.Instruction) == 0 {
+		t.Fatalf("草稿失真: %+v", draft)
+	}
+	for _, want := range []string{"父任务 工作流", "适用判断", "分析（门=confirm）", "分析子任务", "复杂度"} {
+		if !strings.Contains(draft.Name+draft.Instruction, want) {
+			t.Fatalf("草稿缺 %q: %s", want, draft.Instruction[:min(len(draft.Instruction), 300)])
+		}
 	}
 }

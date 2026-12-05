@@ -30,6 +30,8 @@ func (s *Server) registerTaskRoutes() {
 	m.HandleFunc("GET /api/tasks/{id}/children", s.taskChildren)
 	m.HandleFunc("POST /api/tasks/{id}/plan/confirm", s.taskPlanConfirm)
 	m.HandleFunc("POST /api/tasks/{id}/plan/reject", s.taskPlanReject)
+	// REQ-643-034b T8：沉淀为工作流技能
+	m.HandleFunc("POST /api/tasks/{id}/distill", s.taskDistill)
 }
 
 // listTasks GET /api/tasks?engineering_id=&status=&q=&assignee_id=——默认只返回顶层任务（看板只放
@@ -55,6 +57,7 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 }
 
 // taskReq 建任务载荷。start=true 即建即跑（返回 SSE，同 start 端点契约）；负责人缺省=工程默认智能体。
+// skill_id（REQ-643 T8）=任务级手动指定的工作流技能（空=编排器按技能描述自行匹配）。
 type taskReq struct {
 	EngineeringID string   `json:"engineering_id"`
 	Title         string   `json:"title"`
@@ -64,6 +67,7 @@ type taskReq struct {
 	AssigneeID    string   `json:"assignee_id"`
 	ConfirmMode   string   `json:"confirm_mode"`
 	WorkDir       string   `json:"work_dir"`
+	SkillID       string   `json:"skill_id"`
 	Start         bool     `json:"start"`
 }
 
@@ -91,10 +95,14 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	if err := s.checkTaskSkill(req.SkillID); err != nil {
+		writeErr(w, err)
+		return
+	}
 	created, err := s.Store.CreateTask(&store.Task{
 		EngineeringID: req.EngineeringID, Title: req.Title, Description: req.Description,
 		Acceptance: req.Acceptance, AssigneeType: req.AssigneeType, AssigneeID: req.AssigneeID,
-		ConfirmMode: req.ConfirmMode, WorkDir: workDir,
+		ConfirmMode: req.ConfirmMode, WorkDir: workDir, SkillID: req.SkillID,
 	})
 	if err != nil {
 		writeErr(w, err)
@@ -158,7 +166,7 @@ func (s *Server) taskMemoryScope(conv *store.Conversation) string {
 }
 
 // taskUpdateReq 改任务载荷：标题/描述/验收标准/目录全量覆盖；负责人两字段皆空=不改，
-// 带值则仅 todo 可改（124 号 §5）。
+// 带值则仅 todo 可改（124 号 §5）；skill_id 空串=不改，带值仅 todo 可改（REQ-643 T8）。
 type taskUpdateReq struct {
 	Title        string   `json:"title"`
 	Description  string   `json:"description"`
@@ -166,6 +174,7 @@ type taskUpdateReq struct {
 	WorkDir      string   `json:"work_dir"`
 	AssigneeType string   `json:"assignee_type"`
 	AssigneeID   string   `json:"assignee_id"`
+	SkillID      string   `json:"skill_id"`
 }
 
 func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
@@ -184,6 +193,12 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	if req.SkillID != "" {
+		if err := s.checkTaskSkill(req.SkillID); err != nil {
+			writeErr(w, err)
+			return
+		}
+	}
 	// 已启动过的任务（已有绑定会话）不改负责人类型：智能体会话无法改作团队会话
 	if prev.ConversationID != "" && req.AssigneeType != "" && req.AssigneeType != prev.AssigneeType {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "任务已启动过，负责人类型不能再改（执行会话已绑定）"})
@@ -191,7 +206,7 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.Store.UpdateTask(&store.Task{
 		ID: prev.ID, Title: req.Title, Description: req.Description, Acceptance: req.Acceptance,
-		WorkDir: workDir, AssigneeType: req.AssigneeType, AssigneeID: req.AssigneeID,
+		WorkDir: workDir, AssigneeType: req.AssigneeType, AssigneeID: req.AssigneeID, SkillID: req.SkillID,
 	})
 	if err != nil {
 		writeErr(w, err)
@@ -213,4 +228,16 @@ func (s *Server) deleteTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "1"})
+}
+
+// checkTaskSkill 任务级手动指定的工作流技能存在性校验（REQ-643 T8）：空=未指定放行；
+// 指定了不存在的技能 400（装配期提示词如实降级不够诚实——入口先挡）。
+func (s *Server) checkTaskSkill(skillID string) error {
+	if skillID == "" {
+		return nil
+	}
+	if _, err := s.Store.GetSkill(skillID); err != nil {
+		return &store.HTTPError{Status: http.StatusBadRequest, Msg: "skill_id 不存在（工作流技能须为技能库中的技能）: " + skillID}
+	}
+	return nil
 }

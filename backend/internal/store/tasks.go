@@ -64,6 +64,7 @@ type Task struct {
 	StageNo        int             `json:"stage_no"`
 	Kind           string          `json:"kind,omitempty"`
 	Plan           json.RawMessage `json:"plan,omitempty"`
+	SkillID        string          `json:"skill_id,omitempty"` // REQ-643 T8：任务级手动指定的工作流技能（空=编排器自行匹配）
 	Position       float64         `json:"position"`
 	CreatedAt      string          `json:"created_at"`
 	UpdatedAt      string          `json:"updated_at"`
@@ -97,11 +98,11 @@ type TaskStatusLog struct {
 // （INSERT 列清单里不能放表达式）。
 const taskCols = `id, engineering_id, title, description, acceptance, status, waiting_kind, assignee_type, assignee_id,
  confirm_mode, work_dir, conversation_id, deliverable, wake_count, COALESCE(parent_id,''), stage_no, kind, plan,
- position, created_at, updated_at, done_at, cancelled_at`
+ position, created_at, updated_at, done_at, cancelled_at, skill_id`
 
 const taskInsertCols = `id, engineering_id, title, description, acceptance, status, waiting_kind, assignee_type, assignee_id,
  confirm_mode, work_dir, conversation_id, deliverable, wake_count, parent_id, stage_no, kind, plan,
- position, created_at, updated_at, done_at, cancelled_at`
+ position, created_at, updated_at, done_at, cancelled_at, skill_id`
 
 func scanTask(row interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
@@ -109,7 +110,8 @@ func scanTask(row interface{ Scan(...any) error }) (*Task, error) {
 	var deliverable, plan string
 	err := row.Scan(&t.ID, &t.EngineeringID, &t.Title, &t.Description, &acceptance, &t.Status, &t.WaitingKind,
 		&t.AssigneeType, &t.AssigneeID, &t.ConfirmMode, &t.WorkDir, &t.ConversationID, &deliverable, &t.WakeCount,
-		&t.ParentID, &t.StageNo, &t.Kind, &plan, &t.Position, &t.CreatedAt, &t.UpdatedAt, &t.DoneAt, &t.CancelledAt)
+		&t.ParentID, &t.StageNo, &t.Kind, &plan, &t.Position, &t.CreatedAt, &t.UpdatedAt, &t.DoneAt, &t.CancelledAt,
+		&t.SkillID)
 	if err != nil {
 		return nil, err
 	}
@@ -209,10 +211,10 @@ func (s *Store) CreateTask(t *Task) (*Task, error) {
 	t.Status, t.WaitingKind, t.ConversationID = TaskTodo, "", ""
 	t.DoneAt, t.CancelledAt = "", ""
 	ts := now()
-	_, err = s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	_, err = s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		t.ID, t.EngineeringID, t.Title, t.Description, string(acc), t.Status, t.WaitingKind, t.AssigneeType, t.AssigneeID,
 		t.ConfirmMode, t.WorkDir, t.ConversationID, rawJSON(t.Deliverable), t.WakeCount, engBindVal(&t.ParentID), t.StageNo,
-		t.Kind, rawJSON(t.Plan), t.Position, ts, ts, t.DoneAt, t.CancelledAt)
+		t.Kind, rawJSON(t.Plan), t.Position, ts, ts, t.DoneAt, t.CancelledAt, t.SkillID)
 	if err != nil {
 		return nil, err
 	}
@@ -322,8 +324,14 @@ func (s *Store) UpdateTask(t *Task) (*Task, error) {
 		t.Acceptance = []string{}
 	}
 	acc, _ := json.Marshal(t.Acceptance)
-	res, err := s.DB.Exec(`UPDATE task SET title=?, description=?, acceptance=?, work_dir=?, assignee_type=?, assignee_id=?, updated_at=? WHERE id=?`,
-		t.Title, t.Description, string(acc), t.WorkDir, t.AssigneeType, t.AssigneeID, now(), t.ID)
+	// skill_id（REQ-643 T8 任务级手动指定工作流技能）：未带值沿用原值；仅 todo 可改（已启动不改编排参照）
+	if t.SkillID == "" {
+		t.SkillID = cur.SkillID
+	} else if cur.Status != TaskTodo {
+		return nil, &HTTPError{Status: 400, Msg: "skill can only be changed while the task is todo"}
+	}
+	res, err := s.DB.Exec(`UPDATE task SET title=?, description=?, acceptance=?, work_dir=?, assignee_type=?, assignee_id=?, skill_id=?, updated_at=? WHERE id=?`,
+		t.Title, t.Description, string(acc), t.WorkDir, t.AssigneeType, t.AssigneeID, t.SkillID, now(), t.ID)
 	if err != nil {
 		return nil, err
 	}

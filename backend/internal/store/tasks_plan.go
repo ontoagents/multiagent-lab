@@ -178,10 +178,10 @@ func (s *Store) CreateSubtask(parent *Task, stageNo int, sub StageSubtask) (*Tas
 	}
 	ts := now()
 	t.ID = NewID()
-	if _, err := s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	if _, err := s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		t.ID, t.EngineeringID, t.Title, t.Description, string(acc), t.Status, t.WaitingKind, t.AssigneeType, t.AssigneeID,
 		t.ConfirmMode, t.WorkDir, t.ConversationID, rawJSON(t.Deliverable), t.WakeCount, engBindVal(&t.ParentID), t.StageNo,
-		t.Kind, rawJSON(t.Plan), t.Position, ts, ts, t.DoneAt, t.CancelledAt); err != nil {
+		t.Kind, rawJSON(t.Plan), t.Position, ts, ts, t.DoneAt, t.CancelledAt, ""); err != nil {
 		return nil, err
 	}
 	return s.GetTask(t.ID)
@@ -288,10 +288,10 @@ func (s *Store) FulfilPlanStage(parent *Task, stageNo int, subs []StageSubtask, 
 		}
 		ts := now()
 		id := NewID()
-		if _, err := s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		if _, err := s.DB.Exec(`INSERT INTO task (`+taskInsertCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			id, parent.EngineeringID, sub.Title, sub.Goal, string(acc), TaskTodo, "", assigneeType, assigneeID,
 			confirmMode, parent.WorkDir, "", "", 0, engBindVal(&parent.ID), stageNo,
-			sub.Kind, "", float64(i), ts, ts, "", ""); err != nil {
+			sub.Kind, "", float64(i), ts, ts, "", "", ""); err != nil {
 			return created, err
 		}
 		t, err := s.GetTask(id)

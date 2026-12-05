@@ -20,6 +20,7 @@ import type {
   TaskStageGroup,
   TaskTimelineItem,
   StagePlan,
+  SkillDraft,
   AiDraftResult,
   BuildQualitySummary,
   QualityScoreRow,
@@ -209,6 +210,9 @@ export const taskPlanConfirm = (id: string, plan?: StagePlan) =>
   })
 export const taskPlanReject = (id: string, content: string) =>
   req<{ ok: string }>(`/api/tasks/${encodeURIComponent(id)}/plan/reject`, { method: 'POST', body: JSON.stringify({ content }) })
+/** 沉淀为工作流技能草稿（T8：只产草稿——入库走 createSkill 由用户确认） */
+export const taskDistill = (id: string) =>
+  req<SkillDraft>(`/api/tasks/${encodeURIComponent(id)}/distill`, { method: 'POST', body: '{}' })
 
 /** 任务打回（意见落评论并发起新运行——SSE；前端经 startTask 语义之外的专用端点发起新一轮）。
  *  reject 返回 SSE 流，走 streamRun 同款通道。 */
@@ -1096,6 +1100,7 @@ export const api = {
   taskChildren,
   taskPlanConfirm,
   taskPlanReject,
+  taskDistill,
   startTask: (taskId: string, body: { input?: string; debug_level?: number; debug_persist?: boolean } = {}, onEvent: (ev: { event: string; data: any }) => void) =>
     startTask(taskId, body, onEvent),
   commentTaskStream: (taskId: string, content: string, onEvent: (ev: { event: string; data: any }) => void) =>

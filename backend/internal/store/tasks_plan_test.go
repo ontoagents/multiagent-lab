@@ -4,6 +4,7 @@ package store
 // 错误、split=false 无阶段）、阶段落实与阶段门（auto/confirm）、上卷规则、父子 work_dir 继承。
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -201,4 +202,40 @@ func TestRollupParentStatus(t *testing.T) {
 		t.Fatal("剩余子任务 todo 时不应卷")
 	}
 	_ = c2
+}
+
+// TestTaskSkillIDAndWorkflowSeeds REQ-643 T8：task.skill_id 往返（建/改/读）＋种子工作流技能在库
+// （迁移 097 幂等 seed——普通技能可改删，非 builtin）。
+func TestTaskSkillIDAndWorkflowSeeds(t *testing.T) {
+	st := newEngineeringTestStore(t)
+	agent, _ := st.CreateAgent(&Agent{Name: "编排者"})
+	eng, _ := st.CreateEngineering(&Engineering{Name: "分层工程", DefaultAgentID: agent.ID})
+	parent, err := st.CreateTask(&Task{EngineeringID: eng.ID, Title: "父任务", AssigneeID: agent.ID, SkillID: "skill_wf_feature_dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetTask(parent.ID)
+	if got.SkillID != "skill_wf_feature_dev" {
+		t.Fatalf("建任务应带上 skill_id: %q", got.SkillID)
+	}
+	// 改：todo 可改
+	if _, err := st.UpdateTask(&Task{ID: parent.ID, Title: "父任务", SkillID: "skill_wf_research"}); err != nil {
+		t.Fatalf("todo 改 skill_id 失败: %v", err)
+	}
+	if got, _ = st.GetTask(parent.ID); got.SkillID != "skill_wf_research" {
+		t.Fatalf("改后 skill_id 失真: %q", got.SkillID)
+	}
+	// 种子工作流技能在库且非 builtin（可改删）
+	sk, err := st.GetSkill("skill_wf_feature_dev")
+	if err != nil {
+		t.Fatalf("种子工作流技能不在库: %v", err)
+	}
+	if sk.Builtin || sk.Instruction == "" || !strings.Contains(sk.Instruction, "适用判断") {
+		t.Fatalf("种子技能形态失真: builtin=%v instruction-len=%d", sk.Builtin, len(sk.Instruction))
+	}
+	for _, id := range []string{"skill_wf_research", "skill_wf_bugfix", "skill_wf_docs"} {
+		if _, err := st.GetSkill(id); err != nil {
+			t.Fatalf("种子技能 %s 不在库: %v", id, err)
+		}
+	}
 }
