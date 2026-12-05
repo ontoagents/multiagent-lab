@@ -5,21 +5,24 @@
  */
 :root {
   /* REQ-536/M390 字号令牌封闭四档：新代码禁裸写 fontSize 字面量，触碰即归拢（≤11px 正文性
-     小字抬 caption 下限，纯装饰徽标豁免——详设口径）。 */
+     小字抬 caption 下限，纯装饰徽标豁免——详设口径）。
+     REQ-645 演进（125 号 §3.3/D2）：界面基准 13——body 13.5→13、secondary 12.5 并入 caption 12；
+     12.5/13.5 两档退役（R4 摘除别名），17 号 §1.3④ 演进注随 R4 回写。 */
   --fs-caption: 12px;
-  --fs-secondary: 12.5px;
-  --fs-body: 13.5px;
+  --fs-secondary: 12px;
+  --fs-body: 13px;
   --fs-title: 15px;
-  /* REQ-644：幽灵令牌修复——本行 2211cc13（REQ-240⑥）误写成 var(--c-bg) 自引用，
-     亮色解析为空（127 处引用落空、body 无分层底）；恢复 1f6d247e 以来的基线值 #f6f7fb。 */
-  --c-bg: #f6f7fb;
-  --c-line: #e6e8f0;
-  --c-ink: #1c2130;
-  --c-ink-2: #575e75;
-  --c-ink-3: #8b91a7;
+  /* REQ-645：「专注」风格包令牌值（125 号 §3.2）——--c-* 为迁移期别名（消费方 R3 起逐步转 --oa-*，R4 摘别名）。
+     REQ-644：幽灵令牌修复——本行 2211cc13（REQ-240⑥）误写成 var(--c-bg) 自引用，
+     亮色解析为空（127 处引用落空、body 无分层底）；基线值恢复后随 R2 换入「专注」bg-app。 */
+  --c-bg: #f4f5f9;
+  --c-line: #e9ebf2;
+  --c-ink: #1a1d29;
+  --c-ink-2: #495164;
+  --c-ink-3: #666e88;
   --c-brand: #4f46e5;
-  --c-err: #c2373f;
-  --c-err-weak: #fdeef0;
+  --c-err: #c42b35;
+  --c-err-weak: #fdecec;
   /* 别名令牌（REQ-237 F13 清账）：历史内联样式的 --c-border/--c-bg-soft 原为无定义幽灵令牌（全靠 fallback） */
   --c-border: var(--c-line);
   --c-bg-soft: var(--c-bg);
@@ -34,7 +37,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { font-size: 14px; background: var(--c-bg); }
+body { font-size: 13px; background: var(--c-bg); }
 
 /* ---- 布局 ---- */
 /* 根因修复：antd <App> 在 #root 与 .app 之间渲染 .ant-app 包裹 div（默认无高度），
@@ -740,39 +743,71 @@ pre.raw-json {
 .cmp-pane-status.st-lost .dot { background: #d46b08; }
 @keyframes cmp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
-/* ---- REQ-240 前端优化⑥：暗色主题（html[data-theme='dark']；亮色默认不动） ---- */
+/* ---- REQ-240 前端优化⑥：暗色主题（html[data-theme='dark']；REQ-645 起取值=「专注」暗色，125 号 §3.2） ---- */
 html[data-theme='dark'] {
-  --c-bg: #12151f;
-  --c-line: #2a2f42;
-  --c-ink: #e6e8f2;
-  --c-ink-2: #aab0c5;
-  --c-ink-3: #7d8399;
-  --c-brand: #818cf8;
-  --c-err: #e5484d;
-  --c-err-weak: #3a1d24;
+  --c-bg: #0e1118;
+  --c-line: #252a3a;
+  --c-ink: #eaecf4;
+  --c-ink-2: #a9b1c6;
+  --c-ink-3: #8790a6;
+  --c-brand: #8b93f8;
+  --c-err: #f0707a;
+  --c-err-weak: #3a1d22;
   --c-border: var(--c-line);
-  --c-bg-soft: #181c29;
-  --c-panel: #171b28;
-  --c-hover-soft: #1f2436;
-  --c-active-soft: #232946;
-  --c-icon-soft: #232946;
+  --c-bg-soft: #1a1f2e;
+  --c-panel: #151926;
+  --c-hover-soft: #212738;
+  --c-active-soft: #272e47;
+  --c-icon-soft: #252a4b;
 }
 :root {
-  --c-panel: #fff;
-  --c-hover-soft: #eef0f6;
-  --c-active-soft: #e9ebf7;
-  --c-icon-soft: #e6e8fb;
-  --c-bg-soft: #f7f8fc;
+  /* REQ-645：「专注」亮色四件（面板/悬停/选中/图标底）——原 :root 取值随风格包换值 */
+  --c-panel: #ffffff;
+  --c-hover-soft: #eceef5;
+  --c-active-soft: #e3e5f2;
+  --c-icon-soft: #ecebfd;
+  --c-bg-soft: #f7f8fb;
 }
 /* REQ-644：原 html[data-theme='light'] 自引用块（--c-panel: var(--c-panel) 等五条）已删除——
    其优先级压过 :root 真实取值且循环引用解析为空（幽灵令牌，125 号 §1.3）；亮色取值即上方 :root。 */
 html[data-theme='dark'] .global-nav {
-  background: linear-gradient(180deg, #171b28 0%, #141824 100%);
+  background: linear-gradient(180deg, #151926 0%, #12151f 100%);
   box-shadow: none;
 }
 html[data-theme='dark'] .module-tabs {
-  background: #171b28;
+  background: #151926;
 }
+
+/* ---- REQ-645：设置 · 外观分区（125 号 §5.7；样式收编令牌，零内联/零裸字号） ---- */
+.ap-cards { display: grid; grid-template-columns: repeat(2, minmax(240px, 320px)); gap: 12px; margin-top: 12px; }
+.ap-card {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+  padding: 8px; text-align: left; border: 1px solid var(--c-line-strong, var(--c-line));
+  border-radius: 8px; background: none; color: inherit; cursor: pointer;
+  transition: border-color .1s ease;
+}
+.ap-card:hover { border-color: var(--c-ink-3); }
+.ap-card.on { border-color: var(--c-brand); box-shadow: inset 0 0 0 1px var(--c-brand); }
+.ap-card-ok {
+  position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; line-height: 1;
+}
+.ap-thumb { display: grid; grid-template-columns: 1fr 1fr; border-radius: 5px; overflow: hidden; border: 1px solid var(--c-line); }
+.ap-thumb-half { position: relative; display: block; height: 56px; overflow: hidden; background: var(--t-app); }
+.ap-t-nav { position: absolute; left: 0; top: 0; bottom: 0; width: 26%; background: var(--t-surface); border-right: 1px solid var(--t-line); }
+.ap-t-head { position: absolute; left: 26%; right: 0; top: 0; height: 10px; background: var(--t-surface); border-bottom: 1px solid var(--t-line); }
+.ap-t-accent { position: absolute; right: 8%; top: 5px; width: 20%; height: 5px; border-radius: 2px; background: var(--t-accent); }
+.ap-t-line { position: absolute; left: 32%; height: 3px; border-radius: 2px; background: var(--t-fg3); }
+.ap-t-l1 { top: 18px; width: 42%; background: var(--t-fg); opacity: .8; }
+.ap-t-l2 { top: 27px; width: 58%; }
+.ap-t-l3 { top: 36px; width: 50%; }
+.ap-t-card { position: absolute; right: 6%; bottom: 5px; width: 26%; height: 13px; border: 1px solid var(--t-line); border-radius: 3px; background: var(--t-surface); }
+.ap-card-name { font-weight: 600; margin-top: 6px; }
+.ap-card-desc { font-size: var(--fs-caption); color: var(--c-ink-3); }
+.ap-hint { font-size: var(--fs-caption); color: var(--c-ink-3); margin: 10px 0 0; }
+.ap-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.ap-lab { font-weight: 500; }
+.ap-eff { font-size: var(--fs-caption); color: var(--c-ink-3); }
 html[data-theme='dark'] .onto-nav-item:hover { background: var(--c-hover-soft); }
 html[data-theme='dark'] .onto-nav-item.active { background: var(--c-active-soft); border-color: #3b4266; }
 html[data-theme='dark'] .onto-nav-icon { background: var(--c-icon-soft); border-color: #3b4266; }

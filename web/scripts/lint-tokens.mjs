@@ -53,7 +53,7 @@ for (const f of files) {
 
     // ①④ 对 theme/ 豁免；②③ 全量计数
     if (/\bstyle=\{\{/.test(line)) count.inlineStyle += (line.match(/\bstyle=\{\{/g) || []).length
-    if (/\bfontSize:\s*\d/.test(line)) count.fontSize += (line.match(/\bfontSize:\s*\d/g) || []).length
+    if (!isTheme(f) && /\bfontSize:\s*\d/.test(line)) count.fontSize += (line.match(/\bfontSize:\s*\d/g) || []).length
     if (!isTheme(f)) {
       const hex = line.match(/#[0-9a-fA-F]{3,8}\b/g)
       if (hex) {

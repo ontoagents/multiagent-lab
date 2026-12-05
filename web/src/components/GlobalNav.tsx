@@ -113,21 +113,22 @@ function ThemeToggle({ collapsed }: { collapsed: boolean }) {
     return () => window.removeEventListener(THEME_EVENT, sync)
   }, [])
   const dark = t === 'dark'
+  // 125 号 §5.7（REQ-645）：快捷钮只承担明暗一键切换，标签写「切换深色 / 切换浅色」；
+  // 完整外观（风格 + 明暗）在设置页「外观」分区。
+  const label = dark ? '切换浅色' : '切换深色'
   const btn = (
     <button
       type="button"
       className="gn-item gn-foot-btn"
-      aria-label={dark ? '切换为亮色' : '切换为暗色'}
+      aria-label={label}
       onClick={toggleTheme}
     >
       <span className="gn-item-icon">{dark ? <SunOutlined /> : <MoonOutlined />}</span>
-      {!collapsed && <span className="gn-item-text">{
-        dark ? '亮色模式' : '暗色模式'
-      }</span>}
+      {!collapsed && <span className="gn-item-text">{label}</span>}
     </button>
   )
   // 评审修正：收起态提示单源走 Tooltip（原生 title 会与 Tooltip 叠出双提示，foot 三钮一致）
-  return collapsed ? <Tooltip title={dark ? '切换为亮色' : '切换为暗色'} placement="right">{btn}</Tooltip> : btn
+  return collapsed ? <Tooltip title={label} placement="right">{btn}</Tooltip> : btn
 }
 
 export default function GlobalNav() {

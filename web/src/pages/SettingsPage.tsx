@@ -17,8 +17,9 @@ import { RuntimeEnvPane } from './settings/RuntimeEnvPane'
 import { ConnectorsPane } from './settings/ConnectorsPane'
 import { ProtocolPane } from './settings/ProtocolPane'
 import { isBuiltinVendor, providerOfName, vendorDisplayOf, vendorKeyOf, type ProviderGroup } from './settings/grouping'
+import AppearancePanel from './settings/AppearancePanel'
 
-type Category = 'models' | 'connectors' | 'stats' | 'inference' | 'runtime' | 'security' | 'diag' | 'protocol'
+type Category = 'models' | 'connectors' | 'stats' | 'inference' | 'runtime' | 'security' | 'diag' | 'protocol' | 'appearance'
 /** 统计维度：供应商为前端归并（后端无提供商实体），其余直接映射后端 group_by */
 type StatsDimension = 'model' | 'supplier' | 'agent' | 'project' | 'member'
 
@@ -345,6 +346,7 @@ export default function SettingsPage() {
               { key: 'runtime', label: <Space size={6}>运行环境</Space> },
               { key: 'security', label: '数据与安全' },
               { key: 'diag', label: '诊断与备份' },
+              { key: 'appearance', label: '外观' },
             ]}
           />
           <div className="settings-note" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -367,6 +369,8 @@ export default function SettingsPage() {
             <RuntimeEnvPane />
           ) : category === 'security' ? (
             <SecurityPanel />
+          ) : category === 'appearance' ? (
+            <AppearancePanel />
           ) : category === 'diag' ? (
             <div>
               <div className="settings-head">

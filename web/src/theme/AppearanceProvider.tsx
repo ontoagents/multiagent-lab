@@ -8,7 +8,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { ConfigProvider, App as AntdApp } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { buildAntdTheme } from './antd'
+import { buildAntdTheme, antdBridgeCss } from './antd'
 import { APPEARANCE_EVENT, applyDocumentAttrs, injectCssVars, readAppearance, resolveMode, writeAppearance, type Appearance } from './appearance'
 import { getPack } from './registry'
 import type { EffectiveMode, ModeSetting, SemanticTokens, StylePack } from './types'
@@ -60,6 +60,19 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     applyDocumentAttrs(appearance)
     injectCssVars(tokens, pack.shape)
   }, [appearance, tokens, pack])
+
+  // oa-antd-bridge（125 号 §5.5 实施注）：antd darkAlgorithm 会重算主色种子——
+  // 语义色基础变量在消费侧覆写（覆盖所有 css-var-rN 宿主与 portal）。
+  useEffect(() => {
+    const id = 'oa-antd-bridge'
+    let el = document.getElementById(id) as HTMLStyleElement | null
+    if (!el) {
+      el = document.createElement('style')
+      el.id = id
+      document.head.appendChild(el)
+    }
+    el.textContent = antdBridgeCss(tokens)
+  }, [tokens])
 
   const value = useMemo<AppearanceContextValue>(
     () => ({
