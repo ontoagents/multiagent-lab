@@ -1,8 +1,8 @@
 package store
 
-// REQ-551/M358 工作区记忆作用域存储（Q-24 分层批④收官；Q-23 衍生②转正载体）。
+// REQ-551/M358 工程记忆作用域存储（Q-24 分层批④收官；Q-23 衍生②转正载体）。
 // 可审计口径：每条记忆带来源会话/消息行级溯源；全量经候选确认（无自动入记忆——黑箱记忆不做）。
-// 与伴生（agent 隐式抽取入图）/笔记本（显式文档沉淀）三线正交：记忆=工作区级显式确认文本，不入 KG。
+// 与伴生（agent 隐式抽取入图）/笔记本（显式文档沉淀）三线正交：记忆=工程级显式确认文本，不入 KG。
 
 import (
 	"database/sql"
@@ -10,10 +10,10 @@ import (
 	"strings"
 )
 
-// Memory 工作区记忆行（status: candidate|accepted|rejected）。
+// Memory 工程记忆行（status: candidate|accepted|rejected）。
 type Memory struct {
 	ID                   string `json:"id"`
-	WorkspaceID          string `json:"workspace_id"`
+	EngineeringID        string `json:"workspace_id"`
 	Content              string `json:"content"`
 	SourceConversationID string `json:"source_conversation_id"` // 行级溯源：来源会话（空=手工录入）
 	SourceMessageID      string `json:"source_message_id"`      // 行级溯源：来源消息（空=手工录入/整轮汇总）
@@ -22,20 +22,20 @@ type Memory struct {
 	UpdatedAt            string `json:"updated_at"`
 }
 
-const memoryCols = `id, workspace_id, content, source_conversation_id, source_message_id, status, created_at, updated_at`
+const memoryCols = `id, engineering_id, content, source_conversation_id, source_message_id, status, created_at, updated_at`
 
 func scanMemory(row interface{ Scan(...any) error }) (*Memory, error) {
 	var m Memory
-	if err := row.Scan(&m.ID, &m.WorkspaceID, &m.Content, &m.SourceConversationID, &m.SourceMessageID, &m.Status, &m.CreatedAt, &m.UpdatedAt); err != nil {
+	if err := row.Scan(&m.ID, &m.EngineeringID, &m.Content, &m.SourceConversationID, &m.SourceMessageID, &m.Status, &m.CreatedAt, &m.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return &m, nil
 }
 
-// ListMemories 按工作区列记忆（status 空=全量；创建序倒序——新候选在前）。
-func (s *Store) ListMemories(workspaceID, status string) ([]*Memory, error) {
-	q := `SELECT ` + memoryCols + ` FROM memory WHERE workspace_id = ?`
-	args := []any{workspaceID}
+// ListMemories 按工程列记忆（status 空=全量；创建序倒序——新候选在前）。
+func (s *Store) ListMemories(engineeringID, status string) ([]*Memory, error) {
+	q := `SELECT ` + memoryCols + ` FROM memory WHERE engineering_id = ?`
+	args := []any{engineeringID}
 	if status != "" {
 		q += ` AND status = ?`
 		args = append(args, status)
@@ -57,21 +57,21 @@ func (s *Store) ListMemories(workspaceID, status string) ([]*Memory, error) {
 	return out, rows.Err()
 }
 
-// CreateMemory 新增记忆（候选生成/手工录入共用；同工作区同内容去重——精确匹配候选∪已入，
+// CreateMemory 新增记忆（候选生成/手工录入共用；同工程同内容去重——精确匹配候选∪已入，
 // 重复抽取风暴天然幂等）。返回落库行与是否实际新增。
 func (s *Store) CreateMemory(m *Memory) (*Memory, bool, error) {
 	m.Content = strings.TrimSpace(m.Content)
 	if m.Content == "" {
 		return nil, false, &HTTPError{Status: 400, Msg: "content required"}
 	}
-	if m.WorkspaceID == "" {
-		return nil, false, &HTTPError{Status: 400, Msg: "workspace_id required"}
+	if m.EngineeringID == "" {
+		return nil, false, &HTTPError{Status: 400, Msg: "engineering_id required"}
 	}
 	if m.Status == "" {
 		m.Status = "candidate"
 	}
 	var exists string
-	if err := s.DB.QueryRow(`SELECT id FROM memory WHERE workspace_id=? AND content=? LIMIT 1`, m.WorkspaceID, m.Content).Scan(&exists); err == nil {
+	if err := s.DB.QueryRow(`SELECT id FROM memory WHERE engineering_id=? AND content=? LIMIT 1`, m.EngineeringID, m.Content).Scan(&exists); err == nil {
 		return nil, false, nil // 去重命中：不重复落库（幂等）
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return nil, false, err
@@ -80,7 +80,7 @@ func (s *Store) CreateMemory(m *Memory) (*Memory, bool, error) {
 		m.ID = NewID()
 	}
 	_, err := s.DB.Exec(`INSERT INTO memory (`+memoryCols+`) VALUES (?,?,?,?,?,?,?,?)`,
-		m.ID, m.WorkspaceID, m.Content, m.SourceConversationID, m.SourceMessageID, m.Status, now(), now())
+		m.ID, m.EngineeringID, m.Content, m.SourceConversationID, m.SourceMessageID, m.Status, now(), now())
 	if err != nil {
 		return nil, false, err
 	}
@@ -132,9 +132,9 @@ func (s *Store) DeleteMemory(id string) error {
 	return nil
 }
 
-// AcceptedMemories 召回读侧：工作区已入记忆（创建序——早事实在前，注入文本稳定）。
-func (s *Store) AcceptedMemories(workspaceID string) ([]*Memory, error) {
-	rows, err := s.DB.Query(`SELECT `+memoryCols+` FROM memory WHERE workspace_id=? AND status='accepted' ORDER BY created_at, id`, workspaceID)
+// AcceptedMemories 召回读侧：工程已入记忆（创建序——早事实在前，注入文本稳定）。
+func (s *Store) AcceptedMemories(engineeringID string) ([]*Memory, error) {
+	rows, err := s.DB.Query(`SELECT `+memoryCols+` FROM memory WHERE engineering_id=? AND status='accepted' ORDER BY created_at, id`, engineeringID)
 	if err != nil {
 		return nil, err
 	}

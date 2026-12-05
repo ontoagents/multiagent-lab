@@ -30,11 +30,11 @@ func sseTestService(t *testing.T) (*Service, *store.Store, *store.Conversation, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	ws, err := st.CreateWorkspace(&store.Workspace{Name: "sse585-ws"})
+	eng, err := st.CreateEngineering(&store.Engineering{Name: "sse585-eng"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	conv, err := st.CreateConversation(&store.Conversation{Scope: "agent", AgentID: &agent.ID, Title: "sse585", WorkspaceID: &ws.ID})
+	conv, err := st.CreateConversation(&store.Conversation{Scope: "agent", AgentID: &agent.ID, Title: "sse585", EngineeringID: &eng.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

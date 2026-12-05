@@ -2,7 +2,7 @@ package store
 
 // REQ-495/M304 笔记本 Notes 存储层（自产成果文档资产层；详设 11 §2 REQ-495 行+三拍板）。
 // 容器=笔记本→页面两级；源=manual|local|git（MVP 两源=本地目录+git 本地克隆路径，触碰同步=mtime）；
-// 工作区绑定=一对多（notebook.workspace_id REFERENCES workspace SET NULL，Q-24 实体反转宿主端）；
+// 工程绑定=一对多（notebook.engineering_id REFERENCES engineering SET NULL，Q-24 实体反转宿主端）；
 // KB 回流=引用语义（kb_notebook_source 登记表，笔记本单源不拷贝）。
 
 import (
@@ -14,26 +14,26 @@ import (
 
 func scanNotebook(row interface{ Scan(...any) error }) (*Notebook, error) {
 	var n Notebook
-	var wsID sql.NullString
-	err := row.Scan(&n.ID, &n.Name, &n.Description, &wsID, &n.CreatedAt, &n.UpdatedAt)
+	var engID sql.NullString
+	err := row.Scan(&n.ID, &n.Name, &n.Description, &engID, &n.CreatedAt, &n.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
-	if wsID.Valid {
-		n.WorkspaceID = &wsID.String
+	if engID.Valid {
+		n.EngineeringID = &engID.String
 	}
 	return &n, nil
 }
 
-const notebookCols = `id, name, description, workspace_id, created_at, updated_at`
+const notebookCols = `id, name, description, engineering_id, created_at, updated_at`
 
-// ListNotebooks 返回全部笔记本（可选工作区过滤）。
-func (s *Store) ListNotebooks(workspaceID string) ([]*Notebook, error) {
+// ListNotebooks 返回全部笔记本（可选工程过滤）。
+func (s *Store) ListNotebooks(engineeringID string) ([]*Notebook, error) {
 	q := `SELECT ` + notebookCols + ` FROM notebook WHERE 1=1`
 	var args []any
-	if workspaceID != "" {
-		q += ` AND workspace_id = ?`
-		args = append(args, workspaceID)
+	if engineeringID != "" {
+		q += ` AND engineering_id = ?`
+		args = append(args, engineeringID)
 	}
 	q += ` ORDER BY created_at, id`
 	rows, err := s.DB.Query(q, args...)
@@ -54,7 +54,7 @@ func (s *Store) ListNotebooks(workspaceID string) ([]*Notebook, error) {
 
 // GetNotebook 按 ID 查询。
 func (s *Store) GetNotebook(id string) (*Notebook, error) {
-	row := s.DB.QueryRow(`SELECT ` + notebookCols + ` FROM notebook WHERE id = ?`, id)
+	row := s.DB.QueryRow(`SELECT `+notebookCols+` FROM notebook WHERE id = ?`, id)
 	n, err := scanNotebook(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -62,16 +62,16 @@ func (s *Store) GetNotebook(id string) (*Notebook, error) {
 	return n, err
 }
 
-// wsBindVal 笔记本绑定值归一：空串视为「不绑定/解绑」写 NULL（REQ-495② 绑定 UI 轮修复；
-// DSN foreign_keys(1)——'' 不在 workspace(id) 会违反 FK，沿 SetProjectWorkspace 先例）。
-func wsBindVal(ws *string) any {
-	if ws == nil || *ws == "" {
+// engBindVal 笔记本绑定值归一：空串视为「不绑定/解绑」写 NULL（REQ-495② 绑定 UI 轮修复；
+// DSN foreign_keys(1)——'' 不在 engineering(id) 会违反 FK，沿 SetProjectEngineering 先例）。
+func engBindVal(eng *string) any {
+	if eng == nil || *eng == "" {
 		return nil
 	}
-	return *ws
+	return *eng
 }
 
-// CreateNotebook 新建笔记本（workspace_id 可空=个人资产不绑工作区；一对多绑定）。
+// CreateNotebook 新建笔记本（engineering_id 可空=个人资产不绑工程；一对多绑定）。
 func (s *Store) CreateNotebook(n *Notebook) (*Notebook, error) {
 	if n.ID == "" {
 		n.ID = NewID()
@@ -79,32 +79,32 @@ func (s *Store) CreateNotebook(n *Notebook) (*Notebook, error) {
 	if n.Name == "" {
 		return nil, &HTTPError{Status: 400, Msg: "name required"}
 	}
-	if n.WorkspaceID != nil && *n.WorkspaceID != "" {
-		if _, err := s.GetWorkspace(*n.WorkspaceID); err != nil {
-			return nil, &HTTPError{Status: 400, Msg: "workspace not found"}
+	if n.EngineeringID != nil && *n.EngineeringID != "" {
+		if _, err := s.GetEngineering(*n.EngineeringID); err != nil {
+			return nil, &HTTPError{Status: 400, Msg: "engineering not found"}
 		}
 	}
 	_, err := s.DB.Exec(`INSERT INTO notebook (`+notebookCols+`) VALUES (?,?,?,?,?,?)`,
-		n.ID, n.Name, n.Description, wsBindVal(n.WorkspaceID), now(), now())
+		n.ID, n.Name, n.Description, engBindVal(n.EngineeringID), now(), now())
 	if err != nil {
 		return nil, err
 	}
 	return s.GetNotebook(n.ID)
 }
 
-// UpdateNotebook 更新名称/描述/工作区绑定（触碰同步语义：改名不改页；
-// workspace_id 空串=解绑归一 NULL——绑定/换绑/解绑 UI 直连本端点）。
+// UpdateNotebook 更新名称/描述/工程绑定（触碰同步语义：改名不改页；
+// engineering_id 空串=解绑归一 NULL——绑定/换绑/解绑 UI 直连本端点）。
 func (s *Store) UpdateNotebook(n *Notebook) (*Notebook, error) {
 	if n.Name == "" {
 		return nil, &HTTPError{Status: 400, Msg: "name required"}
 	}
-	if n.WorkspaceID != nil && *n.WorkspaceID != "" {
-		if _, err := s.GetWorkspace(*n.WorkspaceID); err != nil {
-			return nil, &HTTPError{Status: 400, Msg: "workspace not found"}
+	if n.EngineeringID != nil && *n.EngineeringID != "" {
+		if _, err := s.GetEngineering(*n.EngineeringID); err != nil {
+			return nil, &HTTPError{Status: 400, Msg: "engineering not found"}
 		}
 	}
-	res, err := s.DB.Exec(`UPDATE notebook SET name=?, description=?, workspace_id=?, updated_at=? WHERE id=?`,
-		n.Name, n.Description, wsBindVal(n.WorkspaceID), now(), n.ID)
+	res, err := s.DB.Exec(`UPDATE notebook SET name=?, description=?, engineering_id=?, updated_at=? WHERE id=?`,
+		n.Name, n.Description, engBindVal(n.EngineeringID), now(), n.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ const notePageCols = `id, notebook_id, title, content_md, source, source_ref, so
 
 // ListNotePages 笔记本内页面（position 序）。
 func (s *Store) ListNotePages(notebookID string) ([]*NotePage, error) {
-	rows, err := s.DB.Query(`SELECT ` + notePageCols + ` FROM note_page WHERE notebook_id = ? ORDER BY position, created_at, id`, notebookID)
+	rows, err := s.DB.Query(`SELECT `+notePageCols+` FROM note_page WHERE notebook_id = ? ORDER BY position, created_at, id`, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (s *Store) ListNotePages(notebookID string) ([]*NotePage, error) {
 
 // GetNotePage 按 ID 查询。
 func (s *Store) GetNotePage(id string) (*NotePage, error) {
-	row := s.DB.QueryRow(`SELECT ` + notePageCols + ` FROM note_page WHERE id = ?`, id)
+	row := s.DB.QueryRow(`SELECT `+notePageCols+` FROM note_page WHERE id = ?`, id)
 	p, err := scanNotePage(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound

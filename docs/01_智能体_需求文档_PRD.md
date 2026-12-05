@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.43 ｜ 2026-12-03 ｜（v3.43=§3.34 **REQ-636~643 工程任务工作台批立项 📋 M444~M451**〔八件只立项不开发、按 T 序领取——开发者拍板「根据之前确定的方案立项」；详设单源 124 号方案 v1.2 Active docs/research/03_工作方式类/02_工程/124_工程任务工作台方案_20261203.md，18 v7.06/19 节一 3→11 行/02 v0.539〕）；前版 v3.42=§3.33 **REQ-634-6e39 T2 公平复测交付 ✅ M442-6e39**——官方双臂真机跑 A 6/8 vs B 5+partial 1/8·GLM-4.6 同源同钥；两处口径落定：REQ-386 纯对话解除、方案 D 不启动；交付注见迭代表 v3.42；前版 v3.41=§3.33 REQ-635-ed8b 通用 ACP 后端交付 ✅ M443-ed8b）。
+> 状态：Draft v3.44 ｜ 2026-12-05 ｜（v3.44=§3.34 **REQ-636-0ed0 工程更名（后端）与任务实体 交付 ✅ M444-0ed0**〔工程任务工作台批·领取序 1——迁移 095＋后端全栈改名＋/api/engineerings 过渡别名＋任务实体与状态机；交付注见 §3.34，验证 20 号 4.307〕）；前版 v3.43=§3.34 **REQ-636~643 工程任务工作台批立项 📋 M444~M451**〔八件只立项不开发、按 T 序领取；详设单源 124 号方案，18 v7.06/19 节一 3→11 行/02 v0.539〕；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -713,7 +713,7 @@
 
 | REQ | M | 内容（详设=124 号对应节） | 状态 |
 | --- | --- | --- | --- |
-| REQ-636-0ed0 | M444-0ed0 | **工程更名（后端）与任务实体**（领取序 1；124 号 §4.1/4.2）：更名迁移＋任务三表＋conversation.task_id＋NextStatus 纯函数＋任务 CRUD＋计数尾列 | 📋 |
+| REQ-636-0ed0 | M444-0ed0 | **工程更名（后端）与任务实体**（领取序 1；124 号 §4.1/4.2）：更名迁移＋任务三表＋conversation.task_id＋NextStatus 纯函数＋任务 CRUD＋计数尾列 | ✅ 2026-12-05 交付（M444-0ed0；交付注见本节下文，验证 20 号 4.307） |
 | REQ-637-6740 | M445-6740 | **任务运行与状态联动**（领取序 2，依赖 REQ-636；124 号 §4.2/4.3）：会话绑定＋任务简报段＋RunObserver＋startTaskRun＋上下文回执＋工作目录注入 | 📋 |
 | REQ-638-cf06 | M446-cf06 | **工程任务板（前端）**（领取序 3，依赖 REQ-637；124 号 §4.5/4.7/6）：前端更名＋任务板/详情/时间线＋等你聚合＋侧板退役＋存量回落迁移 | 📋 |
 | REQ-639-9ff3 | M447-9ff3 | **交付卡**（领取序 4，依赖 REQ-637；124 号 §4.4）：交付块协议＋兜底＋时间线＋三动作＋存笔记本 | 📋 |
@@ -721,6 +721,18 @@
 | REQ-641-0c2d | M449-0c2d | **更名与解耦收口**（领取序 6，依赖 REQ-638；124 号 §4.7）：别名摘除＋关系句＋提示词文案＋REQ-583 退役＋删除语义＋档归档＋演进注 | 📋 |
 | REQ-642-c3b2 | M450-c3b2 | **分层任务通用机制**（领取序 7，依赖 REQ-639；124 号 §4.8）：计划结构与校验＋编排器五工具＋预览门＋阶段门与唤醒＋状态上卷＋阶段视图 | 📋 |
 | REQ-643-034b | M451-034b | **工作流技能与沉淀**（领取序 8，依赖 REQ-642；124 号 §4.8）：技能约定＋种子技能＋手动指定＋沉淀入口 | 📋 |
+
+> **REQ-636-0ed0 交付注（2026-12-05，M444-0ed0；验证证据=20 号 4.307）**
+>
+> - **更名迁移 095**：`workspace`→`engineering`（表）；conversation/project/notebook/memory 四表归属列 `workspace_id`→`engineering_id`；索引 `idx_memory_workspace`→`idx_memory_engineering`。外键策略逐条不变（SET NULL×3／memory CASCADE）——SQLite ≥3.25 的 RENAME 在 `foreign_keys=ON` 下同步改写 REFERENCES 子句（实写为带引号的 `"engineering"(id)`，核验以 `pragma_foreign_key_list` 为准）。历史迁移 079~082 原文不回改。
+> - **后端全栈改名**：`store/workspaces.go`→`engineerings.go`、类型 `Workspace`→`Engineering`、归属字段 `WorkspaceID`→`EngineeringID`、函数族 `List/Get/Create/Update/DeleteEngineering(s)`、`SetProjectEngineering`／`ApplyEngineeringDefaultsToProject`／`inheritEngineeringDefaults`，handler 与局部变量同步；五个文件 `git mv`。
+> - **API 正名＋过渡别名**：`/api/engineerings*` 与 `/api/projects/{id}/engineering*` 为正名；旧路径 `/api/workspaces*`、`/api/projects/{id}/workspace*` 同 handler 双挂（`registerEngineeringRoutes`，REQ-641 T6 摘除）——防批内前后端断裂。路由单列成函数，别名双路径经真实 ServeMux 模式匹配做单测。
+> - **wire 键的处置（实施判定，方案未明确归属）**：JSON 标签／查询参／事件字段（`workspace_id`、`workspace_name`、`workspace_defaults`）是前后端契约——判给 T3 与前端同一提交原子切换，T1 不双写过渡字段；T3 起旧键仅作输入别名保留到 T6。T1 残留清点=过渡 wire 键 16 处＋路径别名＋与本模块无关的合法用法（沙箱预设 `workspace-write`、容器路径 `/workspace`）。
+> - **任务实体**：`task`／`task_comment`／`task_status_log` 三表＋`conversation.task_id`（REFERENCES task ON DELETE SET NULL——删任务即解绑会话，建会话载荷不能伪造绑定）；`parent_id/stage_no/kind/plan` 四列预留（T7 启用语义）。REST：`GET/POST /api/tasks`、`GET/PUT/DELETE /api/tasks/{id}`——建任务状态恒 todo、负责人缺省=工程默认智能体（工程无默认且未指定→400）、团队负责人须项目存在；改任务=标题/描述/验收/目录全量覆盖，负责人仅 todo 可改（两字段皆空=不改）。启动／评论触发／确认／打回／时间线随 REQ-637~639 接线，不留半成品端点。
+> - **状态机**：`NextStatus(cur, curWait, confirmMode, ev)` 纯函数承载 124 号 §4.2 转移表——done/cancelled 吸收、`run.started` 幂等、completed 且委派未结束保持进行中、completed＋auto 直达 done、确认完成仅限「等你·待确认交付」、取消可离开任意态；不构成转移时原样返回当前状态。`ApplyTaskEvent` 是状态唯一写路径：条件更新按读到的状态把关（并发互斥事件恰一个生效）＋每次转移落一行状态记录。
+> - **计数尾列**：工程列表行 `task_active_count`（顶层 todo+in_progress）／`task_waiting_count`（顶层 waiting）——只数顶层任务，防 T7 父子上卷后重复计数；旧 `project_count/conv_count` 作过渡别名保留（前端 T3 切换前仍读，T6 摘）。
+> - **删除语义（T1 面）**：删工程前置校验——名下有未完结任务（todo/in_progress/waiting）409 并带数量，全完结后放行并级联；删单个任务：进行中/等你须先取消（409）。
+> - **边界如实**：`-race` 未运行（本机无 C 编译器、CGO 关闭——沿 REQ-626 同注，并发守卫以行为测试＋变异验证承载）；前端未动（T3）；库表更名后旧代码不可再开新库（迁移不可逆，回滚需还原库文件）。
 
 ## 4. 功能需求清单（汇总与优先级）
 
@@ -974,6 +986,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.44 | 2026-12-05 | **§3.34 REQ-636-0ed0 工程更名（后端）与任务实体 交付 ✅ M444-0ed0**（领取序 1；详设=§3.34 交付注/124 号 §4.1，验证=20 号 4.307；基底 e5d2a2be） | 董奎 × 协作 Agent |
 | v3.43 | 2026-12-03 | **§3.34 工程任务工作台批立项 📋 REQ-636~643-0ed0/6740/cf06/9ff3/e9c6/0c2d/c3b2/034b M444~M451（八件只立项不开发、按 T 序领取——开发者拍板「根据之前确定的方案立项」；立项自 124 号方案 v1.2 Active；01 §3.34 新节八行＋18 v7.06 注册行八条＋19 节一 3→11 行＋02 v0.539 §12 批行；方向=工作区改造为任务工作台并更名「工程/Engineering」、与项目解耦、项目保留会话形式；分层任务=机制通用＋场景技能＋模型兜底＋走通沉淀） | 董奎 × 协作 Agent |
 | v3.42 | 2026-12-01 | **§3.33 REQ-634-6e39 T2 公平复测与结论回写 交付 ✅ M442-6e39（B 方案收口·领取序 8——A/B/C 批九件全数收口；详设=123 号 §4.8/§6）**：**环境搭架**=backend 本机起栈（ADDR 127.0.0.1:8080）+GLM 连接置默认（zhip anthropic 网关 glm-4.6）+dsh 0.2.3-alpha.3 npm 全局装（node 22 兼容实测；三改安装：npmmirror 缺包→npmjs+显式版本→allow-scripts user 级+force 覆残骸）+dsh home patch 三条目（agent-default-model/acp 双点 model=glm-4.6+llm-deepseek maxTokens 16384/models ctx 131072+session-log off——**经 dump 断言生效**；acp-app 层曾覆 model=deepseek-v4-flash 致「模型不存在」、deepseek 默认 maxTokens 256000 致超 GLM 上限，两坑实测定位）+DEEPSEEK_API_KEY/DEEPSEEK_BASE_URL 平台密钥库→环境一次性桥（cred-batch 先例；tmpbridgekey 临时件用后即删）；**官方配对跑**=A=eino-adk suite d99d3921 vs B=dsh-acp 14d346cb（external_fs_access+work_dir 对齐），multistep 8 题×GLM-4.6，789s PASS：A pass 6/8（75%）tokens 25535/187s vs B pass 5+partial 1/8（62.5%/68.75%）tokens 未透出〔usage_update 未转译如实标注〕/330.6s；逐题 8 组+夹具歧义双败 2 题如实=20 号 4.306。**两处口径落定**=①REQ-386「外部 CLI 线纯对话」**解除**（B 工具类多步 file_check 6/8=75%≥判据线 60%）②方案 D **不启动**（B−A=-12.5pp<+10pp 判据；Q-25 状态回写）。REQ-386 行/Q-25 行演进注同轮。**诚实边界**=非官方 DeepSeek 端点（GLM 网关承接）／每臂单跑非 3 次（结论以 file_check 确定性+趋势为主 judge 为辅）／C 臂 OpenCode acp 握手可用但未入本轮配对／dsh usage 未透出 | 董奎 × 协作 Agent |
 | v3.41 | 2026-12-01 | **§3.33 REQ-635-ed8b 通用 ACP 后端配置化＋第二目标验证 交付 ✅ M443-ed8b（C 方案·领取序 9——本会话按序领取；详设=123 号 §4.9）**：①**acpAdapter 通用化**——name/env 字段（Name 空=内置 dsh 预设零行为变化）+NewGenericACPBackend（ACPBackendConfig：Name/Command/Args/VersionArgs/Env——PATH+versionArgs 探测同口径；env 进程增量注入〔凭据态解密后，不进 LLM 上下文沿 REQ-427〕）+newACPSession 增 env 参数（nil=继承）②**连接器 kind=acp**——store ConnectorKindACP 入白名单（沿 kind=stdio 表单先例：command/args/version_args 配置+凭据 env 加密落库）+chat/acp_backends.go SyncACPBackends（连接器→注册表同步：幂等 Known 跳过/缺 command 诚实跳过/凭据 Box 解密注入 env；启动 main.go+「重新探测」端点双入口——连接器保存后点重新探测即生效）③**能力画像如实**——每个目标=注册表独立 Name 行（设置页推理后端面板可见；未实测标「未验证」随真机窗口）④第二目标 OpenCode 真机往返未跑（本机未安装 opencode——随环境窗口；**不做能力承诺**，能力行如实标注）。**验证**=go build/vet 绿+chat 0.7s ok 新单测 SyncACPBackends 四态（正常注册/缺 command 跳过/幂等/凭据 env 解密）+inference 新单测 TestGenericACPBackendHandshake（stubACP 五步握手：Name=配置名/Probe 可用/prompt 事件转译同栈）+store 全绿（kind=acp 白名单）+web build 16.05s 绿；REQ-634 T2 前置（628~633 全交付）已满足——真机跑随凭证窗口（19 号留 📋 如实标注）。**边界如实**=各家 ACP 实现参差（MCP 注入/cwd/权限回调逐家核实），不承诺一套适配全覆盖；kind=acp 配置面沿连接器表单（未做独立面板） | 董奎 × 协作 Agent |

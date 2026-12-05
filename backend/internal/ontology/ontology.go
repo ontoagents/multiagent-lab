@@ -235,7 +235,7 @@ func MountOf(profileID *string, enabled bool) (string, bool) {
 
 // MountsOf 会话本体挂载集合（REQ-619/M427 多选）：enabled=false → 空；
 // ids 非 nil=显式集合（含空切片=显式关闭）；ids=nil 回落 legacy 单值
-// （工作区默认继承链 projects.go/workspaces.go 直补发继续写单值列，零改动）。
+// （工程默认继承链 projects.go/engineerings.go 直补发继续写单值列，零改动）。
 func MountsOf(ids []string, legacy *string, enabled bool) []string {
 	if !enabled {
 		return nil

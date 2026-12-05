@@ -35,11 +35,11 @@ type Service struct {
 	WrapUpModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
 	// SummarizeModel 跨 run 压缩摘要模型缝（REQ-631-2cea/M439：单测注入桩；生产恒 nil 走 buildModel）
 	SummarizeModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
-	Store       *store.Store
-	Assembler   *Assembler
-	KB          KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
-	Runtime     runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
-	Inference   *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
+	Store          *store.Store
+	Assembler      *Assembler
+	KB             KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
+	Runtime        runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
+	Inference      *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
 	// Companion REQ-170 P2「KG 检索源并入」：伴生图检索源（nil=未接入）。
 	// companion 包已依赖 chat，经接口反转注入避免包环（api 装配层接线）。
 	Companion CompanionSource
@@ -370,25 +370,25 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 	}
 	// REQ-393/M189：会话级上下文预算档生效值透出（run.started——治「配了看不出」同 P-H2 语义）
 	startData["context_mode"] = map[string]any{"mode": ctxMode, "source": ctxModeSrc}
-	// REQ-550/M357：项目归属工作区时透出创建时继承来源（写时复制行内值已固化，来源=归属工作区；
+	// REQ-550/M357：项目归属工程时透出创建时继承来源（写时复制行内值已固化，来源=归属工程；
 	// 沿 effectiveApprovalPolicy 先例——仅归属项目的会话携带，对 audit 语义）
 	if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
-		if p, perr := s.Store.GetProject(*conv.ProjectID); perr == nil && p.WorkspaceID != "" {
-			wsData := map[string]any{"workspace_id": p.WorkspaceID}
-			if ws, werr := s.Store.GetWorkspace(p.WorkspaceID); werr == nil {
-				wsData["workspace_name"] = ws.Name
+		if p, perr := s.Store.GetProject(*conv.ProjectID); perr == nil && p.EngineeringID != "" {
+			engData := map[string]any{"workspace_id": p.EngineeringID}
+			if eng, werr := s.Store.GetEngineering(p.EngineeringID); werr == nil {
+				engData["workspace_name"] = eng.Name
 			}
-			startData["workspace_defaults"] = wsData
+			startData["workspace_defaults"] = engData
 		}
 	}
 	// REQ-582/M397：直挂路径同发 workspace_defaults（workspace_id/name 同构——项目转发路径逐字节
 	// 不变；审计面消「直挂会话创建时继承不可见」缺口，与 REQ-584 Trace chip 前端消费配对）
-	if wsID := conv.WorkspaceID; wsID != nil && *wsID != "" {
-		wsData := map[string]any{"workspace_id": *wsID}
-		if ws, werr := s.Store.GetWorkspace(*wsID); werr == nil {
-			wsData["workspace_name"] = ws.Name
+	if engID := conv.EngineeringID; engID != nil && *engID != "" {
+		engData := map[string]any{"workspace_id": *engID}
+		if eng, werr := s.Store.GetEngineering(*engID); werr == nil {
+			engData["workspace_name"] = eng.Name
 		}
-		startData["workspace_defaults"] = wsData
+		startData["workspace_defaults"] = engData
 	}
 	// REQ-291：运行配置审计——当轮生效的推理参数恒落（未设置不臆造数值，缺省=跟随后端协议默认，
 	// anthropic 通道温度钳 [0,1] 与 max_tokens 兜底见 modelbuild；协议级整形不在本键还原范围）
@@ -517,12 +517,12 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 		"context_window":      ctxWindow,
 		"context_window_src":  ctxWindowSrc,
 		"max_output_reserved": ctxMaxOut,
-		"history_messages":   histCount,
-		"history_chars":      histChars,
-		"history_tokens":     estimateMessages(histMsgs[:min(histCount, len(histMsgs))]),
-		"pruned_count":       cr.PrunedCount,
-		"summarized":         cr.Summarized,
-		"injections":         injections,
+		"history_messages":    histCount,
+		"history_chars":       histChars,
+		"history_tokens":      estimateMessages(histMsgs[:min(histCount, len(histMsgs))]),
+		"pruned_count":        cr.PrunedCount,
+		"summarized":          cr.Summarized,
+		"injections":          injections,
 		// REQ-531/M338：注入占比（per-section 归因最小兑现——54 号开放问题 2）
 		"injection_ratio": func() float64 {
 			if budgetTokens > 0 {
@@ -2034,12 +2034,12 @@ func (s *Service) Running(convID string) bool {
 type RecallProvider func(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID, input string, histMsgs []*schema.Message, emit EmitFn) []*schema.Message
 
 // recallChain REQ-201 A4：上下文准入链（替代 runOnce 内的硬编码追加顺序）。
-// REQ-551/M358：工作区记忆召回源并入（chat→memory 包环约束下经 store 直读 accepted 行）。
+// REQ-551/M358：工程记忆召回源并入（chat→memory 包环约束下经 store 直读 accepted 行）。
 func (s *Service) recallChain() []RecallProvider {
 	return []RecallProvider{s.recallKB, s.recallCompanion, s.recallMemory}
 }
 
-// recallMemory 工作区记忆召回源（REQ-551/M358）：会话有工作区归属（直挂 workspace_id 或项目
+// recallMemory 工程记忆召回源（REQ-551/M358）：会话有工程归属（直挂 engineering_id 或项目
 // 归属转发）且存在已入记忆时，注入为 System 消息（跨会话个人记忆——显式确认文本，非黑箱）。
 // 与伴生/KB 同口径：失败/空命中降级不阻断；retrieval 事件带 source=memory（过程可观测）。
 // 注入落库沿 REQ-516 persistRecallInjections（runOnce 链路对 chain 增量统一持久化）。
@@ -2047,18 +2047,18 @@ func (s *Service) recallMemory(ctx context.Context, conv *store.Conversation, ag
 	if conv == nil || s.Store == nil {
 		return histMsgs
 	}
-	wsID := ""
-	if conv.WorkspaceID != nil && *conv.WorkspaceID != "" {
-		wsID = *conv.WorkspaceID
+	engID := ""
+	if conv.EngineeringID != nil && *conv.EngineeringID != "" {
+		engID = *conv.EngineeringID
 	} else if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
 		if p, err := s.Store.GetProject(*conv.ProjectID); err == nil {
-			wsID = p.WorkspaceID
+			engID = p.EngineeringID
 		}
 	}
-	if wsID == "" {
+	if engID == "" {
 		return histMsgs
 	}
-	mems, err := s.Store.AcceptedMemories(wsID)
+	mems, err := s.Store.AcceptedMemories(engID)
 	if err != nil {
 		s.emitAndRecord(ctx, conv, runID, newEvent("run.warning", runID, map[string]any{"message": "工作区记忆读取失败，本次未注入: " + err.Error()}), emit)
 		return histMsgs
@@ -2067,11 +2067,12 @@ func (s *Service) recallMemory(ctx context.Context, conv *store.Conversation, ag
 		return histMsgs
 	}
 	var b strings.Builder
+	// 注入句与来源标签里的「工作区」称谓有意保留到 REQ-641 文案收口（提示词文案属 T6——不随 T1 的代码改名走）
 	b.WriteString(fmt.Sprintf("以下是该工作区此前确认的记忆（%d 条，跨会话有效——回答时作为长期背景参考）：\n", len(mems)))
 	for _, m := range mems {
 		b.WriteString("- " + m.Content + "\n")
 	}
-	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "workspace_id": wsID, "count": len(mems)}), emit)
+	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "workspace_id": engID, "count": len(mems)}), emit)
 	return append(histMsgs, schema.SystemMessage(strings.TrimSpace(b.String())))
 }
 

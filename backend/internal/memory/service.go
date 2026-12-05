@@ -1,9 +1,9 @@
 package memory
 
-// REQ-551/M358 工作区记忆作用域服务（Q-24 分层批④收官；Q-23 衍生②转正载体）。
+// REQ-551/M358 工程记忆作用域服务（Q-24 分层批④收官；Q-23 衍生②转正载体）。
 // 写入侧=对话收尾候选生成（沿伴生 OnRunComplete 归属校验+游标增量+GenerateStructuredTemp 结构化
-// 抽取范式——companion/service.go 先例）：仅作用域会话触发（直挂 workspace_id 或项目归属工作区），
-// 无工作区会话不参与读写（存量行为零变化）；全部候选须人工确认（无自动入记忆——可审计口径，
+// 抽取范式——companion/service.go 先例）：仅作用域会话触发（直挂 engineering_id 或项目归属工程），
+// 无工程会话不参与读写（存量行为零变化）；全部候选须人工确认（无自动入记忆——可审计口径，
 // 黑箱记忆不做）；非阻塞零错误上抛（失败仅 memory.* 事件+日志，对话主链路无感知）。
 // 读取侧在 chat.recallMemory（经 store 直读 accepted，chat→memory 包环约束下不反向依赖）。
 
@@ -44,25 +44,25 @@ func NewService(st *store.Store, box *secrets.Box) *Service {
 // generateStructured 注入点（默认 chat.GenerateStructuredTemp；单测桩——沿 quizLLM 先例）。
 var generateStructured = chat.GenerateStructuredTemp
 
-// resolveWorkspaceID 会话作用域解析：直挂 workspace_id 优先，项目会话转发 project.workspace_id；
-// 无归属返回空（调用方短路——无工作区会话不参与读写，106 号 §五 M3 口径）。
-func (s *Service) resolveWorkspaceID(conv *store.Conversation) string {
+// resolveEngineeringID 会话作用域解析：直挂 engineering_id 优先，项目会话转发 project.engineering_id；
+// 无归属返回空（调用方短路——无工程会话不参与读写，106 号 §五 M3 口径）。
+func (s *Service) resolveEngineeringID(conv *store.Conversation) string {
 	if conv == nil {
 		return ""
 	}
-	if conv.WorkspaceID != nil && *conv.WorkspaceID != "" {
-		return *conv.WorkspaceID
+	if conv.EngineeringID != nil && *conv.EngineeringID != "" {
+		return *conv.EngineeringID
 	}
 	if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
 		if p, err := s.Store.GetProject(*conv.ProjectID); err == nil {
-			return p.WorkspaceID
+			return p.EngineeringID
 		}
 	}
 	return ""
 }
 
 // OnRunComplete Run/Resume 收尾触发点（API 层调用；非阻塞、零错误上抛——沿伴生同名范式）。
-// 无工作区归属 / 无 agent → 静默返回。
+// 无工程归属 / 无 agent → 静默返回。
 // EmitFn 平台 SSE 事件输出函数（API 层注入——REQ-585/M400 双写通道；nil=仅入库）。
 type EmitFn func(eventType string, data map[string]any)
 
@@ -70,7 +70,7 @@ func (s *Service) OnRunComplete(conv *store.Conversation, agent *store.Agent, ru
 	if s == nil || conv == nil || agent == nil {
 		return
 	}
-	if s.resolveWorkspaceID(conv) == "" {
+	if s.resolveEngineeringID(conv) == "" {
 		return
 	}
 	s.mu.Lock()
@@ -136,8 +136,8 @@ func (s *Service) ExtractNew(ctx context.Context, convID, agentID, runID string,
 	if err != nil {
 		return 0, err
 	}
-	wsID := s.resolveWorkspaceID(conv)
-	if wsID == "" {
+	engID := s.resolveEngineeringID(conv)
+	if engID == "" {
 		return 0, nil
 	}
 	cursor, err := s.Store.GetMemoryCursor(convID)
@@ -194,7 +194,7 @@ func (s *Service) ExtractNew(ctx context.Context, convID, agentID, runID string,
 			continue
 		}
 		if _, created, cerr := s.Store.CreateMemory(&store.Memory{
-			WorkspaceID:          wsID,
+			EngineeringID:        engID,
 			Content:              m.Content,
 			SourceConversationID: convID,
 			SourceMessageID:      lastID,

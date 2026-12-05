@@ -14,10 +14,10 @@ import (
 func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	convs, err := s.Store.ListConversations(store.ConversationFilter{
-		Scope:       q.Get("scope"),
-		AgentID:     q.Get("agent_id"),
-		ProjectID:   q.Get("project_id"),
-		WorkspaceID: q.Get("workspace_id"),
+		Scope:         q.Get("scope"),
+		AgentID:       q.Get("agent_id"),
+		ProjectID:     q.Get("project_id"),
+		EngineeringID: q.Get("workspace_id"),
 	})
 	if err != nil {
 		writeErr(w, err)
@@ -266,7 +266,7 @@ func (s *Server) forkConversation(w http.ResponseWriter, r *http.Request) {
 
 // searchMessages REQ-528/M335（P18）：会话内容检索——FTS5 trigram 跨会话按消息正文定位
 // （「找回上次结论」复用动线；role=assistant 过滤可选）。FTS 不可用/查询 <3 rune 返回空集
-//（前端回落标题子串过滤——两档并存）。
+// （前端回落标题子串过滤——两档并存）。
 func (s *Server) searchMessages(w http.ResponseWriter, r *http.Request) {
 	kw := strings.TrimSpace(r.URL.Query().Get("kw"))
 	if len([]rune(kw)) < 3 {
@@ -281,9 +281,9 @@ func (s *Server) searchMessages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"hits": hits})
 }
 
-// workspaceDirectDefaultsCount REQ-583/M398 第一小步：GET /api/workspaces/{id}/direct-defaults-count
+// engineeringDirectDefaultsCount REQ-583/M398 第一小步：GET /api/engineerings/{id}/direct-defaults-count
 // → {total, stale}（零写操作——「区内 N 个直挂会话中 M 个仍为创建时默认值」作用范围提示数据源）。
-func (s *Server) workspaceDirectDefaultsCount(w http.ResponseWriter, r *http.Request) {
+func (s *Server) engineeringDirectDefaultsCount(w http.ResponseWriter, r *http.Request) {
 	total, stale, err := s.Store.CountStaleDirectDefaults(r.PathValue("id"))
 	if err != nil {
 		writeErr(w, err)
@@ -292,10 +292,10 @@ func (s *Server) workspaceDirectDefaultsCount(w http.ResponseWriter, r *http.Req
 	writeJSON(w, http.StatusOK, map[string]any{"total": total, "stale": stale})
 }
 
-// applyWorkspaceDefaultsDirect REQ-583/M398 第二小步：POST /api/workspaces/{id}/apply
-// 沿 REQ-550 applyProjectWorkspace 同构（幂等；只覆写仍处创建时继承值的行；用户显式动作）。
-func (s *Server) applyWorkspaceDefaultsDirect(w http.ResponseWriter, r *http.Request) {
-	n, err := s.Store.ApplyWorkspaceDefaultsToDirectConversations(r.PathValue("id"))
+// applyEngineeringDefaultsDirect REQ-583/M398 第二小步：POST /api/engineerings/{id}/apply
+// 沿 REQ-550 applyProjectEngineering 同构（幂等；只覆写仍处创建时继承值的行；用户显式动作）。
+func (s *Server) applyEngineeringDefaultsDirect(w http.ResponseWriter, r *http.Request) {
+	n, err := s.Store.ApplyEngineeringDefaultsToDirectConversations(r.PathValue("id"))
 	if err != nil {
 		writeErr(w, err)
 		return

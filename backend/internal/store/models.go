@@ -152,29 +152,30 @@ type ProjectFile struct {
 
 // Project 多 Agent 项目。
 type Project struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	CollabMode   string   `json:"collab_mode"`   // single | agent_as_tool | transfer
-	WorkflowMode string   `json:"workflow_mode"` // free | sequential | parallel | loop | plan_execute（冻结——演进终点被 dag 取代 REQ-567）| dag（REQ-567/M374 计划生成随 REQ-552）
-	Constraints  string   `json:"constraints"`   // 项目级统一约束（P1）
-	LocalDir     string   `json:"local_dir"`     // 绑定的本地目录绝对路径（REQ-101 v0.17；空=未绑定）
-	// WorkspaceID REQ-550/M357 可选归属工作区（NULL=未归属存量行为不变；REFERENCES SET NULL——
-	// 删工作区项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工作区默认值，项目无独立覆盖面）
-	WorkspaceID string   `json:"workspace_id"`
-	AgentIDs    []string `json:"agent_ids"`   // 成员 Agent
-	Coordinator string   `json:"coordinator"` // 主 Agent（role=coordinator）
-	CreatedAt   string   `json:"created_at"`
-	UpdatedAt   string   `json:"updated_at"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	CollabMode   string `json:"collab_mode"`   // single | agent_as_tool | transfer
+	WorkflowMode string `json:"workflow_mode"` // free | sequential | parallel | loop | plan_execute（冻结——演进终点被 dag 取代 REQ-567）| dag（REQ-567/M374 计划生成随 REQ-552）
+	Constraints  string `json:"constraints"`   // 项目级统一约束（P1）
+	LocalDir     string `json:"local_dir"`     // 绑定的本地目录绝对路径（REQ-101 v0.17；空=未绑定）
+	// EngineeringID REQ-550/M357 可选归属工程（NULL=未归属存量行为不变；REFERENCES SET NULL——
+	// 删工程项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工程默认值，项目无独立覆盖面）
+	EngineeringID string   `json:"workspace_id"`
+	AgentIDs      []string `json:"agent_ids"`   // 成员 Agent
+	Coordinator   string   `json:"coordinator"` // 主 Agent（role=coordinator）
+	CreatedAt     string   `json:"created_at"`
+	UpdatedAt     string   `json:"updated_at"`
 	// ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）：项目会话数标量子查询（projectCols
-	// 尾列，列表/单读全路径出数）——工作区总览「名下项目」卡与树徽标的对话计数数据源。
+	// 尾列，列表/单读全路径出数）——工程总览「名下项目」卡与树徽标的对话计数数据源。
 	ConvCount int `json:"conv_count"`
 }
 
-// Workspace 工作区领域容器（REQ-548/M355，Q-24 实体反转——项目之上的新领域实体，项目保留执行层）。
-// config 引用列（default_kb_id/default_profile_id/default_agent_id）裸 TEXT 无 FK（106 号 mustFix-4：
-// 失效兜底=ResolveConvDefaults 求值校验，方案走 ontology.unavailable 降级路径）。
-type Workspace struct {
+// Engineering 工程（REQ-548/M355 建——原名工作区；REQ-636-0ed0/M444-0ed0 自 workspace 更名，Q-24 实体
+// 反转——项目之上的领域实体，项目保留执行层）。config 引用列（default_kb_id/default_profile_id/
+// default_agent_id）裸 TEXT 无 FK（106 号 mustFix-4：失效兜底=ResolveConvDefaults 求值校验，方案走
+// ontology.unavailable 降级路径）。归属字段 JSON 键 workspace_id 为过渡 wire 键，随 T3 前端同批切换。
+type Engineering struct {
 	ID               string `json:"id"`
 	Name             string `json:"name"`
 	Description      string `json:"description"`
@@ -183,37 +184,41 @@ type Workspace struct {
 	DefaultAgentID   string `json:"default_agent_id"`
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
-	// ProjectCount/ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）：仅 ListWorkspaces
-	// 行内出数——工作区树徽标「N 项目 · M 对话」与工作区总览计数的唯一闭合路径（前端不做全量聚合）；
-	// conv_count 口径=直挂会话 ∪ 归属项目会话（LEFT JOIN 单条出数）。Get/Create/Update 单行读不含计数。
+	// TaskActiveCount/TaskWaitingCount REQ-636-0ed0/M444-0ed0 任务计数尾列（124 号 §4.1）：仅 ListEngineerings
+	// 行内出数（顶层任务口径）——工程树徽标「N 进行中 · M 等你」与侧栏「等你」总数的唯一闭合路径（前端不做
+	// 全量聚合）。Get/Create/Update 单行读不含计数。
+	TaskActiveCount  int `json:"task_active_count"`
+	TaskWaitingCount int `json:"task_waiting_count"`
+	// ProjectCount/ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）——过渡别名：前端 T3 切到
+	// 任务计数前仍读（conv_count 口径=直挂会话 ∪ 归属项目会话），REQ-641-0c2d T6 随过渡别名一并摘除。
 	ProjectCount int `json:"project_count"`
 	ConvCount    int `json:"conv_count"`
 }
 
 // Notebook 笔记本（REQ-495/M304：自产成果文档资产层容器——Q-23 定位「自产成果（沉淀）」载体）。
-// workspace_id 绑定新 workspace 实体一对多（Q-24 实体反转宿主端；SET NULL=删工作区回落个人资产）。
+// engineering_id 绑定工程实体一对多（Q-24 实体反转宿主端；SET NULL=删工程回落个人资产）。
 type Notebook struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	WorkspaceID *string `json:"workspace_id"`
-	CreatedAt   string  `json:"created_at"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Description   string  `json:"description"`
+	EngineeringID *string `json:"workspace_id"`
+	CreatedAt     string  `json:"created_at"`
+	UpdatedAt     string  `json:"updated_at"`
 }
 
 // NotePage 笔记本页面（两级树第二级；markdown 单源）。
 // source=manual|local|git（MVP 两源=本地目录+git 本地克隆路径；触碰同步=mtime 基线）。
 type NotePage struct {
-	ID         string `json:"id"`
-	NotebookID string `json:"notebook_id"`
-	Title      string `json:"title"`
-	ContentMD  string `json:"content_md"`
-	Source     string `json:"source"`
-	SourceRef  string `json:"source_ref"`
+	ID          string `json:"id"`
+	NotebookID  string `json:"notebook_id"`
+	Title       string `json:"title"`
+	ContentMD   string `json:"content_md"`
+	Source      string `json:"source"`
+	SourceRef   string `json:"source_ref"`
 	SourceMtime string `json:"source_mtime"`
-	Position   int    `json:"position"`
-	CreatedAt  string `json:"created_at"`
-	UpdatedAt  string `json:"updated_at"`
+	Position    int    `json:"position"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
 }
 
 // KBNotebookSource KB 回流引用登记（三拍板③：引用语义+触碰同步——笔记本单源不拷贝）。
@@ -225,14 +230,18 @@ type KBNotebookSource struct {
 }
 
 // Conversation 对话（scope=agent 直聊 / scope=project 项目对话）。
-// WorkspaceID 工作区归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES workspace SET NULL；
-// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。
+// EngineeringID 工程归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES engineering SET NULL；
+// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。JSON 键 workspace_id
+// 为过渡 wire 键（REQ-636 T1 库列已更名 engineering_id，键随 T3 前端同批切换）。
 type Conversation struct {
-	ID               string  `json:"id"`
-	Scope            string  `json:"scope"`
-	AgentID          *string `json:"agent_id"`
-	ProjectID        *string `json:"project_id"`
-	WorkspaceID      *string `json:"workspace_id"`
+	ID            string  `json:"id"`
+	Scope         string  `json:"scope"`
+	AgentID       *string `json:"agent_id"`
+	ProjectID     *string `json:"project_id"`
+	EngineeringID *string `json:"workspace_id"`
+	// TaskID 会话→任务反向指针（REQ-636-0ed0/M444-0ed0，124 号 §4.1）：非空=该会话是某任务的绑定执行会话
+	// （运行联动、项目页徽标、智能体页隐藏均以此判定）；REFERENCES task ON DELETE SET NULL——删任务即解绑。
+	TaskID           *string `json:"task_id"`
 	Title            string  `json:"title"`
 	KBID             *string `json:"kb_id"`
 	EnableKB         bool    `json:"enable_kb"`

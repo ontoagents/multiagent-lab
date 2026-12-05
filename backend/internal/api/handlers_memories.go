@@ -1,7 +1,7 @@
 package api
 
-// REQ-551/M358 工作区记忆 REST（Q-24 分层批④收官）：候选确认 UI 数据面。
-// 四端点：GET /api/workspaces/{id}/memories（?status= 三桶过滤）/POST 同路径（手工录入——
+// REQ-551/M358 工程记忆 REST（Q-24 分层批④收官）：候选确认 UI 数据面。
+// 四端点：GET /api/engineerings/{id}/memories（?status= 三桶过滤）/POST 同路径（手工录入——
 // 显式确认文本线，落 accepted）/POST /api/memories/{id}/decide（candidate→accepted|rejected）/
 // DELETE /api/memories/{id}。
 
@@ -29,7 +29,7 @@ func (s *Server) createMemory(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	m.WorkspaceID = r.PathValue("id")
+	m.EngineeringID = r.PathValue("id")
 	// 手工录入=用户显式确认（REQ-495 拍板「记忆=显式确认文本」语义），直接落 accepted；
 	// 抽取链产生的候选恒走 status=candidate（memory service 落库路径），本端点不承载。
 	if m.Status != "accepted" && m.Status != "candidate" {

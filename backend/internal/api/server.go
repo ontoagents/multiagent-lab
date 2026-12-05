@@ -15,10 +15,10 @@ import (
 	"github.com/ontoagents/ontoagents/backend/internal/a2a"
 	"github.com/ontoagents/ontoagents/backend/internal/chat"
 	"github.com/ontoagents/ontoagents/backend/internal/companion"
-	"github.com/ontoagents/ontoagents/backend/internal/memory"
 	comedata "github.com/ontoagents/ontoagents/backend/internal/companion/evaldata"
 	"github.com/ontoagents/ontoagents/backend/internal/kb"
 	"github.com/ontoagents/ontoagents/backend/internal/kg"
+	"github.com/ontoagents/ontoagents/backend/internal/memory"
 	"github.com/ontoagents/ontoagents/backend/internal/ontobuild"
 	"github.com/ontoagents/ontoagents/backend/internal/ontology"
 	"github.com/ontoagents/ontoagents/backend/internal/secrets"
@@ -43,7 +43,7 @@ type Server struct {
 	DocsRoot      string             // REQ-140：内部方案文档根目录（只读查看）
 	KnowledgeRoot string             // REQ-161：平台知识根目录（REQ-570 2026-11-01 起=docs/handbook 现状手册区；知识图谱/llms.txt 面由其派生 docs/learning）
 	Companion     *companion.Service // REQ-170/M28：伴生本体旁路管线（Run/Resume 收尾触发，低侵入）
-	Memory        *memory.Service    // REQ-551/M358：工作区记忆旁路管线（收尾候选生成——可审计口径）
+	Memory        *memory.Service    // REQ-551/M358：工程记忆旁路管线（收尾候选生成——可审计口径）
 	sched         *scheduler         // REQ-204/M39 C5：对话级定时续跑（REQ-224 起调度状态落库，重启 LoadSchedules 续装）
 	RuntimeEnv    *RuntimeEnv        // REQ-191/M31：运行环境统一配置（DB 覆盖 env，动态沙箱后端解析）
 	Mux           *http.ServeMux
@@ -54,8 +54,8 @@ type Server struct {
 // NewServer 构造并注册全部路由。
 func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *tool.Registry, kbSvc *kb.Service, onto *ontology.Service, dbPath, docsRoot, knowledgeRoot string) *Server {
 	comp := companion.NewService(st, box, nil)
-	memSvc := memory.NewService(st, box) // REQ-551/M358：工作区记忆收尾候选生成
-	chatSvc.Companion = comp // REQ-170 P2「KG 检索源并入」：伴生图检索源经接口反转注入 chat（companion→chat 包环约束）
+	memSvc := memory.NewService(st, box) // REQ-551/M358：工程记忆收尾候选生成
+	chatSvc.Companion = comp             // REQ-170 P2「KG 检索源并入」：伴生图检索源经接口反转注入 chat（companion→chat 包环约束）
 	// REQ-358/M158 B+C（EvoOntology 借鉴旁路面）：①伴生图按需语义检索工具（默认关——92 号
 	// §5.2，Agent 显式勾选生效）；②自动入图基准门控（事前评估旁挂，COMPANION_BENCHMARK_GATE=1
 	// 显式开启；默认 nil=现行为零变化——任意域无冻结验证集时门控无信号，诚实边界见 evaldata）
@@ -104,7 +104,7 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 			return "", rerr
 		}
 		comp.OnRunComplete(conv, agent, runID)
-		memSvc.OnRunComplete(conv, agent, runID) // REQ-551/M358：记忆候选生成（无工作区会话静默短路）
+		memSvc.OnRunComplete(conv, agent, runID) // REQ-551/M358：记忆候选生成（无工程会话静默短路）
 		comp.RecordHits(conv.ID, runID)
 		if res != nil {
 			chatSvc.RecordOntologyCited(conv.ID, runID, res.AssistantMessageID) // REQ-530/M337：cited 归因（委派链同权）
@@ -309,27 +309,19 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/projects/{id}", s.getProject)
 	m.HandleFunc("PUT /api/projects/{id}", s.updateProject)
 	m.HandleFunc("PUT /api/projects/{id}/agents", s.setProjectAgents)
-	// REQ-550/M357：项目归属工作区（PUT 归属/解除+POST 应用到现有会话幂等批量）
-	m.HandleFunc("PUT /api/projects/{id}/workspace", s.setProjectWorkspace)
-	m.HandleFunc("POST /api/projects/{id}/workspace/apply", s.applyProjectWorkspace)
-	m.HandleFunc("GET /api/workspaces/{id}/direct-defaults-count", s.workspaceDirectDefaultsCount) // REQ-583/M398 第一小步：count 只读
-	m.HandleFunc("POST /api/workspaces/{id}/apply", s.applyWorkspaceDefaultsDirect)                // REQ-583/M398 第二小步：显式追赶
 	m.HandleFunc("DELETE /api/projects/{id}", s.deleteProject)
 
 	// Conversations
 	m.HandleFunc("GET /api/conversations", s.listConversations)
 	m.HandleFunc("POST /api/conversations", s.createConversation)
-	// REQ-548/M355：工作区领域容器（Q-24 分层批①——创建时默认值实体；对话归属 workspace_id 互斥 project_id）
-	m.HandleFunc("GET /api/workspaces", s.listWorkspaces)
-	// REQ-551/M358：工作区记忆（Q-24 分层批④收官——候选确认+召回挂载；可审计口径）
-	m.HandleFunc("GET /api/workspaces/{id}/memories", s.listMemories)
-	m.HandleFunc("POST /api/workspaces/{id}/memories", s.createMemory)
+	// 工程（原工作区，REQ-636-0ed0 更名）：实体/项目归属子路由/工程记忆——正名 /api/engineerings*，
+	// 旧路径 /api/workspaces* 过渡别名同函数挂载（REQ-641 摘除）
+	s.registerEngineeringRoutes()
+	// REQ-636-0ed0/M444-0ed0：任务实体 CRUD（启动/评论/确认/时间线随 REQ-637~639 接线后开放）
+	s.registerTaskRoutes()
+	// REQ-551/M358：工程记忆候选确认（会话收尾候选生成；可审计口径）
 	m.HandleFunc("POST /api/memories/{id}/decide", s.decideMemory)
 	m.HandleFunc("DELETE /api/memories/{id}", s.deleteMemory)
-	m.HandleFunc("POST /api/workspaces", s.createWorkspace)
-	m.HandleFunc("GET /api/workspaces/{id}", s.getWorkspace)
-	m.HandleFunc("PUT /api/workspaces/{id}", s.updateWorkspace)
-	m.HandleFunc("DELETE /api/workspaces/{id}", s.deleteWorkspace)
 	// REQ-495/M304：笔记本 Notes（自产成果文档资产层；容器两级+MVP 两源触碰同步+KB 回流引用语义）
 	m.HandleFunc("GET /api/notebooks", s.listNotebooks)
 	m.HandleFunc("POST /api/notebooks", s.createNotebook)
@@ -356,17 +348,17 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/conversations/{id}/fork", s.forkConversation) // REQ-478③：派生会话（配置+消息拷贝）
 	m.HandleFunc("POST /api/conversations/{id}/runs", s.runConversation)
 	m.HandleFunc("POST /api/conversations/{id}/stop", s.stopConversation)
-	m.HandleFunc("POST /api/conversations/{id}/steer", s.steerConversation) // REQ-385/M181：运行中介入（TurnLoop 抢占式 steer）
-	m.HandleFunc("GET /api/conversations/{id}/run-events", s.runEvents)    // REQ-527/M334：事件回放（run_id 过滤+offset 增量轮询续看）
-	m.HandleFunc("GET /api/conversations/{id}/events/export", s.exportRunEvents) // REQ-555/M362：终态 run 回放文件导出（envelope+fidelity 自声明；零迁移）
-	m.HandleFunc("POST /api/conversations/{id}/runs/{run_id}/evaluate", s.evaluateRun)       // REQ-388/M387：C4 运行质量评估（Judge 契约复用）
-	m.HandleFunc("GET /api/conversations/{id}/runs/{run_id}/evaluations", s.listRunEvaluations) // REQ-388：评估历史
-	m.HandleFunc("GET /api/search/messages", s.searchMessages)             // REQ-528/M335：会话内容检索（FTS5——跨会话按消息正文定位）
-	m.HandleFunc("POST /api/companion/ontologies/{id}/promote", s.promoteCompanion)            // REQ-529/M336→REQ-546/M353：伴生图→正式本体晋升（改产 pending 提案）
-	m.HandleFunc("GET /api/companion/promotion-proposals", s.listPromotionProposals)           // REQ-546/M353：learning proposal 暂存区清单（裁决卡+审计回看）
+	m.HandleFunc("POST /api/conversations/{id}/steer", s.steerConversation)                        // REQ-385/M181：运行中介入（TurnLoop 抢占式 steer）
+	m.HandleFunc("GET /api/conversations/{id}/run-events", s.runEvents)                            // REQ-527/M334：事件回放（run_id 过滤+offset 增量轮询续看）
+	m.HandleFunc("GET /api/conversations/{id}/events/export", s.exportRunEvents)                   // REQ-555/M362：终态 run 回放文件导出（envelope+fidelity 自声明；零迁移）
+	m.HandleFunc("POST /api/conversations/{id}/runs/{run_id}/evaluate", s.evaluateRun)             // REQ-388/M387：C4 运行质量评估（Judge 契约复用）
+	m.HandleFunc("GET /api/conversations/{id}/runs/{run_id}/evaluations", s.listRunEvaluations)    // REQ-388：评估历史
+	m.HandleFunc("GET /api/search/messages", s.searchMessages)                                     // REQ-528/M335：会话内容检索（FTS5——跨会话按消息正文定位）
+	m.HandleFunc("POST /api/companion/ontologies/{id}/promote", s.promoteCompanion)                // REQ-529/M336→REQ-546/M353：伴生图→正式本体晋升（改产 pending 提案）
+	m.HandleFunc("GET /api/companion/promotion-proposals", s.listPromotionProposals)               // REQ-546/M353：learning proposal 暂存区清单（裁决卡+审计回看）
 	m.HandleFunc("POST /api/companion/promotion-proposals/{id}/decide", s.decidePromotionProposal) // REQ-546/M353：提案裁决（approve 入库取交集/reject 留痕）
-	m.HandleFunc("POST /api/kb/{id}/import-project-file", s.importProjectFileToKB)             // REQ-529/M336：项目产物一键入库
-	m.HandleFunc("GET /api/conversations/{id}/export", s.exportConversation) // REQ-113①：对话导出 Markdown
+	m.HandleFunc("POST /api/kb/{id}/import-project-file", s.importProjectFileToKB)                 // REQ-529/M336：项目产物一键入库
+	m.HandleFunc("GET /api/conversations/{id}/export", s.exportConversation)                       // REQ-113①：对话导出 Markdown
 	m.HandleFunc("GET /api/docs/read", s.docRead)
 	m.HandleFunc("GET /api/assistant/config", s.assistantConfigGet) // M27/REQ-166
 	m.HandleFunc("PUT /api/assistant/config", s.assistantConfigPut)
@@ -377,11 +369,11 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/conversations/{id}/auto-name", s.autoNameConversation)        // REQ-136：对话自动命名
 	// M11 收尾：中断恢复（ask_human 答复定向续跑）
 	m.HandleFunc("POST /api/conversations/{id}/resume", s.resumeConversation)
-	m.HandleFunc("GET /api/conversations/{id}/conflicts", s.listConflicts)          // REQ-553/M360：分歧裁决清单（审计/回放）
-	m.HandleFunc("POST /api/conversations/{id}/pause", s.pauseConversation)    // REQ-558/M365：安全点挂起（非决策点——用户主动任意时点）
-	m.HandleFunc("POST /api/conversations/{id}/unpause", s.unpauseConversation) // REQ-558/M365：暂停恢复（无答复沿 checkpoint 续跑；instruction=redo 纠偏）
-	m.HandleFunc("POST /api/conversations/{id}/redo", s.redoConversation)       // REQ-558/M365：消息锚点重跑（截断+新 runID redo_of 溯源）
-	m.HandleFunc("GET /api/projects/{id}/files/{fid}/preview", s.previewProjectFile) // REQ-558/M365：HTML 产物内联沙箱预览（CSP sandbox）
+	m.HandleFunc("GET /api/conversations/{id}/conflicts", s.listConflicts)                  // REQ-553/M360：分歧裁决清单（审计/回放）
+	m.HandleFunc("POST /api/conversations/{id}/pause", s.pauseConversation)                 // REQ-558/M365：安全点挂起（非决策点——用户主动任意时点）
+	m.HandleFunc("POST /api/conversations/{id}/unpause", s.unpauseConversation)             // REQ-558/M365：暂停恢复（无答复沿 checkpoint 续跑；instruction=redo 纠偏）
+	m.HandleFunc("POST /api/conversations/{id}/redo", s.redoConversation)                   // REQ-558/M365：消息锚点重跑（截断+新 runID redo_of 溯源）
+	m.HandleFunc("GET /api/projects/{id}/files/{fid}/preview", s.previewProjectFile)        // REQ-558/M365：HTML 产物内联沙箱预览（CSP sandbox）
 	m.HandleFunc("POST /api/conversations/{id}/conflicts/{cid}/resolve", s.resolveConflict) // REQ-553/M360：人工裁决（SSE——suspended 定向恢复/pending 回注新运行）
 	// REQ-224①：会话状态机读模型 + 变更留痕（状态族统一收口治理面）
 	m.HandleFunc("GET /api/conversations/{id}/state", s.conversationState)
@@ -510,8 +502,8 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/kg/{kbID}/merge", s.kgMerge)
 	m.HandleFunc("GET /api/kg/{kbID}/quality", s.kgQuality)
 	m.HandleFunc("GET /api/kg/{kbID}/merge-suggestions", s.kgMergeSuggestions)
-	m.HandleFunc("POST /api/kg/{kbID}/merge/auto", s.kgMergeAuto)   // KB-19/M291：高置信自动合并（带撤销快照）
-	m.HandleFunc("POST /api/kg/{kbID}/merge/undo", s.kgMergeUndo)   // KB-19/M291：一键撤销（快照重放）
+	m.HandleFunc("POST /api/kg/{kbID}/merge/auto", s.kgMergeAuto)                   // KB-19/M291：高置信自动合并（带撤销快照）
+	m.HandleFunc("POST /api/kg/{kbID}/merge/undo", s.kgMergeUndo)                   // KB-19/M291：一键撤销（快照重放）
 	m.HandleFunc("PUT /api/kg/{kbID}/entity-alias", s.kgEntityAlias)                // M36/KB-7②：别名人工标注
 	m.HandleFunc("POST /api/kg/{kbID}/communities/rebuild", s.kgCommunitiesRebuild) // M16/REQ-130：社区重建
 	m.HandleFunc("GET /api/kg/{kbID}/communities", s.kgCommunities)

@@ -1,6 +1,6 @@
 package chat
 
-// REQ-551/M358 工作区记忆召回源单测（沿 recallKB 召回夹具口径）：
+// REQ-551/M358 工程记忆召回源单测（沿 recallKB 召回夹具口径）：
 // 有归属+已入记忆→注入+retrieval 事件；无归属→短路零注入；项目归属转发路径；空记忆零注入。
 
 import (
@@ -16,12 +16,12 @@ func TestRecallMemoryInjects(t *testing.T) {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { st.Close() })
-	ws, _ := st.CreateWorkspace(&store.Workspace{Name: "w"})
-	_, _, _ = st.CreateMemory(&store.Memory{WorkspaceID: ws.ID, Content: "用户在做学位论文", Status: "accepted"})
-	_, _, _ = st.CreateMemory(&store.Memory{WorkspaceID: ws.ID, Content: "未确认候选不应注入", Status: "candidate"})
+	eng, _ := st.CreateEngineering(&store.Engineering{Name: "w"})
+	_, _, _ = st.CreateMemory(&store.Memory{EngineeringID: eng.ID, Content: "用户在做学位论文", Status: "accepted"})
+	_, _, _ = st.CreateMemory(&store.Memory{EngineeringID: eng.ID, Content: "未确认候选不应注入", Status: "candidate"})
 	svc := NewService(st, nil, nil)
-	wsid := ws.ID
-	conv := &store.Conversation{ID: "c1", Scope: "agent", WorkspaceID: &wsid}
+	engID := eng.ID
+	conv := &store.Conversation{ID: "c1", Scope: "agent", EngineeringID: &engID}
 	var events []*Event
 	msgs := svc.recallMemory(context.Background(), conv, nil, "run-1", "问题", nil, func(ev *Event) { events = append(events, ev) })
 	if len(msgs) != 1 {
@@ -36,7 +36,7 @@ func TestRecallMemoryInjects(t *testing.T) {
 	}
 }
 
-func TestRecallMemoryNoWorkspaceShortCircuit(t *testing.T) {
+func TestRecallMemoryNoEngineeringShortCircuit(t *testing.T) {
 	st, err := store.Open(t.TempDir() + "/mem.db")
 	if err != nil {
 		t.Fatalf("open store: %v", err)
@@ -47,7 +47,7 @@ func TestRecallMemoryNoWorkspaceShortCircuit(t *testing.T) {
 	var events []*Event
 	msgs := svc.recallMemory(context.Background(), conv, nil, "run-1", "问题", nil, func(ev *Event) { events = append(events, ev) })
 	if len(msgs) != 0 || len(events) != 0 {
-		t.Fatalf("无工作区应短路: msgs=%d events=%d", len(msgs), len(events))
+		t.Fatalf("无工程应短路: msgs=%d events=%d", len(msgs), len(events))
 	}
 }
 
@@ -57,10 +57,10 @@ func TestRecallMemoryViaProjectInheritance(t *testing.T) {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { st.Close() })
-	ws, _ := st.CreateWorkspace(&store.Workspace{Name: "w"})
-	_, _, _ = st.CreateMemory(&store.Memory{WorkspaceID: ws.ID, Content: "项目级记忆", Status: "accepted"})
+	eng, _ := st.CreateEngineering(&store.Engineering{Name: "w"})
+	_, _, _ = st.CreateMemory(&store.Memory{EngineeringID: eng.ID, Content: "项目级记忆", Status: "accepted"})
 	p, _ := st.CreateProject(&store.Project{Name: "p"})
-	_, _ = st.SetProjectWorkspace(p.ID, ws.ID)
+	_, _ = st.SetProjectEngineering(p.ID, eng.ID)
 	svc := NewService(st, nil, nil)
 	pid := p.ID
 	conv := &store.Conversation{ID: "c2", Scope: "project", ProjectID: &pid}
