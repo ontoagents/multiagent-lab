@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.52 ｜ 2026-12-05 ｜（v3.52=§3.35 **REQ-644~647-878c/c622/0bb3/bcbc 界面设计系统与多风格架构批 立项 📋 M452~M455**〔用户拍板「采纳建议内容」——默认风格包「专注」（静音语言升格）＋三层令牌 TS 单源＋风格包×明暗两轴（D5 合并外观概念）；四件按依赖链领取：R1 基座→R2 换肤→R3 模板组件→R4 适配收尾；详设单源 125 号方案 docs/research/08_调研预研/125_前端_界面设计系统与多风格架构方案_20261205.md〕）；前版 v3.51=§3.34 **REQ-643-034b 工作流技能与沉淀 交付 ✅ M451-034b**〔工程任务工作台批·领取序 8·批内末件；验证 20 号 4.314〕；更早前版=§3.34 **REQ-642-c3b2 分层任务通用机制 交付 ✅ M450-c3b2**〔领取序 7；验证 20 号 4.313〕；更早前版逐版摘要见迭代表）。
+> 状态：Draft v3.53 ｜ 2026-12-05 ｜（v3.53=§3.35 **REQ-644-878c 界面设计系统基座与外观存储 交付 ✅ M452-878c**〔领取序 1——theme 六件基座＋buildAntdTheme 先用现值＋幽灵令牌修复＋lint-tokens 基线闸接 build＋eino.appearance 存储迁移＋首屏防闪，零视觉变化；交付注见 §3.35，验证 20 号 4.315〕）；前版 v3.52=§3.35 **REQ-644~647-878c/c622/0bb3/bcbc 界面设计系统与多风格架构批 立项 📋 M452~M455**〔用户拍板「采纳建议内容」；详设单源 125 号方案〕；更早前版=§3.34 **REQ-643-034b 工作流技能与沉淀 交付 ✅ M451-034b**〔工程批·领取序 8·批内末件；验证 20 号 4.314〕；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -814,10 +814,19 @@
 
 | REQ | M | 内容（详设=125 号对应节） | 状态 |
 | --- | --- | --- | --- |
-| REQ-644-878c | M452-878c | **界面设计系统基座与外观存储**（R1/P0；125 号 §5.2~5.5/5.8）：`web/src/theme/`（types/packs/registry/antd/AppearanceProvider）＋buildAntdTheme 先用现值＋幽灵令牌修复＋lint-tokens 基线闸＋`eino.appearance` 存储迁移＋首屏防闪——零视觉变化 | 📋 待领取 |
+| REQ-644-878c | M452-878c | **界面设计系统基座与外观存储**（R1/P0；125 号 §5.2~5.5/5.8）：`web/src/theme/`（types/packs/registry/antd/AppearanceProvider）＋buildAntdTheme 先用现值＋幽灵令牌修复＋lint-tokens 基线闸＋`eino.appearance` 存储迁移＋首屏防闪——零视觉变化 | ✅ 2026-12-05 交付（M452-878c；交付注见本节下文，验证 20 号 4.315） |
 | REQ-645-c622 | M453-c622 | **「专注」风格包换肤**（R2/P1，依赖 REQ-644；125 号 §3/§5.5/§5.7）：令牌值全量生效（字号 13/圆角 6/主按钮去投影）＋全局外壳九类（导航/页签/左栏/表格/按钮/标签/输入/弹层/提示）归一＋设置页「外观」分区＋导航底栏明暗快捷钮 | 📋 待领取 |
 | REQ-646-0bb3 | M454-0bb3 | **页面模板与组件归一**（R3/P2，依赖 REQ-645；125 号 §4）：PageHeader/SectionHeader/StatusTag/TypeTag/EmptyState/ProcessTrack 六组件＋逐模块清扫（工程任务板试点→智能体·项目→本体→知识库·技能·笔记本→设置·平台知识）＋页头文案去台账编号 | 📋 待领取 |
 | REQ-647-bcbc | M455-bcbc | **第三方可视面适配与收尾**（R4/P3，依赖 REQ-646；125 号 §5.6）：React Flow/CodeMirror/diff/3D 适配器＋旧 `--c-*`/`--fs-*` 别名与 `data-theme` 摘除＋handbook 设计系统现状档与 17 号演进注回写 | 📋 待领取 |
+
+> **REQ-644-878c 交付注（2026-12-05，M452-878c；验证证据=20 号 4.315）**
+>
+> - **theme 基座六件（125 号 §5.2~5.5）**：`web/src/theme/types.ts`（SemanticTokens 31 项＋ShapeTokens＋StylePack＋SPACING 常量）；`packs/quiet.ts`（**现值快照**——现状 CSS 取值逐项映射入令牌结构并标注来源，「无现状对应」字段显式占位待 R2 定值；R2 整包换入「专注」终值时本文件 diff 即设计变更本身）；`registry.ts`（PACKS＋getPack 回落默认）；`antd.ts`（buildAntdTheme——P0 先用现值：输出与 main.tsx 原配置逐字节等价的 colorPrimary/colorInfo/borderRadius 8/fontFamily＋algorithm，全量 §5.5 映射随 R2）；`appearance.ts`（`eino.appearance={pack,mode}` 存储＋旧 `eino.theme` 只读一次性迁移〔dark→dark，其余→system；旧键不再写入〕＋resolveMode system 解析＋applyDocumentAttrs 三属性＋injectCssVars 31 项 `--oa-*`）；`AppearanceProvider.tsx`（持有 {pack,mode}，useAppearance 上下文，写属性与变量，ConfigProvider 单源下发，「跟随系统」matchMedia 实时监听，旧 `eino-theme-change` 事件回流兼容）。
+> - **main.tsx 收编**：ThemedApp 内联 ConfigProvider 配置移入 Provider；`lib/theme.ts` 降为门面（导出签名不变——GlobalNav 快捷钮等既有调用方零改动），实现走 appearance.ts；R2 起新代码走 useAppearance，REQ-647 评估摘除门面。
+> - **幽灵令牌修复（125 号 §1.3；零视觉变化承诺的唯一例外）**：styles.css 两处自引用——①`:root` `--c-bg: var(--c-bg)` 恢复基线值 `#f6f7fb`（2211cc13〔REQ-240⑥〕批量映射时误写，原值自 1f6d247e）；②`html[data-theme='light']` 自引用块（panel/hover-soft/active-soft/icon-soft 四条）整体删除——其优先级压过 `:root` 真实取值且循环引用解析为空；亮色 127 处落空引用全部恢复解析（运行时探针复核清零）。
+> - **lint-tokens 防回流闸（125 号 §5.8）**：`web/scripts/lint-tokens.mjs` 接入 `npm run build`（prepare-vendor 后、tsc 前）——三项基线计数（内联 style 2,652／裸 fontSize 1,040／色值字面量 556 处〔按出现次数计；审计口径 159 为去重种数〕）**只许减不许增**＋`--oa-*` 未注册引用直接报错（KNOWN_OA_VARS 与 types.ts 同步维护）；`theme/` 目录豁免；基线文件 `tokens-baseline.json` 随闸入库。存量 <12px 小字不设硬闸（REQ-536「触碰即归拢」渐进约定，R3 清扫面）。
+> - **首屏防闪**：index.html 内联 ≤10 行——样式加载前读 eino.appearance（旧键只读兜底）写 data-style/data-mode/data-theme＋html 底色快照（亮 #f6f7fb／暗 #12151f）；暗色用户刷新不再白闪。
+> - **验证（20 号 4.315）**：web build 绿（lint 闸＋tsc＋vite）；快照栈全站爬屏 84 屏（亮/暗/窄窗）零 pageerror；令牌探针两主题 `--c-*` 与 `--oa-*` 全解析（幽灵清零）；三属性与存储核对；迁移三态实测（旧键 dark→{quiet,dark} 且旧键不回写／全新→{quiet,system}／底栏快捷钮经门面切暗生效）；抽样比对——暗色 1 屏与基线字节一致，亮色差异集中在幽灵修复区（承诺例外）；边界=84 屏未做全量像素 diff（动态数据伪差异），外观 UI 本件不露出（R2）。
 
 ## 4. 功能需求清单（汇总与优先级）
 
@@ -1071,6 +1080,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.53 | 2026-12-05 | **§3.35 REQ-644-878c 界面设计系统基座与外观存储 交付 ✅ M452-878c**（领取序 1；详设=§3.35 交付注/125 号 §5，验证=20 号 4.315；基底 93ef4d1d） | 董奎 × 协作 Agent |
 | v3.52 | 2026-12-05 | **§3.35 REQ-644~647-878c/c622/0bb3/bcbc 界面设计系统与多风格架构批 立项 📋 M452~M455**（四件按依赖链领取；详设单源 125 号方案；基底 de108ab4） | 董奎 × 协作 Agent |
 | v3.51 | 2026-12-05 | **§3.34 REQ-643-034b 工作流技能与沉淀 交付 ✅ M451-034b**（领取序 8·批内末件；详设=§3.34 交付注/124 号 §4.8，验证=20 号 4.314；基底 d7326eb6） | 董奎 × 协作 Agent |
 | v3.50 | 2026-12-05 | **§3.34 REQ-642-c3b2 分层任务通用机制 交付 ✅ M450-c3b2**（领取序 7；详设=§3.34 交付注/124 号 §4.8，验证=20 号 4.313；基底 038af2c7） | 董奎 × 协作 Agent |

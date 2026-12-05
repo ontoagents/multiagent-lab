@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <title>OntoAgents 智能体构建平台</title>
+    <script>
+      // 125 号 REQ-644 首屏防闪：样式加载前落外观属性（eino.appearance，旧 eino.theme 只读迁移），
+      // html 背景取现值快照（--c-bg 基线），暗色用户刷新不再白屏一闪。
+      (function () {
+        try {
+          var a = JSON.parse(localStorage.getItem('eino.appearance') || '{}');
+          var m = a.mode || (localStorage.getItem('eino.theme') === 'dark' ? 'dark' : 'system');
+          if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          var d = document.documentElement;
+          d.dataset.style = a.pack || 'quiet';
+          d.dataset.mode = m;
+          d.dataset.theme = m;
+          d.style.backgroundColor = m === 'dark' ? '#12151f' : '#f6f7fb';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

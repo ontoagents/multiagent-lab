@@ -10,7 +10,9 @@
   --fs-secondary: 12.5px;
   --fs-body: 13.5px;
   --fs-title: 15px;
-  --c-bg: var(--c-bg);
+  /* REQ-644：幽灵令牌修复——本行 2211cc13（REQ-240⑥）误写成 var(--c-bg) 自引用，
+     亮色解析为空（127 处引用落空、body 无分层底）；恢复 1f6d247e 以来的基线值 #f6f7fb。 */
+  --c-bg: #f6f7fb;
   --c-line: #e6e8f0;
   --c-ink: #1c2130;
   --c-ink-2: #575e75;
@@ -762,12 +764,8 @@ html[data-theme='dark'] {
   --c-icon-soft: #e6e8fb;
   --c-bg-soft: #f7f8fc;
 }
-html[data-theme='light'] {
-  --c-panel: var(--c-panel);
-  --c-hover-soft: var(--c-hover-soft);
-  --c-active-soft: var(--c-active-soft);
-  --c-icon-soft: var(--c-icon-soft);
-}
+/* REQ-644：原 html[data-theme='light'] 自引用块（--c-panel: var(--c-panel) 等五条）已删除——
+   其优先级压过 :root 真实取值且循环引用解析为空（幽灵令牌，125 号 §1.3）；亮色取值即上方 :root。 */
 html[data-theme='dark'] .global-nav {
   background: linear-gradient(180deg, #171b28 0%, #141824 100%);
   box-shadow: none;
