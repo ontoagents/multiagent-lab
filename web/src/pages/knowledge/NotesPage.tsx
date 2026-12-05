@@ -151,8 +151,8 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,
-          borderRight: '1px solid var(--c-line)',
-          background: 'var(--c-bg-soft)',
+          borderRight: '1px solid var(--oa-line)',
+          background: 'var(--oa-bg-subtle)',
         }}
       >
         <div className="side-head">
@@ -161,7 +161,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
         </div>
         <div className="side-list" style={{ padding: '0 8px 8px' }}>
           {notebooks === null ? (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', padding: '8px 10px', display: 'block' }}>加载中…</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', padding: '8px 10px', display: 'block' }}>加载中…</Typography.Text>
           ) : (
             notebooks.map((n) => (
               <div key={n.id} className={`side-item${n.id === activeId ? ' active' : ''}`} onClick={() => openNotebook(n.id)} data-testid="notebook-item">
@@ -201,7 +201,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
                 <div className="work-head-title">
                   <Typography.Title level={4} style={{ margin: 0 }}>{active.name}</Typography.Title>
                   {active.engineering_id && (
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-body)', fontWeight: 400, verticalAlign: 'middle' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-body)', fontWeight: 400, verticalAlign: 'middle' }}>
                       已绑工程《{wsNameOf(active.engineering_id)}》
                     </Typography.Text>
                   )}
@@ -219,16 +219,16 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
                 <Select value={syncKind} onChange={(v) => setSyncKind(v)} size="small" style={{ width: 120 }} options={[{ value: 'local', label: '本地目录源' }, { value: 'git', label: 'git 仓库源' }]} />
                 <Input size="small" style={{ width: 320 }} value={syncPath} onChange={(e) => setSyncPath(e.target.value)} placeholder={syncKind === 'git' ? '本地克隆路径（同步时 git pull --ff-only 后扫 .md）' : '含 .md 的目录路径（触碰同步：mtime 未变跳过）'} />
                 <Button size="small" icon={<SyncOutlined />} loading={syncing} onClick={doSync} data-testid="note-sync-btn">同步</Button>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>源页只读单向同步（笔记本单源不回写源）；手写页不受同步影响</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>源页只读单向同步（笔记本单源不回写源）；手写页不受同步影响</Typography.Text>
               </div>
             </Card>
 
             {/* KB 回流登记（引用语义） */}
             <Card className="work-card" size="small" title={`引用回流（${kbSources.length}）`}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }} data-testid="note-kbflow">
-                {kbSources.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>未登记——登记后页触碰自动重索引该库</Typography.Text>}
+                {kbSources.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未登记——登记后页触碰自动重索引该库</Typography.Text>}
                 {kbSources.map((id) => (
-                  <Tag key={id} style={{ margin: 0, fontSize: 'var(--fs-caption)' }} closable onClose={() => unregisterKB(id)}>
+                  <Tag key={id} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }} closable onClose={() => unregisterKB(id)}>
                     {(kbs.find((k) => k.id === id)?.name ?? id).slice(0, 24)}（引用）
                   </Tag>
                 ))}
@@ -241,14 +241,14 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
             <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
               <div style={{ width: 240, flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>页面 {pages.length}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>页面 {pages.length}</Typography.Text>
                   <Button size="small" type="text" icon={<FileAddOutlined />} aria-label="新建页面" onClick={() => setEditing({ notebook_id: active.id, title: '', content_md: '', source: 'manual', source_ref: '', source_mtime: '' } as NotePage)} data-testid="note-page-new" />
                 </div>
                 {pages.map((p) => (
-                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 6px', borderRadius: 6, cursor: 'pointer', background: previewing?.id === p.id || editing?.id === p.id ? 'var(--c-hover-soft)' : 'none' }} onClick={() => { setPreviewing(p); setEditing(null) }} data-testid="note-page-item">
-                    <ReadOutlined style={{ color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }} />
-                    <Typography.Text ellipsis style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>{p.title}</Typography.Text>
-                    {p.source !== 'manual' && <Tooltip title={`源：${p.source} · ${p.source_ref}`}><Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{p.source}</Tag></Tooltip>}
+                  <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 6px', borderRadius: 6, cursor: 'pointer', background: previewing?.id === p.id || editing?.id === p.id ? 'var(--oa-bg-hover)' : 'none' }} onClick={() => { setPreviewing(p); setEditing(null) }} data-testid="note-page-item">
+                    <ReadOutlined style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }} />
+                    <Typography.Text ellipsis style={{ fontSize: 'var(--oa-fs-caption)', flex: 1 }}>{p.title}</Typography.Text>
+                    {p.source !== 'manual' && <Tooltip title={`源：${p.source} · ${p.source_ref}`}><Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{p.source}</Tag></Tooltip>}
                   </div>
                 ))}
               </div>
@@ -266,7 +266,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
                   <div data-testid="note-preview">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                       <Typography.Title level={5} style={{ margin: 0 }}>{previewing.title}</Typography.Title>
-                      {previewing.source !== 'manual' && <Tooltip title={`源：${previewing.source} · ${previewing.source_ref}（源页单向同步）`}><Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{previewing.source}</Tag></Tooltip>}
+                      {previewing.source !== 'manual' && <Tooltip title={`源：${previewing.source} · ${previewing.source_ref}（源页单向同步）`}><Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{previewing.source}</Tag></Tooltip>}
                       <span style={{ flex: 1 }} />
                       {previewing.source === 'manual' && <Button size="small" type="text" aria-label="编辑页面" onClick={() => setEditing(previewing)}>编辑</Button>}
                       <Popconfirm title={`删除页面「${previewing.title}」？`} okText="删除" okButtonProps={{ danger: true }} onConfirm={() => removePage(previewing)}>
@@ -286,7 +286,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
           </>
         ) : (
           <div className="work-empty">
-            <span style={{ color: 'var(--c-ink-3)' }} data-testid="notes-empty-quiet">
+            <span style={{ color: 'var(--oa-fg-3)' }} data-testid="notes-empty-quiet">
               左侧选择或新建一本笔记本——自产成果的沉淀层（写页面 / 同步源 / 引用回流知识库）
             </span>
           </div>
@@ -313,7 +313,7 @@ export default function NotesPage({ createOpen, onCreate, onCreateClose }: { cre
             placeholder="绑定工程（可选——一对多；不绑=个人资产）"
             options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
           />
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             绑定后该笔记本作为工程成果输出端（M1a workspace 实体一对多）；引用回流：知识库可登记本笔记本为语料源（引用语义+触碰同步）。
           </Typography.Text>
         </Space>

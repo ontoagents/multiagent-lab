@@ -135,7 +135,7 @@ export default function EventReplayDrawer({
               单步
             </Button>
             <Slider min={1} max={8} value={speed} onChange={(v) => setSpeed(v)} style={{ width: 120 }} tooltip={{ formatter: (v) => `${v}x` }} />
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               {cursor}/{events.length}
             </Typography.Text>
             <span style={{ flex: 1 }} />
@@ -164,7 +164,7 @@ export default function EventReplayDrawer({
             />
           )}
           {hasDebugRecorded && truncated && (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', margin: '4px 0 8px' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', margin: '4px 0 8px' }}>
               注：模型输入全文在入库时已截断（约 4000 字），超长部分不可完整回放。
             </Typography.Text>
           )}
@@ -173,8 +173,8 @@ export default function EventReplayDrawer({
           <pre
             style={{
               margin: '8px 0', padding: '10px 12px', minHeight: 72, maxHeight: 220, overflow: 'auto',
-              background: 'var(--c-bg)', border: '1px solid var(--c-line-strong)', borderRadius: 8,
-              fontFamily: 'inherit', fontSize: 'var(--fs-caption)', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+              background: 'var(--oa-bg-app)', border: '1px solid var(--oa-line-strong)', borderRadius: 8,
+              fontFamily: 'inherit', fontSize: 'var(--oa-fs-caption)', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
             }}
           >
             {assistantText || '（等待输出…）'}
@@ -189,8 +189,8 @@ export default function EventReplayDrawer({
               } catch { /* 非 JSON 事件 */ }
               const d = describeEvent(e.type, data)
               return (
-                <li key={e.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 3, color: d.err ? 'var(--c-err)' : undefined }}>
-                  <Tag style={{ marginInlineEnd: 6, fontSize: 'var(--fs-caption)' }} color={d.err ? 'red' : d.warn ? 'orange' : 'default'}>
+                <li key={e.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 3, color: d.err ? 'var(--oa-danger)' : undefined }}>
+                  <Tag style={{ marginInlineEnd: 6, fontSize: 'var(--oa-fs-caption)' }} color={d.err ? 'red' : d.warn ? 'orange' : 'default'}>
                     {e.type}
                   </Tag>
                   {d.text}

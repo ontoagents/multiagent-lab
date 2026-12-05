@@ -39,7 +39,7 @@ export default function Maximizeable({ children, label = '最大化' }: { childr
           position: 'fixed',
           inset: 12,
           zIndex: 1050,
-          background: 'var(--c-bg)',
+          background: 'var(--oa-bg-app)',
           borderRadius: 10,
           boxShadow: '0 12px 48px rgba(0,0,0,0.25)',
           padding: 12,

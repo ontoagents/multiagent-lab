@@ -582,7 +582,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
         }
       />
       {/* REQ-318/M120：双形态口径——original 完整语义无损；spec_json 为建模子集，未投影公理已透传存档 */}
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>
         口径：original 源文件完整语义无损（运行/查询/推理直挂）；归一化 spec_json 为建模子集（未投影公理已透传存档，详情页「透传公理」可查）。
       </Typography.Text>
     </>
@@ -605,7 +605,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                 status={dupName ? 'warning' : undefined}
               />
               {dupName && (
-                <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)' }}>
+                <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                   已存在同名本体「{dupName.name}」（{dupName.id}）——仍可创建（同名不被禁止），建议换名或 Fork 那份本体。
                 </Typography.Text>
               )}
@@ -712,7 +712,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                   autoSize={{ minRows: 2, maxRows: 5 }}
                   placeholder={'本体应能回答的关键问题，每行一个：\n某缺陷源于哪个需求？\n某故障应采取什么维护措施？'}
                 />
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>
                   先列 3~5 个本体要回答的问题，会并入生成上下文（REQ-82 / REQ-90）；也可由 AI 依据领域描述生成候选
                 </Typography.Text>
                 <Button
@@ -727,7 +727,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                 </Button>
                 {/* REQ-295③（67 号 A4）：诚实进度——只显示服务端实测轮次计数，永不虚构百分比与 ETA */}
                 {aiBusy && aiProgress && (
-                  <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0, fontSize: 'var(--fs-caption)' }} data-testid="ai-draft-progress">
+                  <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0, fontSize: 'var(--oa-fs-caption)' }} data-testid="ai-draft-progress">
                     {aiProgress}
                   </Typography.Paragraph>
                 )}
@@ -742,7 +742,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                     title="生成前澄清——材料缺口清单"
                     description={
                       <>
-                        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 8, fontSize: 'var(--fs-body)' }} data-testid="clarify-reply">
+                        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 8, fontSize: 'var(--oa-fs-body)' }} data-testid="clarify-reply">
                           {clarifyReply}
                         </Typography.Paragraph>
                         <Input.TextArea
@@ -770,12 +770,12 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                           )}
                         </Space>
                         {clarifyHints.length > 0 && (
-                          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+                          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
                             已补充 {clarifyHints.length} 轮材料（将并入生成上下文）
                           </Typography.Text>
                         )}
                         {clarifyHints.length >= 3 && (
-                          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>
+                          <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>
                             已澄清 {clarifyHints.length} 轮——建议直接生成，或切换 OntoChat 做深度多轮对话
                           </Typography.Text>
                         )}
@@ -891,7 +891,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                         }}
                       />
                     ) : (
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         质量报告不可用（构建平面不可达时仅本地结构校验兜底）
                       </Typography.Text>
                     )}
@@ -912,7 +912,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                 {!aiResult && aiTimedOut && aiJobId && (
                   <div style={{ marginBottom: 10 }} data-testid="ai-reclaim-job">
                     <Space size={8} align="center">
-                      <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         上次生成任务仍在后台执行（已超 240s 等待窗口）——可取回继续等待或稍后再试。
                       </Typography.Text>
                       <Button size="small" type="primary" loading={aiBusy} onClick={reclaimAiJob}>
@@ -922,7 +922,7 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                   </div>
                 )}
                 {!aiResult && !clarifyReply && !cqCandidates && !aiTimedOut && (
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     填写左列材料后点「生成草案」——生成结果、质量报告与预览将在此处呈现（REQ-312/314）。
                   </Typography.Text>
                 )}
@@ -1050,7 +1050,7 @@ function S2EditPane({ ontologyId, spec, onSaved, onPrev, onNext }: { ontologyId:
           data-testid="s2-view-switch"
         />
         <span className="hit-spacer" />
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           {spec ? `概念 ${spec.concepts?.length ?? 0} · 关系 ${spec.relations?.length ?? 0} · 实例 ${spec.instances?.length ?? 0}` : '尚未保存过 Spec'}
         </Typography.Text>
         <Button size="small" onClick={onPrev} icon={<LeftOutlined />}>
@@ -1071,12 +1071,12 @@ function S2EditPane({ ontologyId, spec, onSaved, onPrev, onNext }: { ontologyId:
           {emptySpec && (
             <Card size="small" style={{ marginBottom: 10 }} data-testid="s2-empty-guide">
               <Space size={8} align="center" wrap>
-                <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>新建第一个概念</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>新建第一个概念</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                   在下方层级树点「新建」命名你的第一个概念，保存后可继续挂父级、建关系——树与表单的每次保存都走服务端结构校验。
                 </Typography.Text>
                 {/* REQ-505/M313：空态引导卡附微型示例 */}
-                <Typography.Text code style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }} data-testid="s2-empty-micro-example">
+                <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }} data-testid="s2-empty-micro-example">
                   微型示例：订单 →（挂父）合同标的 →（关系 下单人 →）客户 ——三个概念两条线即可开始。
                 </Typography.Text>
               </Space>

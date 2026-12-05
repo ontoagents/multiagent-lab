@@ -109,19 +109,19 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
               padding: '6px 10px',
               borderRadius: 6,
               cursor: 'pointer',
-              background: i === idx ? 'var(--c-bg-soft)' : undefined,
+              background: i === idx ? 'var(--oa-bg-subtle)' : undefined,
               display: 'flex',
               gap: 8,
               alignItems: 'center',
             }}
           >
             <Tag style={{ margin: 0 }}>{c.group}</Tag>
-            <span style={{ fontSize: 'var(--fs-body)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
+            <span style={{ fontSize: 'var(--oa-fs-body)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
           </div>
         ))}
-        {hits.length === 0 && <div style={{ padding: 12, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }}>无匹配命令</div>}
+        {hits.length === 0 && <div style={{ padding: 12, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>无匹配命令</div>}
       </div>
-      <div style={{ marginTop: 8, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>↑↓ 选择 · Enter 跳转 · Esc 关闭（REQ-469）</div>
+      <div style={{ marginTop: 8, fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>↑↓ 选择 · Enter 跳转 · Esc 关闭（REQ-469）</div>
     </Modal>
   )
 }

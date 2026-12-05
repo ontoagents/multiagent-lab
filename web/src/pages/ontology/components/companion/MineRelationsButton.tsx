@@ -73,7 +73,7 @@ export default function MineRelationsButton({ ontologyId, onDone }: { ontologyId
         挖掘关系
       </Button>
       {running && stage && (
-        <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>{stage}</span>
+        <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>{stage}</span>
       )}
     </span>
   )

@@ -68,7 +68,7 @@ export default function WFRerunPanel({ nodes, edges, onRerun, onSaveToNotebook }
 
   if (nodes.length === 0) {
     return (
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
         暂无执行计划步骤。
       </Typography.Text>
     )
@@ -76,16 +76,16 @@ export default function WFRerunPanel({ nodes, edges, onRerun, onSaveToNotebook }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>执行进度</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>执行进度</Typography.Text>
       {nodes.map((n) => (
-        <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 6 }}>
-          <Tag color={STATUS_COLOR[n.status] ?? 'default'} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>
+        <div key={n.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', border: '1px solid var(--oa-line)', borderRadius: 6 }}>
+          <Tag color={STATUS_COLOR[n.status] ?? 'default'} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>
             {STATUS_LABEL[n.status] ?? n.status}
           </Tag>
-          <Typography.Text style={{ fontSize: 'var(--fs-body)', flex: 1 }}>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-body)', flex: 1 }}>
             {n.name || n.id}
             {n.attempt != null && n.attempt > 0 && (
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 4 }}>（第 {n.attempt + 1} 次）</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 4 }}>（第 {n.attempt + 1} 次）</Typography.Text>
             )}
           </Typography.Text>
           {/* ② 失败节点一键重跑（消费 WF-④ rerun 端点——下游作废语义一致） */}

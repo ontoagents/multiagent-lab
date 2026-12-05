@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
+import { codeMirrorTheme } from '../../../theme/codeMirror'
+import { useAppearance } from '../../../theme/AppearanceProvider'
 import { EditorView } from '@codemirror/view'
 import { json, jsonParseLinter } from '@codemirror/lang-json'
 import { linter } from '@codemirror/lint'
@@ -31,6 +33,8 @@ export default function JsonEditor({
       关闭后合法性由调用方保存路径 try/catch + 后端校验兜底（本组件头部注解口径不变） */
   lint?: boolean
 }) {
+const { tokens: cmTokens, mode: cmMode } = useAppearance()
+  const cmTheme = useMemo(() => codeMirrorTheme(cmTokens, cmMode), [cmTokens, cmMode])
   const viewRef = useRef<EditorView | null>(null)
   const lastExternalRef = useRef(value)
 
@@ -52,6 +56,7 @@ export default function JsonEditor({
   return (
     <div className="onto-cm-wrap">
       <CodeMirror
+        theme={cmTheme}
         value={value ?? ''}
         height={height}
         readOnly={readOnly}

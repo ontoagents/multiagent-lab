@@ -23,7 +23,7 @@ export default function EmptyGuide({
 }) {
   return (
     <div className="empty-guide" style={{ marginTop: 28, padding: '0 12px' }}>
-      <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{title}</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{title}</Typography.Text>
       <ol className="empty-guide-steps">
         {steps.map((s, i) => (
           <li key={i}>{s}</li>
@@ -35,7 +35,7 @@ export default function EmptyGuide({
       {footer && (
         <div style={{ marginTop: 8 }}>
           {/* REQ-488：说明字下限 12px（11px 说明字统一） */}
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{footer}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{footer}</Typography.Text>
         </div>
       )}
     </div>

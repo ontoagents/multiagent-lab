@@ -100,16 +100,16 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
         <Typography.Title level={5} style={{ margin: 0 }}>晋升提案（提案 → 人批 → 入库）</Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           晋升不再直接写入目标本体——先创建提案，批准时按当时伴生图活跃集取交集入库（漂移防护）；
           拒绝须留理由（沉淀为决策素材）。
         </Typography.Text>
       </div>
 
       {/* ① 发起提案：目标本体+实体勾选+理由 */}
-      <div style={{ border: '1px solid var(--c-border)', borderRadius: 6, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ border: '1px solid var(--oa-line)', borderRadius: 6, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)', whiteSpace: 'nowrap' }}>目标本体</span>
+          <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)', whiteSpace: 'nowrap' }}>目标本体</span>
           <Select
             style={{ minWidth: 220 }}
             placeholder="选择写入的正式本体"
@@ -121,12 +121,12 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
           />
         </div>
         {activeLabels.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             伴生图暂无活跃实体（引擎不可达或未沉淀）——无法发起提案。
           </Typography.Text>
         ) : (
           <div>
-            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)', marginBottom: 4 }}>
+            <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)', marginBottom: 4 }}>
               勾选要晋升的实体（缺省=全选 {activeLabels.length} 个；关系随两端实体自动携带）
             </div>
             <Checkbox.Group
@@ -151,20 +151,20 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
 
       {/* ② 待裁决 */}
       <div>
-        <div style={{ fontSize: 'var(--fs-body)', margin: '4px 0' }}>待裁决（{pending.length}）</div>
+        <div style={{ fontSize: 'var(--oa-fs-body)', margin: '4px 0' }}>待裁决（{pending.length}）</div>
         {pending.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             {proposals === null ? '提案清单加载中…' : '暂无待裁决提案。'}
           </Typography.Text>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {pending.map((p) => (
-              <div key={p.id} style={{ border: '1px solid var(--c-border)', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>
+              <div key={p.id} style={{ border: '1px solid var(--oa-line)', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)' }}>
                   实体 {p.entity_count} · 关系 {p.relation_count} · 发起于 {(p.created_at || '').slice(0, 16).replace('T', ' ')}
                   {p.note ? ` · 理由：${p.note}` : ''}
                 </div>
-                <div style={{ fontSize: 'var(--fs-caption)', fontFamily: 'monospace', color: 'var(--c-ink-2)' }}>
+                <div style={{ fontSize: 'var(--oa-fs-caption)', fontFamily: 'monospace', color: 'var(--oa-fg-2)' }}>
                   {p.payload.entities.join('、') || '（无实体）'}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -187,14 +187,14 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
       {/* ③ 已裁决历史（审计回看） */}
       {decided.length > 0 && (
         <div>
-          <div style={{ fontSize: 'var(--fs-body)', margin: '4px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontSize: 'var(--oa-fs-body)', margin: '4px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>已裁决（{decided.length}）</span>
             <Button size="small" type="text" icon={<ReloadOutlined />} onClick={() => void reload()} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {decided.map((p) => (
-              <div key={p.id} style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>
-                <span style={{ color: p.status === 'approved' ? 'var(--c-ok)' : 'var(--c-ink-3)' }}>
+              <div key={p.id} style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)' }}>
+                <span style={{ color: p.status === 'approved' ? 'var(--oa-ok)' : 'var(--oa-fg-3)' }}>
                   {p.status === 'approved' ? '已批准' : '已拒绝'}
                 </span>
                 {' · '}实体 {p.entity_count}·关系 {p.relation_count}
@@ -207,7 +207,7 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
       )}
 
       {proposals !== null && proposals.length === 0 && (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}>暂无提案历史</span>} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)' }}>暂无提案历史</span>} />
       )}
 
       {/* 拒绝理由 Modal（留痕=reject route 素材，衔接 REQ-544 decisions[]） */}
@@ -221,7 +221,7 @@ export default function CompanionPromotePane({ ontologyId, compGraph, targets, o
         okButtonProps={{ disabled: !rejectNote.trim(), loading: busyId === rejecting?.id }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             拒绝理由将随提案留痕——被拒提案是「何时不应晋升」的决策素材（reject route）。
           </Typography.Text>
           <Input.TextArea

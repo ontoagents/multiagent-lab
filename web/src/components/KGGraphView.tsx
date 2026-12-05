@@ -54,10 +54,10 @@ interface KGClaimT {
 }
 
 const TYPE_COLOR: Record<string, string> = {
-  concept: 'var(--c-brand)',
+  concept: 'var(--oa-accent)',
   individual: '#0ea5e9',
-  event: 'var(--c-warn)',
-  property: 'var(--c-ink-2)',
+  event: 'var(--oa-warn)',
+  property: 'var(--oa-fg-2)',
 }
 
 export default function KGGraphView({ kbID }: { kbID: string }) {
@@ -138,11 +138,11 @@ export default function KGGraphView({ kbID }: { kbID: string }) {
         },
         data: { label: `${e.name}${e.type ? `\n${e.type}` : ''}` },
         style: {
-          background: seed === e.name ? 'var(--c-brand)' : TYPE_COLOR[e.type ?? ''] ?? 'var(--c-ink-2)',
+          background: seed === e.name ? 'var(--oa-accent)' : TYPE_COLOR[e.type ?? ''] ?? 'var(--oa-fg-2)',
           color: '#fff',
           border: 'none',
           borderRadius: 8,
-          fontSize: 'var(--fs-caption)',
+          fontSize: 'var(--oa-fs-caption)',
           padding: 6,
           width: 120,
         },
@@ -156,8 +156,8 @@ export default function KGGraphView({ kbID }: { kbID: string }) {
         source: r.source,
         target: r.target,
         label: r.type,
-        style: { stroke: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' },
-        labelStyle: { fill: 'var(--c-ink-2)', fontSize: 'var(--fs-caption)' },
+        style: { stroke: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' },
+        labelStyle: { fill: 'var(--oa-fg-2)', fontSize: 'var(--oa-fs-caption)' },
         labelBgStyle: { fill: '#f3f4f6' },
       })),
     [rels],
@@ -181,7 +181,7 @@ export default function KGGraphView({ kbID }: { kbID: string }) {
               <Statistic title="Claims" value={stats.claims} />
               <Statistic title="文档覆盖" value={`${stats.docs_with_kg}/${stats.docs_total}`} />
               {stats.degraded_docs > 0 && (
-                <Statistic title="未覆盖（degraded）" value={stats.degraded_docs} valueStyle={{ color: 'var(--c-warn)' }} />
+                <Statistic title="未覆盖（degraded）" value={stats.degraded_docs} valueStyle={{ color: 'var(--oa-warn)' }} />
               )}
             </Space>
             <div style={{ marginTop: 10 }}>
@@ -225,7 +225,7 @@ export default function KGGraphView({ kbID }: { kbID: string }) {
         {loading ? (
           <Spin size="small" style={{ marginTop: 10 }} />
         ) : entities.length > 0 ? (
-          <div style={{ height: 380, marginTop: 10, border: '1px solid var(--c-line-strong)', borderRadius: 8, overflow: 'hidden' }}>
+          <div style={{ height: 380, marginTop: 10, border: '1px solid var(--oa-line-strong)', borderRadius: 8, overflow: 'hidden' }}>
             <ReactFlow nodes={nodes} edges={edges} fitView proOptions={{ hideAttribution: true }}>
               <Background gap={18} />
               <Controls showInteractive={false} />
@@ -236,16 +236,16 @@ export default function KGGraphView({ kbID }: { kbID: string }) {
         ) : null}
         {claims.length > 0 && (
           <div style={{ marginTop: 10 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>Claims（chunk 溯源；命中原文句级高亮）：</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>Claims（chunk 溯源；命中原文句级高亮）：</Typography.Text>
             <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
               {claims.slice(0, 12).map((c, i) => {
                 const spans = c.trace_chunk_content ? locateText(c.trace_chunk_content, c.text) : undefined
                 return (
-                  <li key={i} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+                  <li key={i} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
                     <Tag style={{ marginInlineEnd: 6 }}>{c.subject}</Tag>
                     {c.text}
                     {c.trace_chunk_content && (
-                      <Tooltip title={<span style={{ fontSize: 'var(--fs-caption)' }}><HighlightSpans text={c.trace_chunk_content} spans={spans} /></span>}>
+                      <Tooltip title={<span style={{ fontSize: 'var(--oa-fs-caption)' }}><HighlightSpans text={c.trace_chunk_content} spans={spans} /></span>}>
                         <Tag color="cyan" style={{ marginInlineStart: 6 }}>
                           溯源 doc#{c.trace_seq ?? '—'}{spans ? ' · 句级' : ''}
                         </Tag>
@@ -352,7 +352,7 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
           <Statistic title="拒绝（关系）" value={q.rejected_rels} />
           <Statistic title="拒绝（claims）" value={q.rejected_claims} />
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>抽取方式分布</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>抽取方式分布</Typography.Text>
             <div>
               {Object.entries(q.method_dist || {}).map(([m, n]) => (
                 <Tag key={m} color={m === 'llm' ? 'blue' : 'orange'} style={{ margin: 2 }}>{m} × {n}</Tag>
@@ -361,7 +361,7 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
             </div>
           </div>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>高频关系类型 TopN</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>高频关系类型 TopN</Typography.Text>
             <div>
               {(q.top_rel_types || []).map((t) => (
                 <Tag key={t.type} style={{ margin: 2 }}>{t.type || '未标注'} × {t.count}</Tag>
@@ -373,17 +373,17 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
         <Spin size="small" />
       )}
 
-      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>合并建议（规则 + 向量双臂，人工确认后执行）</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>合并建议（规则 + 向量双臂，人工确认后执行）</Typography.Text>
       {vecDegraded && (
         <Alert type="warning" showIcon style={{ margin: '4px 0' }}
           title="向量消歧建议降级：embedding 未配置或不可用，当前仅名称包含规则建议（M36/KB-7）" />
       )}
       {sugs.length === 0 ? (
-        <div style={{ margin: '4px 0 10px' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>暂无建议</Typography.Text></div>
+        <div style={{ margin: '4px 0 10px' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>暂无建议</Typography.Text></div>
       ) : (
         <ul style={{ margin: '4px 0 10px', paddingLeft: 18 }}>
           {sugs.map((sg, i) => (
-            <li key={i} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+            <li key={i} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
               <Tag color={sg.strategy === 'vector' ? 'geekblue' : 'default'} style={{ marginInlineEnd: 6 }}>
                 {sg.strategy === 'vector' ? `向量 ${sg.similarity?.toFixed(3) ?? ''}` : '规则'}
               </Tag>
@@ -397,7 +397,7 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
         </ul>
       )}
 
-      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>别名标注（KB-7②：检索/搜索命中别名；重建与合并自动保留）</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>别名标注（KB-7②：检索/搜索命中别名；重建与合并自动保留）</Typography.Text>
       <div style={{ display: 'flex', gap: 8, margin: '4px 0 10px', flexWrap: 'wrap' }}>
         <Select
           showSearch
@@ -424,20 +424,20 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
         <Button size="small" loading={savingAlias} onClick={saveAlias}>保存别名</Button>
       </div>
 
-      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>审核队列（rejected 不参与检索）</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>审核队列（rejected 不参与检索）</Typography.Text>
       {rejected.rels.length === 0 && rejected.claims.length === 0 ? (
-        <div style={{ margin: '4px 0' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>暂无被拒绝的关系/claims（可在下方原始数据中拒绝新条目）</Typography.Text></div>
+        <div style={{ margin: '4px 0' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>暂无被拒绝的关系/claims（可在下方原始数据中拒绝新条目）</Typography.Text></div>
       ) : (
         <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
           {rejected.rels.map((r: any) => (
-            <li key={r.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+            <li key={r.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
               <Tag color="red" style={{ marginInlineEnd: 6 }}>关系</Tag>
               {r.source} —[{r.type}]→ {r.target}
               <Button size="small" type="link" onClick={() => review('relationship', r.id, 'approved')}>批准恢复</Button>
             </li>
           ))}
           {rejected.claims.map((c: any) => (
-            <li key={c.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+            <li key={c.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
               <Tag color="red" style={{ marginInlineEnd: 6 }}>Claim</Tag>
               [{c.subject}] {c.text}
               <Button size="small" type="link" onClick={() => review('claim', c.id ?? '', 'approved')}>批准恢复</Button>
@@ -445,20 +445,20 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
           ))}
         </ul>
       )}
-      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>已批准（可拒绝，拒绝后不参与检索）</Typography.Text>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>已批准（可拒绝，拒绝后不参与检索）</Typography.Text>
       {approved.rels.length === 0 && approved.claims.length === 0 ? (
-        <div style={{ margin: '4px 0' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>暂无已批准条目</Typography.Text></div>
+        <div style={{ margin: '4px 0' }}><Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>暂无已批准条目</Typography.Text></div>
       ) : (
         <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
           {approved.rels.map((r) => (
-            <li key={r.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+            <li key={r.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
               <Tag color="green" style={{ marginInlineEnd: 6 }}>关系</Tag>
               {r.source} —[{r.type}]→ {r.target}
               <Button size="small" type="link" danger onClick={() => review('relationship', r.id, 'rejected')}>拒绝</Button>
             </li>
           ))}
           {approved.claims.map((c) => (
-            <li key={c.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+            <li key={c.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
               <Tag color="green" style={{ marginInlineEnd: 6 }}>Claim</Tag>
               [{c.subject}] {c.text}
               <Button size="small" type="link" danger onClick={() => review('claim', c.id ?? '', 'rejected')}>拒绝</Button>
@@ -466,7 +466,7 @@ export function KGGovernancePanel({ kbID }: { kbID: string }) {
           ))}
         </ul>
       )}
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
         拒绝后的条目进入上方审核队列，可随时批准恢复。
       </Typography.Text>
     </Card>
@@ -533,12 +533,12 @@ export function KGGlobalPanel({ kbID }: { kbID: string }) {
       ) : (
         <ul style={{ margin: '0 0 10px', paddingLeft: 18 }}>
           {comms.map((c) => (
-            <li key={c.id} style={{ fontSize: 'var(--fs-caption)', marginBottom: 6 }}>
-              <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>「{c.label}」社区</Typography.Text>
+            <li key={c.id} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6 }}>
+              <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>「{c.label}」社区</Typography.Text>
               {c.method && <Tag style={{ marginInlineStart: 6 }} color={c.method.startsWith('llm') ? 'blue' : 'orange'}>{c.method}</Tag>}
-              <div style={{ color: 'var(--c-ink-2)', margin: '2px 0' }}>{c.summary}</div>
+              <div style={{ color: 'var(--oa-fg-2)', margin: '2px 0' }}>{c.summary}</div>
               <Space size={4} wrap>
-                {c.members.map((m) => <Tag key={m} style={{ margin: 1, fontSize: 'var(--fs-caption)' }}>{m}</Tag>)}
+                {c.members.map((m) => <Tag key={m} style={{ margin: 1, fontSize: 'var(--oa-fs-caption)' }}>{m}</Tag>)}
               </Space>
             </li>
           ))}
@@ -560,14 +560,14 @@ export function KGGlobalPanel({ kbID }: { kbID: string }) {
       )}
       {hits && (
         hits.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>未命中社区摘要，请调整问题或先重建。</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>未命中社区摘要，请调整问题或先重建。</Typography.Text>
         ) : (
           <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
             {hits.map((h, i) => (
-              <li key={i} style={{ fontSize: 'var(--fs-caption)', marginBottom: 6 }}>
+              <li key={i} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6 }}>
                 <Tag color="purple" style={{ marginInlineEnd: 6 }}>「{h.label}」社区 · 分 {h.score}</Tag>
                 {h.summary}
-                <div><Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>成员：{h.members.join('、')}</Typography.Text></div>
+                <div><Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>成员：{h.members.join('、')}</Typography.Text></div>
               </li>
             ))}
           </ul>

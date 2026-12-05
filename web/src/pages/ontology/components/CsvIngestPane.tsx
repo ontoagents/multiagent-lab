@@ -247,7 +247,7 @@ export default function CsvIngestPane({
       dataIndex: 'attributes',
       render: (v: Record<string, unknown> | undefined) =>
         v && Object.keys(v).length > 0 ? (
-          <Typography.Text style={{ fontSize: 'var(--fs-caption)' }} code>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }} code>
             {Object.entries(v)
               .map(([k, val]) => `${k}=${String(val)}`)
               .join('  ')}
@@ -261,7 +261,7 @@ export default function CsvIngestPane({
       dataIndex: 'relations',
       render: (v: SpecInstance['relations']) =>
         v && v.length > 0 ? (
-          <Typography.Text style={{ fontSize: 'var(--fs-caption)' }} code>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }} code>
             {v.map((r) => `${r.rel}→${r.target}`).join('  ')}
           </Typography.Text>
         ) : (
@@ -354,7 +354,7 @@ export default function CsvIngestPane({
             <Space size={8} wrap>
               {header.map((h) => (
                 <Space.Compact key={h}>
-                  <Input readOnly value={h} style={{ width: 130, fontSize: 'var(--fs-caption)' }} />
+                  <Input readOnly value={h} style={{ width: 130, fontSize: 'var(--oa-fs-caption)' }} />
                   <Form.Item name={['type_rules', h]} noStyle initialValue="string">
                     <Select options={TYPE_OPTIONS} style={{ width: 150 }} size="middle" />
                   </Form.Item>
@@ -437,7 +437,7 @@ export default function CsvIngestPane({
               description={
                 <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 160, overflow: 'auto' }} data-testid="ingest-notes">
                   {notes.map((n, i) => (
-                    <li key={i} style={{ fontSize: 'var(--fs-caption)' }}>
+                    <li key={i} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       <Tag style={{ margin: '0 6px 0 0' }} color={{ merged: 'blue', unmatched: 'orange', case: 'purple', unlinked: 'default' }[n.kind] ?? 'default'}>
                         {n.kind}
                       </Tag>
@@ -457,7 +457,7 @@ export default function CsvIngestPane({
               description={
                 <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 160, overflow: 'auto' }}>
                   {warnings.slice(0, 50).map((wn, i) => (
-                    <li key={i} style={{ fontSize: 'var(--fs-caption)' }}>
+                    <li key={i} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       {wn}
                     </li>
                   ))}

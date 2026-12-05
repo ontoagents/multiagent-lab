@@ -57,7 +57,7 @@ export default function AssistantProposalBanner({ onChanged }: { onChanged?: () 
       style={{ marginBottom: 12 }}
       title="平台助手配置提案待确认（对话中 propose_assistant_config 产出，两段式确认前不落库）"
       description={
-        <div style={{ fontSize: 'var(--fs-caption)' }}>
+        <div style={{ fontSize: 'var(--oa-fs-caption)' }}>
           {proposal.changes.map((c, i) => (
             <div key={i}>
               <b>{c.field}</b>：{c.from || '（空）'} → {c.to || '（空）'}

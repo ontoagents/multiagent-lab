@@ -15,8 +15,7 @@
           if (m === 'system') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           var d = document.documentElement;
           d.dataset.style = a.pack || 'quiet';
-          d.dataset.mode = m;
-          d.dataset.theme = m;
+          d.dataset.mode = m;
           d.style.backgroundColor = m === 'dark' ? '#0e1118' : '#f4f5f9';
         } catch (e) {}
       })();

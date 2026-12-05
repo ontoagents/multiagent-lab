@@ -177,7 +177,7 @@ export default function AuditObserveTab({
       <Space size={6}>
         <Typography.Text strong>{v || '未命名方案'}</Typography.Text>
         <Tag color={STATUS_TAG[r.status]?.color ?? 'default'} style={{ margin: 0 }}>{STATUS_TAG[r.status]?.text ?? r.status}</Tag>
-        {r.port ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>:{r.port}</Typography.Text> : null}
+        {r.port ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>:{r.port}</Typography.Text> : null}
       </Space>
     ) },
     { title: '引擎', dataIndex: 'engine', width: 110, render: (v) => v || '—' },
@@ -272,9 +272,9 @@ export default function AuditObserveTab({
               expandedRowRender: (r) => {
                 const ls = parseLoadedStatus(r)
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--fs-caption)' }} data-testid={`profile-detail-${r.id}`}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--oa-fs-caption)' }} data-testid={`profile-detail-${r.id}`}>
                     {ls.map((x) => (
-                      <Typography.Text key={x.oid} type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text key={x.oid} type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         本体 {x.oid.slice(0, 8)}
                         {x.version_name ? ` · ${x.version_name}` : ''}（{x.status ?? '?'}）
                         {x.triple_count != null ? ` · ${x.triple_count} 三元组` : ''}
@@ -284,7 +284,7 @@ export default function AuditObserveTab({
                       </Typography.Text>
                     ))}
                     {r.last_error && (
-                      <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         上次错误：{r.last_error}
                         {r.last_error_at ? `（${r.last_error_at.replace('T', ' ').slice(0, 16)}）` : ''}
                       </Typography.Text>
@@ -355,8 +355,8 @@ export default function AuditObserveTab({
                 <p className="sema-claim-text">{r.label}</p>
                 <div className="sema-claim-meta">
                   {/* REQ-490：来源标注灰字化 */}
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>TTL 来源</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.uri}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>TTL 来源</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.uri}</Typography.Text>
                 </div>
               </div>
             ))}
@@ -377,10 +377,10 @@ export default function AuditObserveTab({
         {/* REQ-490：导航小卡改灰字链接列表（去内层卡框与彩 Tag；前往钮灰图标化） */}
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {NAV_ITEMS.map((n) => (
-            <div key={n.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px dashed var(--c-line)' }}>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flexShrink: 0, minWidth: 64 }}>{n.tag}</Typography.Text>
-              <Typography.Text style={{ fontSize: 'var(--fs-body)', flexShrink: 0 }}>{n.title}</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.body}</Typography.Text>
+            <div key={n.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px dashed var(--oa-line)' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flexShrink: 0, minWidth: 64 }}>{n.tag}</Typography.Text>
+              <Typography.Text style={{ fontSize: 'var(--oa-fs-body)', flexShrink: 0 }}>{n.title}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.body}</Typography.Text>
               {n.pane ? (
                 <Tooltip title={`前往${n.title}`}>
                   <Button size="small" type="text" aria-label={`前往${n.title}`} icon={<ExportOutlined />} onClick={() => gotoPane(n.pane!)} />
@@ -389,9 +389,9 @@ export default function AuditObserveTab({
             </div>
           ))}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flexShrink: 0, minWidth: 64 }}>知识库模块</Typography.Text>
-            <Typography.Text style={{ fontSize: 'var(--fs-body)', flexShrink: 0 }}>KB 抽取 KG · GraphRAG</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flexShrink: 0, minWidth: 64 }}>知识库模块</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--oa-fs-body)', flexShrink: 0 }}>KB 抽取 KG · GraphRAG</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               知识库文本抽取 KG 的图谱展示与治理在知识库模块 GraphRAG 页（本栏不再重复展示）。
             </Typography.Text>
             <Tooltip title="前往知识库模块">
@@ -408,7 +408,7 @@ export default function AuditObserveTab({
           <Space size={8}>
             <span className="sema-card-no">4</span>
             <span>消费贡献一览 · onto_* 工具命中</span>
-            <ThunderboltOutlined style={{ color: 'var(--c-brand)' }} />
+            <ThunderboltOutlined style={{ color: 'var(--oa-accent)' }} />
           </Space>
         }
       >
@@ -454,7 +454,7 @@ export default function AuditObserveTab({
                     ))}
                   </Space>
                 )}
-                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 8, marginBottom: 0 }}>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 8, marginBottom: 0 }}>
                   按工具分布：{(hitDetail.by_tool ?? []).map((t) => `${t.tool}×${t.count}`).join(' · ') || '—'}
                 </Typography.Paragraph>
               </Card>
@@ -469,7 +469,7 @@ export default function AuditObserveTab({
               >
                 {runGroups.map((g) => (
                   <div key={g.run_id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', padding: '4px 0' }}>
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       run {g.run_id.slice(0, 8)} · {g.hits} 次命中{g.profile_id ? ` · 方案 ${g.profile_id.slice(0, 8)}` : ''}
                     </Typography.Text>
                     <Space size={4} wrap>

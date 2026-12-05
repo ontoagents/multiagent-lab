@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.55 ｜ 2026-12-05 ｜（v3.55=§3.35 **REQ-646-0bb3 页面模板与组件归一 交付 ✅ M454-0bb3**〔领取序 3——六组件入库＋字号字面量全仓清零（1,040→0）＋UI 硬编码色清扫（色值 555→333）＋工程页试点＋页头文案去台账编号；交付注见 §3.35，验证 20 号 4.317〕）；前版 v3.54=§3.35 **REQ-645-c622 「专注」风格包换肤 交付 ✅ M453-c622**〔领取序 2；验证 20 号 4.316〕；更早前版=§3.35 **REQ-644-878c 基座与外观存储 交付 ✅ M452-878c**〔领取序 1；验证 20 号 4.315〕；更早前版逐版摘要见迭代表）。
+> 状态：Draft v3.56 ｜ 2026-12-05 ｜（v3.56=§3.35 **REQ-647-bcbc 第三方可视面适配与收尾 交付 ✅ M455-bcbc**〔领取序 4·批内末件——四适配器＋旧别名/data-theme 摘除＋handbook 设计系统现状档；交付注见 §3.35，验证 20 号 4.318；**界面设计系统批 REQ-644~647 全数收官**〕）；前版 v3.55=§3.35 **REQ-646-0bb3 页面模板与组件归一 交付 ✅ M454-0bb3**〔领取序 3；验证 20 号 4.317〕；更早前版=§3.35 **REQ-645-c622 「专注」风格包换肤 交付 ✅ M453-c622**〔领取序 2；验证 20 号 4.316〕；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -817,7 +817,7 @@
 | REQ-644-878c | M452-878c | **界面设计系统基座与外观存储**（R1/P0；125 号 §5.2~5.5/5.8）：`web/src/theme/`（types/packs/registry/antd/AppearanceProvider）＋buildAntdTheme 先用现值＋幽灵令牌修复＋lint-tokens 基线闸＋`eino.appearance` 存储迁移＋首屏防闪——零视觉变化 | ✅ 2026-12-05 交付（M452-878c；交付注见本节下文，验证 20 号 4.315） |
 | REQ-645-c622 | M453-c622 | **「专注」风格包换肤**（R2/P1，依赖 REQ-644；125 号 §3/§5.5/§5.7）：令牌值全量生效（字号 13/圆角 6/主按钮去投影）＋全局外壳九类（导航/页签/左栏/表格/按钮/标签/输入/弹层/提示）归一＋设置页「外观」分区＋导航底栏明暗快捷钮 | ✅ 2026-12-05 交付（M453-c622；交付注见本节下文，验证 20 号 4.316） |
 | REQ-646-0bb3 | M454-0bb3 | **页面模板与组件归一**（R3/P2，依赖 REQ-645；125 号 §4）：PageHeader/SectionHeader/StatusTag/TypeTag/EmptyState/ProcessTrack 六组件＋逐模块清扫（工程任务板试点→智能体·项目→本体→知识库·技能·笔记本→设置·平台知识）＋页头文案去台账编号 | ✅ 2026-12-05 交付（M454-0bb3；交付注见本节下文，验证 20 号 4.317） |
-| REQ-647-bcbc | M455-bcbc | **第三方可视面适配与收尾**（R4/P3，依赖 REQ-646；125 号 §5.6）：React Flow/CodeMirror/diff/3D 适配器＋旧 `--c-*`/`--fs-*` 别名与 `data-theme` 摘除＋handbook 设计系统现状档与 17 号演进注回写 | 📋 待领取 |
+| REQ-647-bcbc | M455-bcbc | **第三方可视面适配与收尾**（R4/P3，依赖 REQ-646；125 号 §5.6）：React Flow/CodeMirror/diff/3D 适配器＋旧 `--c-*`/`--fs-*` 别名与 `data-theme` 摘除＋handbook 设计系统现状档与 17 号演进注回写 | ✅ 2026-12-05 交付（M455-bcbc；交付注见本节下文，验证 20 号 4.318；批收官） |
 
 > **REQ-644-878c 交付注（2026-12-05，M452-878c；验证证据=20 号 4.315）**
 >
@@ -844,6 +844,13 @@
 > - **工程页试点（125 号 §6 P2 首个试点）**：任务卡/详情状态改 StatusTag（底行「@ 负责人＋● 状态」；tone 映射 todo=idle/in_progress=run/waiting=warn/done=ok/cancelled=idle）、子任务·阶段/计划阶段/问一句改 TypeTag；**testid 全保留**（task-status-tag/task-plan-tag-*/task-waiting-*——历史冒烟脚本不破）；快照库造 3 任务实测卡片与详情渲染（截图 2 张 r2/board-*.png）。
 > - **页头文案去台账编号**：学习中心页头（REQ-74/90/91 括注）与「方法论卡片 · REQ-90」、本体资产（REQ-60）、技能（§6.12 拼接注入）改人话；全站扫残余——用户可见串已清（REQ 串仅存代码注释）。
 > - **基线与验证（20 号 4.317）**：tokens-baseline 2652→2650 内联（布局数值类允许）/fontSize **0**/色值 333；build 绿；84 屏爬屏零 pageerror；边界＝布局类内联不属债（§5.3 允许纯布局数值与 var()）；数据可视化色（KG 节点/时间线角色/图表分类 ~30 处）留 R4 经 useAppearance 取 viz-*；CSS 侧 font-size 字面量未动（闸不计，R4 顺带）；EmptyState/ProcessTrack 组件入库、存量 antd Empty/Result 全量替换与 PageHeader/SectionHeader 全页面采用属 R4 收尾清扫。
+
+> **REQ-647-bcbc 交付注（2026-12-05，M455-bcbc；验证证据=20 号 4.318）**
+>
+> - **四适配器（125 号 §5.6）**：①React Flow＝`.react-flow` 容器级 `--xy-*` 14 变量接语义令牌（画布/连线/节点/控件/小地图随风格，styles.css 专段）；②CodeMirror＝`theme/codeMirror.ts`（EditorView.theme＋HighlightStyle——注释 fg3 斜体/关键字 accent/字符串 ok/数值 warn）接入四处（SparqlWorkbench/JsonEditor/SourceView/InferenceComparePane）；③diff＝`theme/diffViewer.ts`（增删行底色取 ok-soft/danger-soft、明暗随外观）接入四处（VersionDiff/DraftConfirmPanel/ImportMergeWizard/FindingProposalCards）；④3D＝Graph3D 着色改经 useAppearance viz 令牌（旧 PALETTE 的 var() 串是 three.js 画布盲区——需真实色值；顺修暗色判定 data-theme→mode）。
+> - **旧别名与 data-theme 摘除**：消费面全量改名（codemod）——`--c-*` 858 处/--fs-* 1,069 处/--r-* 3 处 → `--oa-*`（键名正名：ink→fg/panel→bg-surface/brand→accent/err→danger…）；styles.css 定义块清理——语义色 31 项删除 CSS 定义（**单源=AppearanceProvider 注入**，随 mode 切换换值；--oa-fs-* 六档留静态定义）；`data-theme` 属性摘除——styles.css 34 选择器改 `data-mode`、appearance.ts/lib.theme/index.html 写入点删除、Graph3D dark3d 判定改 mode；lint KNOWN_OA_VARS 补 fs-* 六键。
+> - **文档回写（纪律 1/7）**：新增 handbook [32_前端_设计系统现状](../../../docs/handbook/01_整体设计/32_前端_设计系统现状.md)（风格包/令牌/外观/组件/闸门/适配现状档）；handbook README 树（六档→七档）＋00_整体设计 §8 挂档；17 号 v0.85（§1.3④ 演进注收口）。
+> - **基线与验证（20 号 4.318）**：colors 333→299（定义块摘除 -34）/fontSize 0/内联 2650；build 绿；84 屏爬屏（survey-r4，探针全 --oa-*）零 pageerror、两主题 --oa-* 16 项全解析（摘除无回归）；边界＝viz 数据色残余（KG 节点/时间线角色 ~30 处 hex）按 §6 P3「仅剩登记豁免」口径如实保留（Graph3D 已示范 useAppearance 取值模式，余者触碰即归拢）；WebVOWL/Yasgui 保持自身亮底（§5.6 策略）；存量 antd Empty/Result 混用与 PageHeader/SectionHeader 全页面采用留基线闸渐进收敛。
 
 ## 4. 功能需求清单（汇总与优先级）
 
@@ -1097,6 +1104,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.56 | 2026-12-05 | **§3.35 REQ-647-bcbc 第三方可视面适配与收尾 交付 ✅ M455-bcbc**（领取序 4·批内末件；详设=§3.35 交付注/125 号 §5.6，验证=20 号 4.318；基底 fbf6bac6；**批 REQ-644~647 全数收官**） | 董奎 × 协作 Agent |
 | v3.55 | 2026-12-05 | **§3.35 REQ-646-0bb3 页面模板与组件归一 交付 ✅ M454-0bb3**（领取序 3；详设=§3.35 交付注/125 号 §4，验证=20 号 4.317；基底 e069493b） | 董奎 × 协作 Agent |
 | v3.54 | 2026-12-05 | **§3.35 REQ-645-c622 「专注」风格包换肤 交付 ✅ M453-c622**（领取序 2；详设=§3.35 交付注/125 号 §3/§5，验证=20 号 4.316；基底 f50e148d） | 董奎 × 协作 Agent |
 | v3.53 | 2026-12-05 | **§3.35 REQ-644-878c 界面设计系统基座与外观存储 交付 ✅ M452-878c**（领取序 1；详设=§3.35 交付注/125 号 §5，验证=20 号 4.315；基底 93ef4d1d） | 董奎 × 协作 Agent |

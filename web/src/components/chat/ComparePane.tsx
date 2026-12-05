@@ -66,14 +66,14 @@ export default function ComparePane({
         </span>
         <span className="cmp-pane-agent" title={sel.agent ? '窗格级智能体（REQ-143）' : '继承对话智能体'}>
           <AgentLogo agent={paneAgent} size={16} context="runtime" />
-          <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{paneAgent?.name ?? '—'}</Typography.Text>
+          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{paneAgent?.name ?? '—'}</Typography.Text>
         </span>
         {/* REQ-144 可选增强：采纳该窗格配置写回对话（仅 agent 直聊；运行中禁用）；REQ-488 灰图标化 */}
         {canAdopt && (
           <Tooltip title="采纳：把该窗格的智能体/模型/知识库/方案/技能开关写回对话配置，之后单流对话沿用">
             <Button
               type="text" size="small" aria-label="采纳窗格配置"
-              style={{ padding: '0 4px', width: 24, color: 'var(--c-ink-3)' }}
+              style={{ padding: '0 4px', width: 24, color: 'var(--oa-fg-3)' }}
               icon={<CheckOutlined />}
               onClick={() => onAdopt(sel)}
             />
@@ -131,7 +131,7 @@ export default function ComparePane({
           checked={sel.noHistory}
           disabled={running}
           onChange={(e) => onPaneSel(index, 'noHistory', e.target.checked)}
-          style={{ fontSize: 'var(--fs-caption)' }}
+          style={{ fontSize: 'var(--oa-fs-caption)' }}
         >
           不携带历史（干净对照，REQ-143）
         </Checkbox>
@@ -142,7 +142,7 @@ export default function ComparePane({
           className="cmp-more-cfg"
           items={[{
             key: 'more',
-            label: <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #999)' }}>更多配置（温度 / 提示词改写 / 技能 · 剖面）</span>,
+            label: <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #999)' }}>更多配置（温度 / 提示词改写 / 技能 · 剖面）</span>,
             children: (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -151,7 +151,7 @@ export default function ComparePane({
                     placeholder="温度 · 继承" value={sel.temperature ?? undefined}
                     onChange={(v) => onPaneSel(index, 'temperature', typeof v === 'number' ? v : null)}
                   />
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', alignSelf: 'center' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', alignSelf: 'center' }}>
                     技能承载已迁窗格头徽标（REQ-150）
                   </Typography.Text>
                 </div>

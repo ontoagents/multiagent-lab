@@ -27,6 +27,7 @@ const KNOWN_OA_VARS = new Set([
   'viz-1', 'viz-2', 'viz-3', 'viz-4', 'viz-5', 'viz-6',
   'r-xs', 'r-sm', 'r-md', 'r-lg', 'font-reading',
   'sp-1', 'sp-2', 'sp-3', 'sp-4', 'sp-5', 'sp-6', 'sp-8', 'sp-10',
+  'fs-caption', 'fs-body', 'fs-content', 'fs-reading', 'fs-title', 'fs-page',
 ])
 
 function walk(dir, out = []) {

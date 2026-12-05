@@ -63,13 +63,12 @@ export function writeAppearance(patch: Partial<Appearance>): Appearance {
   return next
 }
 
-/** 把外观落到 <html> 属性：data-style / data-mode（新）；data-theme 迁移期保留（REQ-647 摘除）。 */
+/** 把外观落到 <html> 属性：data-style / data-mode（REQ-647 起为唯一主题属性，旧 data-theme 已摘除）。 */
 export function applyDocumentAttrs(a: Appearance) {
   const d = document.documentElement
   const mode = resolveMode(a.mode)
   d.dataset.style = getPack(a.pack).id
   d.dataset.mode = mode
-  d.dataset.theme = mode
 }
 
 /** 语义令牌 → `--oa-*` CSS 变量（camelCase → kebab-case），挂在 :root 供自研 CSS / 内联 / portal 消费。 */

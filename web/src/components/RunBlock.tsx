@@ -294,7 +294,7 @@ export function RunMetaLine({ summary, onSaveNotebook }: { summary: RunBlockSumm
                 <Button
                   size="small"
                   type="text"
-                  style={{ marginLeft: 6, color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }}
+                  style={{ marginLeft: 6, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}
                   data-testid={`save-nb-${f.name || f.path}`}
                   onClick={() => onSaveNotebook({ ...f, name: f.name || f.path || '' })}
                 >

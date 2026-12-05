@@ -4,7 +4,7 @@
   font-size: 12px;
   margin: 4px 0 4px calc(8px + var(--sub-depth, 0) * 14px);
   padding-left: 10px;
-  border-left: 2px solid var(--c-line, #e5e7eb);
+  border-left: 2px solid var(--oa-line, #e5e7eb);
 }
 
 .run-block-head {
@@ -21,7 +21,7 @@
 .run-block-head.open { margin-bottom: 2px; }
 .run-block-mark { font-weight: 600; }
 .run-block-mark.ok { color: #52c41a; }
-.run-block-mark.bad { color: var(--c-err, #dc2626); }
+.run-block-mark.bad { color: var(--oa-danger, #dc2626); }
 .run-block-mark.warn { color: #d97706; }
 .run-block-title {
   font-size: 12px;
@@ -36,7 +36,7 @@
 .run-seg {
   margin: 2px 0;
   padding: 4px 10px;
-  border-left: 2px solid var(--c-line, #e5e7eb);
+  border-left: 2px solid var(--oa-line, #e5e7eb);
   opacity: 0.88;
 }
 .run-seg .chat-md { font-size: 13px; }

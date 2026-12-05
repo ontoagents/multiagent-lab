@@ -58,12 +58,12 @@ function EntryRow({ e, testid }: { e: HubEntry; testid: string }) {
       }}
       className="hub-entry-row"
     >
-      <span style={{ color: 'var(--c-ink-2)', fontSize: 'var(--fs-reading)' }}>{PATH_ICON[e.key] ?? <ApartmentOutlined />}</span>
-      <span style={{ fontSize: 'var(--fs-body)', fontWeight: 600, flex: 'none' }}>{e.label}</span>
-      <Tag color={e.state.color} style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '16px', padding: '0 6px', flex: 'none' }}>
+      <span style={{ color: 'var(--oa-fg-2)', fontSize: 'var(--oa-fs-reading)' }}>{PATH_ICON[e.key] ?? <ApartmentOutlined />}</span>
+      <span style={{ fontSize: 'var(--oa-fs-body)', fontWeight: 600, flex: 'none' }}>{e.label}</span>
+      <Tag color={e.state.color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 6px', flex: 'none' }}>
         {e.state.text}
       </Tag>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
         {e.desc}
       </Typography.Text>
       <Button
@@ -75,7 +75,7 @@ function EntryRow({ e, testid }: { e: HubEntry; testid: string }) {
         }}
         data-testid={`${testid}-go`}
       >
-        去 <RightOutlined style={{ fontSize: 'var(--fs-caption)' }} />
+        去 <RightOutlined style={{ fontSize: 'var(--oa-fs-caption)' }} />
       </Button>
     </div>
   )
@@ -164,21 +164,21 @@ export default function BuildHub({
         <Typography.Title level={5} style={{ margin: 0 }}>
           构建本体
         </Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           从你手里的材料出发，殊途同归收敛到同一套校验与资产
         </Typography.Text>
       </div>
 
       {/* A · 进行中（有内容才显示）：活跃异步任务续接入口；行式条目+「继续」深链 */}
       {jobs.length > 0 && (
-        <div style={{ margin: '10px 0 4px', padding: '8px 10px', border: '1px solid var(--c-border)', borderRadius: 10 }} data-testid="hub-jobs">
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>
+        <div style={{ margin: '10px 0 4px', padding: '8px 10px', border: '1px solid var(--oa-line)', borderRadius: 10 }} data-testid="hub-jobs">
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>
             进行中
           </Typography.Text>
           {jobs.map((j, i) => (
             <div key={`${j.kind}-${j.path}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0' }}>
-              <span style={{ fontSize: 'var(--fs-body)' }}>{j.label}</span>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>
+              <span style={{ fontSize: 'var(--oa-fs-body)' }}>{j.label}</span>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1 }}>
                 任务进行中——进度以路径页内轮询为准
               </Typography.Text>
               <Button size="small" onClick={() => onGo(j.path as Exclude<BuildPath, 'home'>)} data-testid={`hub-job-resume-${j.path}`}>
@@ -193,7 +193,7 @@ export default function BuildHub({
       <div style={{ marginTop: 8 }}>
         {groups.map((g, gi) => (
           <div key={g.title} style={{ marginTop: gi === 0 ? 4 : 10 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', padding: '0 10px 2px' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', padding: '0 10px 2px' }}>
               {g.title}
             </Typography.Text>
             {g.entries.map((e) => (
@@ -205,7 +205,7 @@ export default function BuildHub({
                 <Button
                   size="small"
                   type="link"
-                  style={{ padding: '2px 0', fontSize: 'var(--fs-caption)' }}
+                  style={{ padding: '2px 0', fontSize: 'var(--oa-fs-caption)' }}
                   onClick={() => onGo('custom', { source: 'blank' })}
                   data-testid="hub-blank-go"
                 >
@@ -223,7 +223,7 @@ export default function BuildHub({
       </div>
 
       {/* D · KG 消费注记（替代整张 kg 卡/页签——kg 路径退役为重定向） */}
-      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 10, marginBottom: 0 }} data-testid="hub-kg-note">
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 10, marginBottom: 0 }} data-testid="hub-kg-note">
         要看 KG 图谱抽取与消费（GraphRAG 试查 / 决策溯源）？<a onClick={() => deepLinkOnto({ col: 'audit' })}>前往消费与审计栏</a>
       </Typography.Paragraph>
     </div>

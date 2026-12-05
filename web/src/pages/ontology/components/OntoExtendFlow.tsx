@@ -369,13 +369,13 @@ export default function OntoExtendFlow() {
                     setOdpId(o.id)
                     setPreview(null)
                   }}
-                  style={{ borderColor: odpId === o.id ? 'var(--ant-color-primary, var(--c-brand))' : undefined }}
+                  style={{ borderColor: odpId === o.id ? 'var(--ant-color-primary, var(--oa-accent))' : undefined }}
                 >
-                  <div style={{ fontWeight: 600, fontSize: 'var(--fs-body)' }}>
+                  <div style={{ fontWeight: 600, fontSize: 'var(--oa-fs-body)' }}>
                     {o.name} {odpId === o.id && <Tag color="processing" style={{ marginInlineStart: 4 }}>已选</Tag>}
                   </div>
-                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>{o.description}</Typography.Paragraph>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>{o.description}</Typography.Paragraph>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     {o.spec.concepts?.length ?? 0} 概念 · {o.spec.relations?.length ?? 0} 关系 ｜ 出处：{o.source}
                   </Typography.Text>
                 </Card>
@@ -412,8 +412,8 @@ export default function OntoExtendFlow() {
                     })
                   }
                 >
-                  <span style={{ fontSize: 'var(--fs-caption)' }}>{h.label}</span>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginInlineStart: 6 }}>{h.uri}</Typography.Text>
+                  <span style={{ fontSize: 'var(--oa-fs-caption)' }}>{h.label}</span>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginInlineStart: 6 }}>{h.uri}</Typography.Text>
                 </Checkbox>
               ))}
             </div>
@@ -431,7 +431,7 @@ export default function OntoExtendFlow() {
             <Button type="primary" disabled={!targetId || !odp} loading={previewLoading} onClick={doPreview}>
               生成扩展草稿并审查 <RightOutlined />
             </Button>
-            {!odp && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>请先选择一个 ODP 模式</Typography.Text>}
+            {!odp && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>请先选择一个 ODP 模式</Typography.Text>}
           </Space>
         </>
       )}
@@ -443,7 +443,7 @@ export default function OntoExtendFlow() {
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
             <div style={{ flex: 1, minWidth: 280 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 CQ 清单（每行一条；已预填目标本体 spec.CQ——可增删改，只影响本次扩展不改回本体）
               </Typography.Text>
               <Input.TextArea
@@ -456,7 +456,7 @@ export default function OntoExtendFlow() {
               />
             </div>
             <div style={{ width: 220 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>建模 profile</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>建模 profile</Typography.Text>
               <Select
                 style={{ width: '100%', marginTop: 4 }}
                 value={profile}
@@ -467,9 +467,9 @@ export default function OntoExtendFlow() {
                 ]}
                 data-testid="cqrag-profile"
               />
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>检索 top-k</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>检索 top-k</Typography.Text>
               <InputNumber min={5} max={50} value={topK} onChange={(v) => setTopK(v ?? 20)} style={{ width: '100%', marginTop: 4 }} />
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>
                 论文口径：检索目标本体元素级片段作只读上下文（默认 20）；生成片段经两阶段校验（结构校验+治理约束），失败标记不静默入库。
               </Typography.Text>
             </div>
@@ -487,7 +487,7 @@ export default function OntoExtendFlow() {
           </Space>
           {ragProgress && (
             <div style={{ marginBottom: 8 }}>
-              <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{ragProgress}</Typography.Text>
+              <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{ragProgress}</Typography.Text>
             </div>
           )}
           {ragErr && <LoadErrorAlert title="CQ 驱动扩展失败" message={ragErr} onRetry={runRag} style={{ marginBottom: 8 }} />}
@@ -514,7 +514,7 @@ export default function OntoExtendFlow() {
                     <Tag color={ragData.quality.error_count > 0 ? 'red' : 'green'}>质量 err {ragData.quality.error_count} / warn {ragData.quality.warning_count}</Tag>
                   )}
                 </Space>
-                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 6, marginBottom: 0 }}>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
                   失败片段不静默入库（论文不变式：失败要么重试要么标记）；合并片段已逐条去重，审查入库走导入合并底座（strict 门禁+版本快照）。
                 </Typography.Paragraph>
               </Card>
@@ -538,13 +538,13 @@ export default function OntoExtendFlow() {
                     width: 190,
                     render: (_: unknown, r: RagFragment) =>
                       r.fragment ? (
-                        <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>
+                        <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>
                           概念 {r.fragment.concepts?.length ?? 0} · 关系 {r.fragment.relations?.length ?? 0}
                           {r.fragment.data_properties?.length ? ` · 数据属性 ${r.fragment.data_properties.length}` : ''}
                           {r.fragment.axioms?.length ? ` · 公理 ${r.fragment.axioms.length}` : ''}
                         </Typography.Text>
                       ) : (
-                        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{r.error?.slice(0, 120)}</Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{r.error?.slice(0, 120)}</Typography.Text>
                       ),
                   },
                   {
@@ -555,14 +555,14 @@ export default function OntoExtendFlow() {
                       used?.length ? (
                         <span>
                           {used.slice(0, 4).map((u) => (
-                            <Tag key={u.element.local_name} style={{ marginInlineEnd: 4, fontSize: 'var(--fs-caption)' }}>
+                            <Tag key={u.element.local_name} style={{ marginInlineEnd: 4, fontSize: 'var(--oa-fs-caption)' }}>
                               {u.element.local_name} {u.score.toFixed(2)}
                             </Tag>
                           ))}
-                          {used.length > 4 ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>+{used.length - 4}</Typography.Text> : null}
+                          {used.length > 4 ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>+{used.length - 4}</Typography.Text> : null}
                         </span>
                       ) : (
-                        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>无命中（全新建模）</Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>无命中（全新建模）</Typography.Text>
                       ),
                   },
                 ]}
@@ -588,7 +588,7 @@ export default function OntoExtendFlow() {
                   <Tag color={conflictCount > 0 ? 'orange' : 'default'}>冲突/改名 {conflictCount}</Tag>
                 </Space>
                 {conflictCount > 0 && (
-                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 6 }}>
+                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6 }}>
                     存在撞名冲突/改名项——应用后按 merge 策略自动改名并入（前缀避让），详情见资产栏版本 diff。
                   </Typography.Paragraph>
                 )}

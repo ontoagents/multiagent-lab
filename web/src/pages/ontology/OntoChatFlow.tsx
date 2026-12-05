@@ -536,7 +536,7 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
             flexShrink: 0,
             alignSelf: 'flex-start',
             background: 'var(--ant-color-bg-layout, #f5f5f5)',
-            border: '1px solid var(--c-border)',
+            border: '1px solid var(--oa-line)',
             borderRadius: 10,
             padding: 10,
             maxHeight: '72vh',
@@ -545,7 +545,7 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
           data-testid="ontochat-session-panel"
         >
           <Space style={{ marginBottom: 8, width: '100%', justifyContent: 'space-between' }}>
-            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>会话</Typography.Text>
+            <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>会话</Typography.Text>
             <Dropdown
               menu={{
                 items: [
@@ -566,7 +566,7 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
               trigger={['click']}
             >
               <Button size="small" type="primary" icon={<PlusOutlined />} data-testid="ontochat-new-session">
-                新建 <DownOutlined style={{ fontSize: 'var(--fs-caption)' }} />
+                新建 <DownOutlined style={{ fontSize: 'var(--oa-fs-caption)' }} />
               </Button>
             </Dropdown>
           </Space>
@@ -589,7 +589,7 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                 style={{
                   cursor: 'pointer',
                   padding: '6px 8px',
-                  background: active?.id === s.id ? 'var(--ant-color-primary-bg, var(--c-icon-soft))' : undefined,
+                  background: active?.id === s.id ? 'var(--ant-color-primary-bg, var(--oa-accent-soft))' : undefined,
                   borderRadius: 6,
                 }}
                 onClick={() => openSession(s.id)}
@@ -600,8 +600,8 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                 ]}
               >
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 'var(--fs-body)' }}>{s.title || s.id}</div>
-                  <Tag {...(STAGE_TAG[s.stage] ?? {})} style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>
+                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 'var(--oa-fs-body)' }}>{s.title || s.id}</div>
+                  <Tag {...(STAGE_TAG[s.stage] ?? {})} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>
                     {STAGE_TAG[s.stage]?.text ?? s.stage}
                   </Tag>
                 </div>
@@ -627,7 +627,7 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
             <>
               <Space size={8} style={{ marginBottom: 8 }} wrap>
                 <Tag {...stageTag} style={{ margin: 0 }}>{stageTag.text}</Tag>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>轮数 {active.round}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>轮数 {active.round}</Typography.Text>
                 {!!active.context?.cqs?.length && (
                   <Tag color="purple" style={{ margin: 0 }}>CQ {active.context.cqs.length}</Tag>
                 )}
@@ -664,15 +664,15 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                   const cur = st.status === 'process'
                   return (
                     <span key={st.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      {i > 0 && <span style={{ color: 'var(--c-ink-3)', fontSize: 'var(--fs-caption)' }}>→</span>}
+                      {i > 0 && <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>→</span>}
                       <span
                         style={{
-                          fontSize: 'var(--fs-caption)',
+                          fontSize: 'var(--oa-fs-caption)',
                           padding: '2px 8px',
                           borderRadius: 999,
                           fontWeight: cur ? 600 : 400,
-                          background: cur ? 'var(--ant-color-primary-bg, var(--c-icon-soft))' : done ? 'var(--ant-color-success-bg, #f6ffed)' : 'transparent',
-                          color: cur ? 'var(--ant-color-primary, var(--c-brand))' : done ? 'var(--ant-color-success, var(--c-ok))' : 'var(--c-ink-3)',
+                          background: cur ? 'var(--ant-color-primary-bg, var(--oa-accent-soft))' : done ? 'var(--ant-color-success-bg, #f6ffed)' : 'transparent',
+                          color: cur ? 'var(--ant-color-primary, var(--oa-accent))' : done ? 'var(--ant-color-success, var(--oa-ok))' : 'var(--oa-fg-3)',
                           border: cur ? '1px solid var(--ant-color-primary-border, #91caff)' : '1px solid transparent',
                         }}
                       >
@@ -704,8 +704,8 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                           style={{
                             width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
                             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                            background: 'var(--ant-color-primary-bg, var(--c-icon-soft))', color: 'var(--ant-color-primary, var(--c-brand))',
-                            fontSize: 'var(--fs-content)',
+                            background: 'var(--ant-color-primary-bg, var(--oa-accent-soft))', color: 'var(--ant-color-primary, var(--oa-accent))',
+                            fontSize: 'var(--oa-fs-content)',
                           }}
                         >
                           <RobotOutlined />
@@ -713,17 +713,17 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                         <div
                           style={{
                             background: isErr ? 'var(--ant-color-error-bg, #fff2f0)' : 'var(--ant-color-bg-layout, #f5f5f5)',
-                            border: isErr ? '1px solid var(--ant-color-error-border, #ffccc7)' : '1px solid var(--c-border)',
+                            border: isErr ? '1px solid var(--ant-color-error-border, #ffccc7)' : '1px solid var(--oa-line)',
                             borderRadius: '2px 10px 10px 10px',
                             padding: '6px 10px',
                             whiteSpace: 'pre-wrap',
-                            fontSize: 'var(--fs-body)',
+                            fontSize: 'var(--oa-fs-body)',
                             lineHeight: 1.6,
                             opacity: isCancel ? 0.75 : 1,
                           }}
                         >
                           {i === lastAssistantIdx && !isErr && !isCancel && (
-                            <Tag {...(STAGE_TAG[stage] ?? {})} style={{ margin: '0 6px 4px 0', fontSize: 'var(--fs-caption)' }} data-testid="ontochat-stage-badge">
+                            <Tag {...(STAGE_TAG[stage] ?? {})} style={{ margin: '0 6px 4px 0', fontSize: 'var(--oa-fs-caption)' }} data-testid="ontochat-stage-badge">
                               {stageTag.text}
                             </Tag>
                           )}
@@ -738,11 +738,11 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                       style={{
                         alignSelf: 'flex-end',
                         maxWidth: '86%',
-                        background: 'var(--ant-color-primary-bg, var(--c-icon-soft))',
+                        background: 'var(--ant-color-primary-bg, var(--oa-accent-soft))',
                         borderRadius: 10,
                         padding: '6px 10px',
                         whiteSpace: 'pre-wrap',
-                        fontSize: 'var(--fs-body)',
+                        fontSize: 'var(--oa-fs-body)',
                         lineHeight: 1.6,
                       }}
                     >
@@ -752,13 +752,13 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
                 })}
                 {turning && !job && (
                   <div style={{ alignSelf: 'flex-start' }}>
-                    <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>思考中…</Typography.Text>
+                    <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>思考中…</Typography.Text>
                   </div>
                 )}
                 {job && (
                   <div className="onto-chat-job-bubble" style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--ant-color-bg-layout, #f5f5f5)', borderRadius: 8, padding: '6px 10px' }}>
                     <Spin size="small" />
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{job.progress || '任务排队中…'}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{job.progress || '任务排队中…'}</Typography.Text>
                     <Button size="small" onClick={cancelJob}>取消</Button>
                   </div>
                 )}
@@ -914,12 +914,12 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
           )}
         </div>
       </div>
-      <Modal title="CQ 分析：去重与主题聚类" open={analyzeOpen} onCancel={() => setAnalyzeOpen(false)} footer={null}>        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+      <Modal title="CQ 分析：去重与主题聚类" open={analyzeOpen} onCancel={() => setAnalyzeOpen(false)} footer={null}>        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           对当前会话已确认的 {active?.context?.cqs?.length ?? 0} 条能力问题做语义去重（等价合并保留最清晰表述）与主题聚类。
           诚实边界：聚类仅供参考分组、不能单独支撑完整分析——结果须人工确认后才应用写回。
         </Typography.Paragraph>
         <Space>
-          <span style={{ fontSize: 'var(--fs-body)' }}>簇数（留空自动）</span>
+          <span style={{ fontSize: 'var(--oa-fs-body)' }}>簇数（留空自动）</span>
           <InputNumber min={2} max={8} value={analyzeMax} onChange={(v) => setAnalyzeMax(v ?? null)} />
           <Button type="primary" icon={<ApartmentOutlined />} loading={turning} onClick={runAnalyze}>
             开始分析
@@ -942,15 +942,15 @@ export default function OntoChatFlow({ onSaved }: { onSaved: (ontologyId: string
       >
         {(prompts ?? []).map((p) => (
           <Card key={p.id} size="small" title={p.label} style={{ marginBottom: 12 }}>
-            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>{p.purpose}</Typography.Paragraph>
-            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>来源：{p.source}</Typography.Paragraph>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>{p.purpose}</Typography.Paragraph>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>来源：{p.source}</Typography.Paragraph>
             <pre
               style={{
                 margin: 0,
                 padding: 10,
                 background: 'var(--ant-color-bg-layout, #f5f5f5)',
                 borderRadius: 6,
-                fontSize: 'var(--fs-caption)',
+                fontSize: 'var(--oa-fs-caption)',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
                 maxHeight: '50vh',

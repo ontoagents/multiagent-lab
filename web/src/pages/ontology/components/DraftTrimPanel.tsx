@@ -47,13 +47,13 @@ export default function DraftTrimPanel({ spec, onChange }: { spec: Spec; onChang
     const items = (spec[group] as any[] | undefined) ?? []
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid={`trim-group-${group}`}>
-        {items.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>（无）</Typography.Text>}
+        {items.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>（无）</Typography.Text>}
         {items.map((x) => {
           const name = meta.nameOf(x)
           const checked = !removed[group].has(name)
           return (
             <Checkbox key={name} checked={checked} onChange={(e) => toggleItem(group, name, e.target.checked)}>
-              <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{name}</Typography.Text>
+              <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{name}</Typography.Text>
             </Checkbox>
           )
         })}
@@ -65,9 +65,9 @@ export default function DraftTrimPanel({ spec, onChange }: { spec: Spec; onChang
   return (
     <div data-testid="ai-trim-panel">
       <Space size={6} wrap style={{ marginBottom: 6 }}>
-        <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>草案确认（勾选保留，去勾即从草案移除）</Typography.Text>
-        <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>AI 草稿</Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>共 {totalCount} 项 · 裁剪后点「创建并保存」生效</Typography.Text>
+        <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>草案确认（勾选保留，去勾即从草案移除）</Typography.Text>
+        <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>AI 草稿</Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>共 {totalCount} 项 · 裁剪后点「创建并保存」生效</Typography.Text>
       </Space>
       <Collapse
         size="small"

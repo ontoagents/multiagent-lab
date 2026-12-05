@@ -220,7 +220,7 @@ export default function DataSourceBuildFlow() {
         ]}
         current={createdId ? 2 : proposal ? 1 : 0}
       />
-      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 12 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 12 }}>
         连接本机 SQLite 数据库（只读），自动推导本体骨架：数据表→概念、非主键非外键列→数据属性、声明外键→对象关系、纯外键关联表→关系；AI 补充中文显示名/业务描述/隐含外键建议。全程只读不写库，提案需人工确认后才落资产。
       </Typography.Paragraph>
       <Space.Compact style={{ width: '100%', marginBottom: 8 }}>
@@ -244,7 +244,7 @@ export default function DataSourceBuildFlow() {
         disabled={busy}
       />
       {(progress || busy) && (
-        <Typography.Paragraph data-testid="ds-progress" type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Paragraph data-testid="ds-progress" type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           {progress || '提交中…'}
         </Typography.Paragraph>
       )}
@@ -274,12 +274,12 @@ export default function DataSourceBuildFlow() {
             <Tag color={proposal.llm_used ? 'blue' : 'default'}>{proposal.llm_used ? 'AI 已补名称/描述' : 'AI 未参与'}</Tag>
           </Space>
           {!proposal.llm_used && proposal.llm_skipped && (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>
               {proposal.llm_skipped}
             </Typography.Paragraph>
           )}
           {proposal.llm_fallback && (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>
               AI 窄调用部分批次失败，已回退确定性结果（骨架不受影响，如实注记见下方告警）。
             </Typography.Paragraph>
           )}
@@ -289,7 +289,7 @@ export default function DataSourceBuildFlow() {
               showIcon
               title={`${proposal.warnings!.length} 条如实注记`}
               description={
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 'var(--fs-caption)' }}>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 'var(--oa-fs-caption)' }}>
                   {proposal.warnings!.slice(0, 8).map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -302,10 +302,10 @@ export default function DataSourceBuildFlow() {
             <Card size="small" style={{ marginBottom: 8 }} title="骨架预览（概念与 AI 补充的显示名/描述——人审重点）" data-testid="ds-concept-preview">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {proposal.spec.concepts.map((c) => (
-                  <div key={c.name} style={{ fontSize: 'var(--fs-caption)' }}>
+                  <div key={c.name} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     {c.name}
                     {c.label && c.label !== c.name ? <b>（{c.label}）</b> : null}
-                    {c.definition ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>　{c.definition}</Typography.Text> : null}
+                    {c.definition ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>　{c.definition}</Typography.Text> : null}
                   </div>
                 ))}
               </div>
@@ -325,9 +325,9 @@ export default function DataSourceBuildFlow() {
                       setFkPicks(next)
                     }}
                   >
-                    <span style={{ fontSize: 'var(--fs-caption)' }}>
+                    <span style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       {s.table}.{s.column} → <b>{s.target_table}</b>
-                      {s.reason ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>　{s.reason}</Typography.Text> : null}
+                      {s.reason ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>　{s.reason}</Typography.Text> : null}
                     </span>
                   </Checkbox>
                 ))}
@@ -344,26 +344,26 @@ export default function DataSourceBuildFlow() {
             items={[
               {
                 key: 'profile',
-                label: <span style={{ fontSize: 'var(--fs-caption)' }}>列画像采样证据（只读透出，供核对 AI 判断）</span>,
+                label: <span style={{ fontSize: 'var(--oa-fs-caption)' }}>列画像采样证据（只读透出，供核对 AI 判断）</span>,
                 children: (
                   <div data-testid="ds-profile" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {proposal.tables.map((tp) => (
                       <div key={tp.table}>
-                        <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>
+                        <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>
                           {tp.table}
                         </Typography.Text>
                         {tp.error ? (
-                          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                             　{tp.error}
                           </Typography.Text>
                         ) : (
-                          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', margin: 0 }}>
+                          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', margin: 0 }}>
                             （采样 {tp.sampled_rows} 行）
                           </Typography.Paragraph>
                         )}
                         {(tp.columns ?? []).map((cp) => (
-                          <div key={cp.column} style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-text-secondary)', paddingLeft: 12 }}>
-                            {cp.column} <Tag style={{ fontSize: 'var(--fs-caption)', lineHeight: '16px' }}>{cp.decl_type || '动态'}</Tag>
+                          <div key={cp.column} style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)', paddingLeft: 12 }}>
+                            {cp.column} <Tag style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: '16px' }}>{cp.decl_type || '动态'}</Tag>
                             {profileLine(cp)}
                           </div>
                         ))}

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
+import { codeMirrorTheme } from '../../../theme/codeMirror'
+import { useAppearance } from '../../../theme/AppearanceProvider'
 import { EditorView } from '@codemirror/view'
 import { sparql } from 'codemirror-lang-sparql'
 import { Alert, Button, Select, Space, Table, Tag, Typography } from 'antd'
@@ -55,6 +57,8 @@ export default function InferenceComparePane({
   profiles: RuntimeProfile[]
   onChanged?: () => void
 }) {
+const { tokens: cmTokens, mode: cmMode } = useAppearance()
+  const cmTheme = useMemo(() => codeMirrorTheme(cmTokens, cmMode), [cmTokens, cmMode])
   const others = useMemo(() => profiles.filter((p) => p.id !== profile.id && p.status === 'running'), [profiles, profile.id])
   const [counterpartId, setCounterpartId] = useState<string | null>(null)
   const [query, setQuery] = useState<string>(() => {
@@ -155,7 +159,7 @@ export default function InferenceComparePane({
         description="左侧=当前方案；右侧=对照方案。推理新增行来自 subClassOf/subPropertyOf 等规则物化（Fuseki OWL_FB）；「仅对照侧」行=基线可见而本方案不可见（罕见，多为引擎对病态数据的处理差异）。建议同本体集合一开一关推理；fuseki 方案可一键克隆无推理基线。"
       />
       <Space style={{ marginBottom: 10 }} wrap>
-        <span style={{ fontSize: 'var(--fs-caption)' }}>对照方案</span>
+        <span style={{ fontSize: 'var(--oa-fs-caption)' }}>对照方案</span>
         <Select
           data-testid="compare-counterpart"
           style={{ minWidth: 260 }}
@@ -185,6 +189,7 @@ export default function InferenceComparePane({
         />
       )}
       <CodeMirror
+        theme={cmTheme}
         value={query}
         height="150px"
         basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true }}
@@ -263,7 +268,7 @@ export default function InferenceComparePane({
       </div>
 
       {!resA && !resB && !err && (
-        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 'var(--oa-fs-caption)' }}>
           诚实边界（REQ-500）：JDK 25 环境下 fuseki 推理侧实例级规则应用非确定性（rdf:type 绑定模式可能间歇空结果）——对照结论异常时以 open 模式（?s ?p ?o）或聚合计数复核。
         </Typography.Text>
       )}

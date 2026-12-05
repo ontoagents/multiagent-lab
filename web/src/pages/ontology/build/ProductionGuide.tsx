@@ -85,19 +85,19 @@ export default function ProductionGuide({ onGoBuild, focusAssetId }: { onGoBuild
       className="prod-guide"
       data-testid="prod-guide"
       style={{
-        border: '1px solid var(--c-border)',
+        border: '1px solid var(--oa-line)',
         borderRadius: 8,
         padding: '12px 16px 8px',
         marginBottom: 16,
-        background: 'var(--c-panel)',
+        background: 'var(--oa-bg-surface)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-        <CompassOutlined style={{ color: 'var(--c-primary)' }} />
-        <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>
+        <CompassOutlined style={{ color: 'var(--oa-accent)' }} />
+        <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>
           生产动线
         </Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           从构建到消费的四步交付路径；选择路径构建看上方卡片
         </Typography.Text>
         <Tooltip title="收起（可从「生产动线」按钮再展开）">

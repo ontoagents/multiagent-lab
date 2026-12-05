@@ -203,7 +203,7 @@ function writeChecklist(c: Record<string, string>) {
 // 统一改 hex（与 AntD preset 视觉近似），不再依赖「恰好是 CSS 关键字」的偶然。
 // REQ-490：七阶段色块灰阶化（无框灰字语言——阶段差异由序号与完成态承载，不再用七彩区分）
 const STAGE_COLORS: Record<string, string> = {
-  s1: 'var(--c-ink-3)', s2: 'var(--c-ink-3)', s3: 'var(--c-ink-3)', s4: 'var(--c-ink-3)', s5: 'var(--c-ink-3)', s6: 'var(--c-ink-3)', s7: 'var(--c-ink-3)',
+  s1: 'var(--oa-fg-3)', s2: 'var(--oa-fg-3)', s3: 'var(--oa-fg-3)', s4: 'var(--oa-fg-3)', s5: 'var(--oa-fg-3)', s6: 'var(--oa-fg-3)', s7: 'var(--oa-fg-3)',
 }
 
 // ---------------------------------------------------------------------------
@@ -395,10 +395,10 @@ export default function LearnPage() {
               key: m.key,
               label: (
                 <Space size={6} wrap>
-                  <BookOutlined style={{ color: 'var(--c-brand)' }} />
+                  <BookOutlined style={{ color: 'var(--oa-accent)' }} />
                   <span style={{ fontWeight: 600 }}>{m.title}</span>
                   <Tag color="blue" style={{ margin: 0 }}>{m.tag}</Tag>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>方法论卡片</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>方法论卡片</Typography.Text>
                 </Space>
               ),
               children: (
@@ -425,7 +425,7 @@ export default function LearnPage() {
                       </Button>
                     </div>
                   )}
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
                     来源：seeds/learning/methodology/ 深度全文 · 对应文档 03 §2（REQ-90）
                   </Typography.Text>
                   <Collapse
@@ -434,9 +434,9 @@ export default function LearnPage() {
                     items={[
                       {
                         key: 'deep',
-                        label: <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>深度版（REQ-90 P2 补齐）</Typography.Text>,
+                        label: <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>深度版（REQ-90 P2 补齐）</Typography.Text>,
                         children: (
-                          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                             全文已随 REQ-505 单源渲染于上方（seeds/learning/methodology/ 该档 .md）。
                           </Typography.Text>
                         ),
@@ -449,7 +449,7 @@ export default function LearnPage() {
           />
         ))}
         {methods.length === 0 && (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>本阶段方法论卡片随 P2 深度版补齐。</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>本阶段方法论卡片随 P2 深度版补齐。</Typography.Text>
         )}
         {prog.total > 0 && (
           <div className="onto-learn-tasks">
@@ -486,7 +486,7 @@ export default function LearnPage() {
                     </ol>
                     <p className="onto-task-accept"><b>验收问题：</b>{t.acceptance}</p>
                     {unmet === t.id && (
-                      <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }} data-testid="task-unmet-hint">
+                      <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }} data-testid="task-unmet-hint">
                         {t.verify?.unmet}
                       </Typography.Text>
                     )}
@@ -508,7 +508,7 @@ export default function LearnPage() {
             })}
           </div>
         )}
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>
           阶段 {i + 1}/{STAGE_DEFS.length} · {s.short}
         </Typography.Text>
       </div>
@@ -627,7 +627,7 @@ export default function LearnPage() {
                   <div className="onto-learn-card" key={c.engine}>
                     <div className="onto-learn-card-head">
                       <span className="onto-learn-card-title">
-                        <CloudServerOutlined style={{ marginRight: 6, color: 'var(--c-brand)' }} />
+                        <CloudServerOutlined style={{ marginRight: 6, color: 'var(--oa-accent)' }} />
                         {c.engine}
                       </span>
                       <Tag color={c.tag.color} style={{ margin: 0 }}>{c.tag.text}</Tag>

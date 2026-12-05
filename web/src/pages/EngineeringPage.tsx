@@ -290,12 +290,12 @@ export default function EngineeringPage() {
                 <Breadcrumb
                   data-testid="eng-breadcrumb"
                   items={[
-                    { title: <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>▦ 工程</Typography.Text> },
+                    { title: <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>▦ 工程</Typography.Text> },
                     {
                       title: (
                         <Typography.Text
                           type="secondary"
-                          style={{ fontSize: 'var(--fs-caption)', cursor: activeTask ? 'pointer' : undefined }}
+                          style={{ fontSize: 'var(--oa-fs-caption)', cursor: activeTask ? 'pointer' : undefined }}
                           onClick={activeTask ? () => setActiveTaskId(null) : undefined}
                         >
                           {activeEngineering.name}
@@ -303,7 +303,7 @@ export default function EngineeringPage() {
                       ),
                     },
                     ...(activeTask
-                      ? [{ title: <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{activeTask.title}</Typography.Text> }]
+                      ? [{ title: <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{activeTask.title}</Typography.Text> }]
                       : []),
                   ]}
                 />
@@ -351,7 +351,7 @@ export default function EngineeringPage() {
                     }}
                   />
                 ) : (
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-body)' }} data-testid="engineerings-empty-quiet">
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-body)' }} data-testid="engineerings-empty-quiet">
                     在左侧选择一个工程开始：一句话建任务→模型执行→进「等你」→确认完成。工程的默认知识库/本体方案会随任务会话自动生效。
                   </Typography.Text>
                 )}
@@ -428,23 +428,23 @@ function DeliverableCard({
 }) {
   const [saveTarget, setSaveTarget] = useState<{ name: string; path?: string; size?: number; file_id?: string } | null>(null)
   return (
-    <div data-testid={`task-deliverable-${d.run_id.slice(0, 8)}`} style={{ background: 'var(--c-bg-soft)', borderRadius: 8, padding: '8px 10px' }}>
+    <div data-testid={`task-deliverable-${d.run_id.slice(0, 8)}`} style={{ background: 'var(--oa-bg-subtle)', borderRadius: 8, padding: '8px 10px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <Tag color="processing" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>交付</Tag>
-        {d.mark && <Tag color="warning" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{d.mark === 'verify_failed' ? '验证未通过' : '迭代上限收尾'}</Tag>}
-        {!d.structured && <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>非结构化（按正文兜底）</Tag>}
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 'auto' }}>run {d.run_id.slice(0, 8)}</Typography.Text>
+        <Tag color="processing" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>交付</Tag>
+        {d.mark && <Tag color="warning" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{d.mark === 'verify_failed' ? '验证未通过' : '迭代上限收尾'}</Tag>}
+        {!d.structured && <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>非结构化（按正文兜底）</Tag>}
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 'auto' }}>run {d.run_id.slice(0, 8)}</Typography.Text>
       </div>
-      <Typography.Paragraph style={{ fontSize: 'var(--fs-caption)', marginBottom: 6, whiteSpace: 'pre-wrap' }}>{d.summary || '（无正文）'}</Typography.Paragraph>
+      <Typography.Paragraph style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6, whiteSpace: 'pre-wrap' }}>{d.summary || '（无正文）'}</Typography.Paragraph>
       {(d.artifacts ?? []).length > 0 && (
         <div style={{ marginBottom: 6 }}>
-          <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>产物（{d.artifacts.length}）</Typography.Text>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-caption)', lineHeight: 1.9 }}>
+          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>产物（{d.artifacts.length}）</Typography.Text>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--oa-fs-caption)', lineHeight: 1.9 }}>
             {d.artifacts.map((a, i) => (
               <li key={a.file_id + a.name + i}>
                 {a.name}
                 {a.file_id && engineering && (
-                  <Button size="small" type="link" style={{ padding: '0 4px', fontSize: 'var(--fs-caption)' }} data-testid={`deliverable-save-${i}`} onClick={() => setSaveTarget({ name: a.name, path: a.path, file_id: a.file_id })}>
+                  <Button size="small" type="link" style={{ padding: '0 4px', fontSize: 'var(--oa-fs-caption)' }} data-testid={`deliverable-save-${i}`} onClick={() => setSaveTarget({ name: a.name, path: a.path, file_id: a.file_id })}>
                     存笔记本
                   </Button>
                 )}
@@ -455,13 +455,13 @@ function DeliverableCard({
       )}
       {(d.unfinished ?? []).length > 0 && (
         <div style={{ marginBottom: 6 }}>
-          <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>未完成（{d.unfinished.length}）</Typography.Text>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--fs-caption)', lineHeight: 1.8 }}>
+          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>未完成（{d.unfinished.length}）</Typography.Text>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--oa-fs-caption)', lineHeight: 1.8 }}>
             {d.unfinished.map((u, i) => <li key={i}>{u}</li>)}
           </ul>
         </div>
       )}
-      <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>
+      <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>
         {(d.unverified ?? []).length > 0 ? `未验证：${d.unverified.join('；')}` : '未验证项：模型未申报'}
       </div>
       {taskWaiting && (
@@ -510,10 +510,10 @@ function TaskCard({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }}
-      style={{ border: '1px solid var(--c-line)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer', background: 'var(--c-panel)' }}
+      style={{ border: '1px solid var(--oa-line)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer', background: 'var(--oa-bg-surface)' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span style={{ fontWeight: 600, fontSize: 'var(--fs-body)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={task.title}>
+        <span style={{ fontWeight: 600, fontSize: 'var(--oa-fs-body)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={task.title}>
           {task.title}
         </span>
         {task.parent_id && <TypeTag>子任务·阶段 {task.stage_no}</TypeTag>}
@@ -526,12 +526,12 @@ function TaskCard({
         )}
       </div>
       {task.description && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 2 }} ellipsis>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 2 }} ellipsis>
           {task.description}
         </Typography.Text>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginRight: 'auto' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginRight: 'auto' }}>
           {task.assignee_type === 'agent' ? `@ ${agentName(task.assignee_id)}` : `团队《${projectName(task.assignee_id)}》`}
         </Typography.Text>
         <StatusTag tone={STATUS_TONE[task.status]}>{STATUS_LABEL[task.status]}</StatusTag>
@@ -701,12 +701,12 @@ function TaskBoard({
         ▦ 工程：{eng.name}
       </Typography.Title>
       {eng.description && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
           {eng.description}
         </Typography.Text>
       )}
       {/* 一句话建任务（TaskQuickCreate）：折叠=标题一行；展开=验收（每行一条）/负责人/工作目录＋「问一句」 */}
-      <div style={{ border: '1px dashed var(--c-border)', borderRadius: 10, padding: '8px 10px', marginBottom: 12 }} data-testid="eng-task-quick">
+      <div style={{ border: '1px dashed var(--oa-line)', borderRadius: 10, padding: '8px 10px', marginBottom: 12 }} data-testid="eng-task-quick">
         <div style={{ display: 'flex', gap: 8 }}>
           <Input
             ref={inputRef}
@@ -770,7 +770,7 @@ function TaskBoard({
                 data-testid="eng-task-quick-workdir"
               />
               <Tooltip title="「问一句」：免确认任务——跑完自动已完成，不等交付确认（快问快答用）">
-                <span style={{ fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 'var(--oa-fs-caption)', whiteSpace: 'nowrap' }}>
                   <Switch size="small" checked={auto} onChange={setAuto} data-testid="eng-task-quick-auto" /> 问一句
                 </span>
               </Tooltip>
@@ -816,12 +816,12 @@ function TaskBoard({
         {columns.map((col) => {
           const list = visible.filter((t) => t.status === col.key)
           return (
-            <div key={col.key} data-testid={`eng-col-${col.key}`} style={{ background: 'var(--c-bg-soft)', borderRadius: 10, padding: 8, minHeight: 120 }}>
-              <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 600, marginBottom: 8 }}>
-                {col.label} <span style={{ color: 'var(--c-ink-3)', fontWeight: 400 }}>{list.length}</span>
+            <div key={col.key} data-testid={`eng-col-${col.key}`} style={{ background: 'var(--oa-bg-subtle)', borderRadius: 10, padding: 8, minHeight: 120 }}>
+              <div style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 600, marginBottom: 8 }}>
+                {col.label} <span style={{ color: 'var(--oa-fg-3)', fontWeight: 400 }}>{list.length}</span>
               </div>
               {list.length === 0 ? (
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{col.key === 'todo' ? '一句话建任务开始' : '暂无'}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{col.key === 'todo' ? '一句话建任务开始' : '暂无'}</Typography.Text>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {list.map((t) => (
@@ -897,17 +897,17 @@ function PlanPreviewCard({
     }
   }
   return (
-    <div data-testid="task-plan-preview" style={{ border: '1px solid var(--c-line)', borderRadius: 8, padding: '8px 10px', background: 'var(--c-bg-soft)' }}>
+    <div data-testid="task-plan-preview" style={{ border: '1px solid var(--oa-line)', borderRadius: 8, padding: '8px 10px', background: 'var(--oa-bg-subtle)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <Tag color="warning" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>路线图待确认</Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>可直接修改阶段/门/子任务，确认后按此计划落实第一阶段并启动</Typography.Text>
+        <Tag color="warning" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>路线图待确认</Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1 }}>可直接修改阶段/门/子任务，确认后按此计划落实第一阶段并启动</Typography.Text>
         <Button size="small" type="primary" loading={busy} onClick={doConfirm} data-testid="task-plan-confirm">确认路线图</Button>
         <Button size="small" onClick={() => { setRejectText(''); setRejectOpen(true) }} data-testid="task-plan-reject">打回</Button>
       </div>
       {stages.map((st, i) => (
-        <div key={i} style={{ borderTop: i > 0 ? '1px dashed var(--c-line)' : undefined, padding: '6px 0' }}>
+        <div key={i} style={{ borderTop: i > 0 ? '1px dashed var(--oa-line)' : undefined, padding: '6px 0' }}>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{i + 1}</Tag>
+            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{i + 1}</Tag>
             <Input size="small" value={st.name} onChange={(e) => patchStage(i, { name: e.target.value })} style={{ width: 180 }} placeholder={`阶段 ${i + 1} 名称`} data-testid={`task-plan-stage-name-${i + 1}`} />
             <Select size="small" value={st.gate} onChange={(v) => patchStage(i, { gate: v })} style={{ width: 110 }} data-testid={`task-plan-gate-${i + 1}`}
               options={[{ value: 'confirm', label: '逐个确认' }, { value: 'auto', label: '免确认' }]} />
@@ -924,7 +924,7 @@ function PlanPreviewCard({
                 onClick={() => setStages((ss) => ss.map((s, x) => (x === i ? { ...s, subtasks: (s.subtasks ?? []).filter((_, y) => y !== j) } : s)))} />
             </div>
           ))}
-          <Button size="small" type="text" icon={<PlusOutlined />} style={{ marginTop: 2, marginLeft: 24, fontSize: 'var(--fs-caption)' }}
+          <Button size="small" type="text" icon={<PlusOutlined />} style={{ marginTop: 2, marginLeft: 24, fontSize: 'var(--oa-fs-caption)' }}
             onClick={() => patchStage(i, { subtasks: [...(st.subtasks ?? []), { title: '', goal: '', acceptance: [] }] })}>
             加子任务
           </Button>
@@ -969,8 +969,8 @@ function StageStrip({
     return { total: g.tasks.length, done: g.tasks.filter((t) => t.status === 'done').length }
   }
   return (
-    <div data-testid="task-stages" style={{ borderTop: '1px solid var(--c-line)', paddingTop: 6 }}>
-      <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>阶段</Typography.Text>
+    <div data-testid="task-stages" style={{ borderTop: '1px solid var(--oa-line)', paddingTop: 6 }}>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>阶段</Typography.Text>
       {plan && plan.stages.length > 0 && (
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
           {plan.stages.map((st, i) => {
@@ -980,7 +980,7 @@ function StageStrip({
             const color = s ? (s.done === s.total ? 'success' : 'processing') : n === currentStageNo ? 'warning' : 'default'
             return (
               <Tooltip key={n} title={`阶段 ${n} ${st.name} · ${st.gate === 'auto' ? '免确认' : '逐个确认'} · ${label}`}>
-                <Tag color={color} style={{ margin: 0, fontSize: 'var(--fs-caption)' }} data-testid={`task-stage-${n}`}>
+                <Tag color={color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }} data-testid={`task-stage-${n}`}>
                   {n} {st.name}·{st.gate === 'auto' ? '免确认' : '确认'} {label}
                 </Tag>
               </Tooltip>
@@ -990,21 +990,21 @@ function StageStrip({
       )}
       {groups.filter((g) => g.tasks.length > 0).map((g) => (
         <div key={g.stage_no} style={{ marginTop: 6 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             阶段 {g.stage_no}{g.name ? ` · ${g.name}` : ''}{g.gate === 'auto' ? ' · 免确认' : ''}
           </Typography.Text>
           {g.tasks.map((c) => (
             <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-              <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }} color={c.status === 'done' ? 'success' : c.status === 'in_progress' ? 'processing' : c.status === 'waiting' ? 'warning' : 'default'}>
+              <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }} color={c.status === 'done' ? 'success' : c.status === 'in_progress' ? 'processing' : c.status === 'waiting' ? 'warning' : 'default'}>
                 {STATUS_LABEL[c.status]}{c.status === 'waiting' && c.waiting_kind ? `·${WAITING_LABEL[c.waiting_kind]}` : ''}
               </Tag>
-              <a style={{ fontSize: 'var(--fs-caption)' }} data-testid={`task-stage-sub-${c.id}`} onClick={() => onOpenTask(c.id)}>{c.title}</a>
+              <a style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid={`task-stage-sub-${c.id}`} onClick={() => onOpenTask(c.id)}>{c.title}</a>
             </div>
           ))}
         </div>
       ))}
       {groups.length === 0 && (!plan || plan.stages.length === 0) && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>尚无阶段——启动后由编排者出路线图。</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>尚无阶段——启动后由编排者出路线图。</Typography.Text>
       )}
     </div>
   )
@@ -1108,7 +1108,7 @@ function TaskDetail({
   }
 
   if (!detail) {
-    return <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-body)', padding: 24 }}>加载中…</Typography.Text>
+    return <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-body)', padding: 24 }}>加载中…</Typography.Text>
   }
   const t = detail
   const open = ['todo', 'in_progress', 'waiting'].includes(t.status)
@@ -1137,32 +1137,32 @@ function TaskDetail({
         <div style={{ width: 320, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {parentTaskId && (
-              <Button size="small" type="link" style={{ padding: 0, fontSize: 'var(--fs-caption)' }} onClick={onBackParent} data-testid="task-back-parent">
+              <Button size="small" type="link" style={{ padding: 0, fontSize: 'var(--oa-fs-caption)' }} onClick={onBackParent} data-testid="task-back-parent">
                 ← 返回父任务
               </Button>
             )}
             <Typography.Title level={5} style={{ margin: 0, flex: 1 }}>{t.title}</Typography.Title>
             <span data-testid="task-status-tag"><StatusTag tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}{t.status === 'waiting' && t.waiting_kind ? `·${WAITING_LABEL[t.waiting_kind]}` : ''}</StatusTag></span>
           </div>
-          {t.description && <Typography.Paragraph style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>{t.description}</Typography.Paragraph>}
+          {t.description && <Typography.Paragraph style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>{t.description}</Typography.Paragraph>}
           {t.acceptance.length > 0 && (
             <div>
-              <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>验收标准</Typography.Text>
-              <ol style={{ margin: '4px 0', paddingLeft: 20, fontSize: 'var(--fs-caption)', lineHeight: 1.8 }}>
+              <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>验收标准</Typography.Text>
+              <ol style={{ margin: '4px 0', paddingLeft: 20, fontSize: 'var(--oa-fs-caption)', lineHeight: 1.8 }}>
                 {t.acceptance.map((a, i) => <li key={i}>{a}</li>)}
               </ol>
             </div>
           )}
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             负责人：{t.assignee_type === 'agent' ? agentName(t.assignee_id) : `团队《${projectName(t.assignee_id)}》`} · 工程：{engName}
             {t.confirm_mode === 'auto' ? ' · 问一句（免确认）' : ''}
           </Typography.Text>
           {t.assignee_type === 'project' && (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               执行环境来自团队《{projectName(t.assignee_id)}》（成员/协调者/项目绑定目录；项目归属工程则继承其默认值）
             </Typography.Text>
           )}
-          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)', background: 'var(--c-bg-soft)', borderRadius: 8, padding: '8px 10px' }} data-testid="task-context">
+          <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)', background: 'var(--oa-bg-subtle)', borderRadius: 8, padding: '8px 10px' }} data-testid="task-context">
             <div style={{ fontWeight: 600, marginBottom: 4 }}>本次执行上下文</div>
             <div>生效目录：{detail.context.work_dir_effective || '（智能体默认目录）'}</div>
             {detail.context.work_dir && <div>任务目录：{detail.context.work_dir}</div>}
@@ -1224,7 +1224,7 @@ function TaskDetail({
 
         {/* 右：时间线（124 号 §4.4 四类条目：运行卡/评论/状态记录/交付卡——REQ-639） */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto' }} data-testid="task-timeline">
-          <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>时间线</Typography.Text>
+          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>时间线</Typography.Text>
           {/* T7 计划预览卡：路线图待确认（waiting·decision＋plan.split）时置于时间线顶部 */}
           {!t.parent_id && t.status === 'waiting' && t.waiting_kind === 'decision' && t.plan?.split && (
             <div style={{ marginTop: 8 }}>
@@ -1232,17 +1232,17 @@ function TaskDetail({
             </div>
           )}
           {timeline.length === 0 ? (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 8 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>
               暂无记录——启动任务后这里会记录每次运行与状态变化。
             </Typography.Text>
           ) : (
             <ul style={{ margin: '8px 0 0', paddingLeft: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {timeline.map((it) => (
-                <li key={it.kind + it.id} style={{ border: '1px solid var(--c-line)', borderRadius: 8, padding: '6px 10px', fontSize: 'var(--fs-caption)' }}>
+                <li key={it.kind + it.id} style={{ border: '1px solid var(--oa-line)', borderRadius: 8, padding: '6px 10px', fontSize: 'var(--oa-fs-caption)' }}>
                   {it.kind === 'status' && it.status && (
                     <span>
-                      <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>{STATUS_LABEL[it.status.to_status as TaskStatus] ?? it.status.to_status}{it.status.waiting_kind ? `·${WAITING_LABEL[it.status.waiting_kind] ?? it.status.waiting_kind}` : ''}</Tag>{' '}
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{STATUS_LABEL[it.status.to_status as TaskStatus] ?? it.status.to_status}{it.status.waiting_kind ? `·${WAITING_LABEL[it.status.waiting_kind] ?? it.status.waiting_kind}` : ''}</Tag>{' '}
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         {it.status.from_status !== it.status.to_status ? `${STATUS_LABEL[it.status.from_status as TaskStatus] ?? it.status.from_status} → ` : ''}
                         {it.status.reason}
                         {it.status.run_id ? ` · run ${it.status.run_id.slice(0, 8)}` : ''} · {it.status.actor === 'user' ? '用户' : '系统'} · {it.status.created_at.slice(0, 19).replace('T', ' ')}
@@ -1251,16 +1251,16 @@ function TaskDetail({
                   )}
                   {it.kind === 'comment' && it.comment && (
                     <span>
-                      <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{it.comment.content}</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 2 }}>
+                      <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{it.comment.content}</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 2 }}>
                         评论{it.comment.run_id ? ` · 触发 run ${it.comment.run_id.slice(0, 8)}` : ''} · {it.comment.created_at.slice(0, 19).replace('T', ' ')}
                       </Typography.Text>
                     </span>
                   )}
                   {it.kind === 'run' && it.run && (
                     <span data-testid={`timeline-run-${it.run_id}`}>
-                      <Tag style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>运行</Tag>{' '}
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>运行</Tag>{' '}
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         {RUN_REASON_LABEL[it.run.reason ?? ''] ?? it.run.reason ?? ''}
                         {typeof it.run.elapsed_ms === 'number' && it.run.elapsed_ms > 0 ? ` · ${it.run.elapsed_ms >= 1000 ? `${(it.run.elapsed_ms / 1000).toFixed(1)}s` : `${it.run.elapsed_ms}ms`}` : ''}
                         {typeof it.run.total_tokens === 'number' && it.run.total_tokens > 0 ? ` · ${it.run.total_tokens} tokens` : ''}
@@ -1268,7 +1268,7 @@ function TaskDetail({
                         {it.run.started_at ? ` · ${it.run.started_at.slice(0, 19).replace('T', ' ')}` : ''}
                       </Typography.Text>
                       {(it.run.members ?? []).length > 0 && (
-                        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 2 }} data-testid={`timeline-members-${it.run_id}`}>
+                        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 2 }} data-testid={`timeline-members-${it.run_id}`}>
                           成员分工：{(it.run.members ?? []).map((m) => `${m.agent} ${m.total_tokens}t`).join(' · ')}
                         </Typography.Text>
                       )}
@@ -1291,7 +1291,7 @@ function TaskDetail({
       </div>
 
       {/* 底部评论框（「触发运行」开关——124 号 §6） */}
-      <div style={{ borderTop: '1px solid var(--c-line)', padding: '8px 20px', display: 'flex', gap: 8, alignItems: 'center' }} data-testid="task-comment-bar">
+      <div style={{ borderTop: '1px solid var(--oa-line)', padding: '8px 20px', display: 'flex', gap: 8, alignItems: 'center' }} data-testid="task-comment-bar">
         <Input
           size="small"
           placeholder={t.status === 'in_progress' ? '插话（运行中＝安全点接续）…' : '评论或补充要求…'}
@@ -1302,7 +1302,7 @@ function TaskDetail({
           data-testid="task-comment-input"
         />
         <Tooltip title="开启后发送评论会触发一次运行（运行中＝插话接续；否则发起新运行）；关闭=只留评论">
-          <span style={{ fontSize: 'var(--fs-caption)', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 'var(--oa-fs-caption)', whiteSpace: 'nowrap' }}>
             <Switch size="small" checked={trigger} onChange={setTrigger} data-testid="task-comment-trigger" /> 触发运行
           </span>
         </Tooltip>
@@ -1365,10 +1365,10 @@ function TaskDetail({
             value={draft?.instruction ?? ''}
             onChange={(e) => draft && setDraft({ ...draft, instruction: e.target.value })}
             placeholder="技能正文（怎么出计划：适用判断/阶段/复杂度）"
-            style={{ fontFamily: 'monospace', fontSize: 'var(--fs-caption)' }}
+            style={{ fontFamily: 'monospace', fontSize: 'var(--oa-fs-caption)' }}
             data-testid="task-distill-instruction"
           />
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             草稿取自本次走通的编排（实际阶段与门＋已落实子任务）；入库后作为普通技能可改可删，编排器出路线图时按描述匹配参照。
           </Typography.Text>
         </div>
@@ -1536,7 +1536,7 @@ function EngineeringModal({ onClose, onCreated, engineerings }: { onClose: () =>
         </Form.Item>
         <div
           data-testid="eng-wizard-preview"
-          style={{ border: '1px dashed var(--c-border)', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 'var(--fs-caption)', color: 'var(--c-ink-2)' }}
+          style={{ border: '1px dashed var(--oa-line)', borderRadius: 8, padding: '8px 12px', marginBottom: 4, fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-2)' }}
         >
           {origin === 'blank' && <div>将携带的默认值：无——创建后可在右侧板「会话默认值」配置（任务会话暂回落平台助手/不启用召回）。</div>}
           {origin === 'copy' && !source && <div>选择源工程后，此处预览将复制过去的默认值清单。</div>}

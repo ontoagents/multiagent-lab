@@ -375,13 +375,13 @@ export function ConnectorsPane() {
               {c.kind === 'cli' && c.card ? (
                 // REQ-426/M222：cli-probe 探测载荷预览（backend/版本/路径）
                 <>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     CLI 探测（注册握手来源 {String(c.config?.backend ?? '')}）：版本 <b>{String(c.card.version ?? '—')}</b>
                     {c.card.path ? <>，路径 <code>{String(c.card.path)}</code></> : null}
                   </Typography.Text>
                   {c.profile && (
                     <div style={{ marginTop: 6 }}>
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         {/* REQ-429/M225：能力画像（技能/在环性/成本档——协调者路由信号同源呈现） */}
                         画像：{[
                           c.profile.backend ? `后端 ${String(c.profile.backend)}` : null,
@@ -393,13 +393,13 @@ export function ConnectorsPane() {
                       </Typography.Text>
                     </div>
                   )}
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
                     授权后该智能体在项目 agent_as_tool 协作面成为外部成员：协调者委派任务经 CLI 子进程执行（模型由 CLI 自身配置决定），纯文本结果回传，失败沿 REQ-319 语义降级回喂。
                   </Typography.Text>
                 </>
               ) : c.kind === 'a2a' && c.card ? (
                 <>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     Agent Card（注册握手来源 {String(c.config?.url ?? '')}）：对端名 <b>{String(c.card.name ?? '—')}</b>
                     {c.card.description ? <>——{String(c.card.description)}</> : null}
                     ，协议 {String(c.card.preferredTransport ?? 'JSONRPC')}
@@ -408,7 +408,7 @@ export function ConnectorsPane() {
                     {(c.tools ?? []).map((t) => <Tag key={t} color="geekblue" style={{ margin: 0 }}>技能：{t}</Tag>)}
                   </div>
                   {c.profile && (
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
                       画像：{[
                         c.profile.protocol ? `协议 ${String(c.profile.protocol)}` : null,
                         c.profile.inloop ? String(c.profile.inloop) : null,
@@ -416,15 +416,15 @@ export function ConnectorsPane() {
                       ].filter(Boolean).join(' · ')}
                     </Typography.Text>
                   )}
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
                     授权后该智能体在项目 agent_as_tool 协作面成为外部成员：协调者委派任务经 message/send + tasks/get 轮询，纯文本结果回传。
                   </Typography.Text>
                 </>
               ) : (
                 <>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>授权本连接器后，模型将获得以下工具（<code>{'{连接器名}__{工具名}'}</code> 前缀）：</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>授权本连接器后，模型将获得以下工具（<code>{'{连接器名}__{工具名}'}</code> 前缀）：</Typography.Text>
                   <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {(c.tools ?? []).map((t) => <Tag key={t} style={{ margin: 0 }}><code style={{ fontSize: 'var(--fs-caption)' }}>{t}</code></Tag>)}
+                    {(c.tools ?? []).map((t) => <Tag key={t} style={{ margin: 0 }}><code style={{ fontSize: 'var(--oa-fs-caption)' }}>{t}</code></Tag>)}
                   </div>
                 </>
               )}
@@ -436,7 +436,7 @@ export function ConnectorsPane() {
           {
             title: '名称', key: 'name', render: (_, c) => (
               <span>
-                <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{c.name}</Typography.Text>
+                <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{c.name}</Typography.Text>
                 {c.is_builtin && <Tag style={{ marginInlineStart: 6 }}>内置</Tag>}
               </span>
             ),
@@ -447,7 +447,7 @@ export function ConnectorsPane() {
               return <Tooltip title={m.desc}><Tag color={m.color} style={{ margin: 0 }}>{m.label}</Tag></Tooltip>
             },
           },
-          { title: '连接目标', key: 'target', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{configSummary(c)}</Typography.Text> },
+          { title: '连接目标', key: 'target', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{configSummary(c)}</Typography.Text> },
           {
             title: '凭据', key: 'cred', width: 80, align: 'center', render: (_, c) =>
               c.has_credentials ? <Tag color="green" style={{ margin: 0 }}>已加密</Tag> : <Tag style={{ margin: 0 }}>无</Tag>,
@@ -468,7 +468,7 @@ export function ConnectorsPane() {
           },
           {
             title: '被引用', key: 'refs', width: 140, render: (_, c) =>
-              c.refs.length ? <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{c.refs.join('、')}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
+              c.refs.length ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{c.refs.join('、')}</Typography.Text> : <Typography.Text type="secondary">—</Typography.Text>,
           },
           {
             title: '操作', key: 'ops', width: 190, render: (_, c) => (
@@ -701,20 +701,20 @@ export function ConnectorsPane() {
             </>
           )}
         </Form>
-        <div style={{ borderTop: '1px solid var(--c-border)', paddingTop: 10, marginTop: 4 }}>
+        <div style={{ borderTop: '1px solid var(--oa-line)', paddingTop: 10, marginTop: 4 }}>
           <Space size={8} align="center">
             <Button size="small" icon={<ApiOutlined />} loading={previewing} onClick={runPreview}>
               测试连接（不保存）
             </Button>
             {preview && (
-              <Typography.Text type={preview.ok ? 'secondary' : 'danger'} style={{ fontSize: 'var(--fs-caption)' }}>
+              <Typography.Text type={preview.ok ? 'secondary' : 'danger'} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 {preview.ok ? '✓ ' : '✗ '}{preview.detail}
               </Typography.Text>
             )}
           </Space>
           {preview?.ok && (preview.tools?.length ?? 0) > 0 && (
             <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {preview.tools.map((t) => <Tag key={t} style={{ margin: 0 }}><code style={{ fontSize: 'var(--fs-caption)' }}>{t}</code></Tag>)}
+              {preview.tools.map((t) => <Tag key={t} style={{ margin: 0 }}><code style={{ fontSize: 'var(--oa-fs-caption)' }}>{t}</code></Tag>)}
             </div>
           )}
         </div>

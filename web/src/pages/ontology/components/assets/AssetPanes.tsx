@@ -135,7 +135,7 @@ export function ExportPane({ ontology }: { ontology: Ontology }) {
   return (
     <>
       {/* REQ-490：Alert 盒降盒——灰字一行（R10：去 D-O15 内部编号） */}
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
         从零创建的本体经此导出 Turtle 形态，可在 SPARQL 型运行方案（Oxigraph/Fuseki）中加载运行；消费与审计见「消费与审计」栏。
       </Typography.Text>
       <Space wrap>
@@ -161,7 +161,7 @@ export function ExportPane({ ontology }: { ontology: Ontology }) {
         <UpgradeOoPane ontology={ontology} />
       </Space>
       <p className="onto-detail-empty" style={{ marginTop: 10 }}>
-        导出地址：<Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{api.ontologyExportUrl(ontology.id, 'turtle')}</Typography.Text>
+        导出地址：<Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{api.ontologyExportUrl(ontology.id, 'turtle')}</Typography.Text>
       </p>
     </>
   )

@@ -25,7 +25,7 @@ export function StoryPanel({
           padding: 10,
           background: 'var(--ant-color-bg-layout, #f5f5f5)',
           borderRadius: 6,
-          fontSize: 'var(--fs-caption)',
+          fontSize: 'var(--oa-fs-caption)',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
           maxHeight: 260,
@@ -42,7 +42,7 @@ export function StoryPanel({
           完成并抽取 CQ
         </Button>
       </Space>
-      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 6, marginBottom: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
         直接在下方输入框回复修改意见即可精修；完成后进入能力问题抽取（候选经确认卡写回，生成草稿回写 spec.CQ）。
       </Typography.Paragraph>
     </Card>

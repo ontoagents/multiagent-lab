@@ -192,7 +192,7 @@ export default function WebVowlView({ ontologyId }: { ontologyId: string }) {
         <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={render}>
           重新转换并渲染
         </Button>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           WebVOWL（本体语义原生视觉语言，D-O9 对照视图）· 数据源：平台 VOWL JSON 原生导出（spec 直转）
           {ttlBytes > 0 ? ` · ${Math.round(ttlBytes / 1024)}KB JSON` : ''}
         </Typography.Text>
@@ -220,10 +220,10 @@ export default function WebVowlView({ ontologyId }: { ontologyId: string }) {
         ref={containerRef}
         id={WEBVOWL_BOX_ID}
         className="webvowl-box"
-        style={{ width: '100%', height: 560, border: '1px solid var(--ant-color-border, var(--c-line-strong))', borderRadius: 8, background: '#fff', overflow: 'hidden' }}
+        style={{ width: '100%', height: 560, border: '1px solid var(--ant-color-border, var(--oa-line-strong))', borderRadius: 8, background: '#fff', overflow: 'hidden' }}
       />
       {!err && !loading && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
           对照说明：WebVOWL 为 OWL 视觉语言的事实标准（类区块/对象属性/特征标记，可折叠展开、过滤器、搜索）；
           与 2D React Flow（结构视图）和三维浏览（沉浸视图）构成三重视角。编辑仍归「图形编辑」（REQ-71）。
         </Typography.Text>

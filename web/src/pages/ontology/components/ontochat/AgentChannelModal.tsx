@@ -171,7 +171,7 @@ export default function AgentChannelModal({
           }
         />
         <div>
-          <Typography.Text style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>选择智能体</Typography.Text>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>选择智能体</Typography.Text>
           <Select
             style={{ width: '100%' }}
             value={agentId}
@@ -210,13 +210,13 @@ export default function AgentChannelModal({
             optionRender={(opt) => (
               <Space size={6}>
                 <span>{opt.data?.label}</span>
-                {opt.data?.desc === 'on' && <Tag color="green" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>已具能力</Tag>}
+                {opt.data?.desc === 'on' && <Tag color="green" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>已具能力</Tag>}
               </Space>
             )}
           />
         </div>
         <div>
-          <Typography.Text style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>
             {mode === 'handoff' ? '接手指令（预填，可在对话中修改）' : '启动消息（预填不代发，可在对话中修改后发送）'}
           </Typography.Text>
           <Input.TextArea

@@ -21,11 +21,9 @@ export function toggleTheme() {
   applyTheme(readTheme() === 'dark' ? 'light' : 'dark')
 }
 
-/** 初始化（main 挂载前调用）：迁移旧键 + 落 <html> 属性（防闪脚本已在 index.html 先行，语义一致）。 */
+/** 初始化（main 挂载前调用）：迁移旧键；<html> 属性由 index.html 防闪脚本与 AppearanceProvider 承担（REQ-647：data-theme 已摘除）。 */
 export function initTheme(): ThemeName {
-  const t = readTheme()
-  document.documentElement.dataset.theme = t
-  return t
+  return readTheme()
 }
 
 export const THEME_EVENT = EVT

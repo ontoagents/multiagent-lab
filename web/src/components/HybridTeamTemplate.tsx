@@ -155,14 +155,14 @@ export default function HybridTeamTemplate({ agents, onCreated, onReady }: { age
               <Tag color="purple" style={{ margin: 0 }}>外部审查者</Tag>
               ——平台协调业界智能体干活（委派审批/审计/沙箱治理沿 REQ-427 面生效）。
             </Typography.Text>
-            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>① 本地规划者（自动创建）</Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>任务拆解 + 双向委派：实现任务外委 CLI 编码者，审查任务外委外部审查者（描述即路由语义，能力画像注入）。</Typography.Text>
-            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>② CLI 编码者连接器</Typography.Text>
+            <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>① 本地规划者（自动创建）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>任务拆解 + 双向委派：实现任务外委 CLI 编码者，审查任务外委外部审查者（描述即路由语义，能力画像注入）。</Typography.Text>
+            <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>② CLI 编码者连接器</Typography.Text>
             <Space.Compact block>
               <Select style={{ width: 280 }} value={backend} onChange={setBackend} options={CLI_BACKENDS} />
               <Input style={{ width: '100%' }} placeholder="编码工作目录 cwd（可选，如项目路径）" value={cliCwd} onChange={(e) => setCliCwd(e.target.value)} />
             </Space.Compact>
-            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>③ 外部审查者连接器（A2A 端点）</Typography.Text>
+            <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>③ 外部审查者连接器（A2A 端点）</Typography.Text>
             <Input placeholder="http://host:8080/api/a2a/agents/{id}（另一平台/智能体的 A2A 端点；本平台亦暴露同款端点可做回环演示）" value={a2aUrl} onChange={(e) => setA2aUrl(e.target.value)} />
             <Checkbox.Group
               value={contextInject}
@@ -184,8 +184,8 @@ export default function HybridTeamTemplate({ agents, onCreated, onReady }: { age
             <Typography.Text>
               混合团队就绪：本地规划者（协调者）+ CLI 编码者 + 外部审查者连接器已授权；项目与种子任务会话已建好。
             </Typography.Text>
-            <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>演示动线（三色混合编排）</Typography.Text>
-            <ol style={{ margin: 0, paddingInlineStart: 20, fontSize: 'var(--fs-body)', lineHeight: 1.9 }}>
+            <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>演示动线（三色混合编排）</Typography.Text>
+            <ol style={{ margin: 0, paddingInlineStart: 20, fontSize: 'var(--oa-fs-body)', lineHeight: 1.9 }}>
               <li>打开种子任务会话，复制下方任务简报粘贴发送——本地规划者拆解并双向委派；</li>
               <li>委派单按通道分色：🚀 内部委派（青）/ ⌨️ CLI 外部委派（volcano）/ 🌐 A2A 外部委派（紫）；</li>
               <li>「调用轨迹」五泳道看三色过程标记（CLI 成员的 tool_use/text 过程事件实时转译）；</li>
@@ -195,7 +195,7 @@ export default function HybridTeamTemplate({ agents, onCreated, onReady }: { age
             </ol>
             <div>
               <Space>
-                <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>{HYBRID_SEED.title}</Typography.Text>
+                <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{HYBRID_SEED.title}</Typography.Text>
                 <Button
                   size="small"
                   icon={<CopyOutlined />}

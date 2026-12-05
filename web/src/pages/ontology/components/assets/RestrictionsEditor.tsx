@@ -115,9 +115,9 @@ export default function RestrictionsEditor({
             </Tag>
           ))
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>—</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>—</Typography.Text>
         )}
-        <Button size="small" type="dashed" icon={<PlusOutlined />} style={{ margin: '0 0 4px 4px', height: 22, fontSize: 'var(--fs-caption)' }} onClick={openCreate} data-testid="restriction-add-btn">
+        <Button size="small" type="dashed" icon={<PlusOutlined />} style={{ margin: '0 0 4px 4px', height: 22, fontSize: 'var(--oa-fs-caption)' }} onClick={openCreate} data-testid="restriction-add-btn">
           限制
         </Button>
       </span>
@@ -136,11 +136,11 @@ export default function RestrictionsEditor({
       >
         <Space direction="vertical" size={10} style={{ width: '100%' }}>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>限制类型</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>限制类型</Typography.Text>
             <Select style={{ width: '100%' }} value={form.type} onChange={(v) => setForm((f) => ({ ...f, type: v }))} options={RTYPES.map((x) => ({ value: x.value, label: x.label }))} data-testid="restriction-type-select" />
           </div>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>对象属性（已声明关系）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>对象属性（已声明关系）</Typography.Text>
             <Select
               style={{ width: '100%' }}
               showSearch
@@ -153,7 +153,7 @@ export default function RestrictionsEditor({
           </div>
           {meta.needTarget && (
             <div>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>值域概念</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>值域概念</Typography.Text>
               <Select
                 style={{ width: '100%' }}
                 showSearch
@@ -167,11 +167,11 @@ export default function RestrictionsEditor({
           )}
           {meta.needValue && (
             <div>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 4 }}>基数（≥0）</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>基数（≥0）</Typography.Text>
               <InputNumber min={0} style={{ width: '100%' }} value={form.value} onChange={(v) => setForm((f) => ({ ...f, value: v ?? 0 }))} />
             </div>
           )}
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             语义提示：存在=该类实例经此属性至少指向一个值域个体；全称=所有指向必在值域内；基数=实例该属性断言数的下/上界（质量门禁 restriction_cardinality 对照实例断言计数）。
           </Typography.Text>
         </Space>

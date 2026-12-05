@@ -16,9 +16,9 @@ function parseTodos(json?: string | null): TodoItem[] {
 }
 
 const TODO_STATUS_META: Record<string, { icon: string; color: string; label: string }> = {
-  pending: { icon: '○', color: 'var(--c-ink-3)', label: '待办' },
-  in_progress: { icon: '◐', color: 'var(--c-brand)', label: '进行中' },
-  done: { icon: '●', color: 'var(--c-ok)', label: '完成' },
+  pending: { icon: '○', color: 'var(--oa-fg-3)', label: '待办' },
+  in_progress: { icon: '◐', color: 'var(--oa-accent)', label: '进行中' },
+  done: { icon: '●', color: 'var(--oa-ok)', label: '完成' },
 }
 
 export function TodoCard({ todoJson }: { todoJson?: string | null }) {
@@ -38,7 +38,7 @@ export function TodoCard({ todoJson }: { todoJson?: string | null }) {
   return (
     <div className="todo-card" data-testid="todo-card">
       <button type="button" className="todo-card-head" data-testid="todo-card-toggle" onClick={toggle} aria-expanded={!collapsed}>
-        <CheckSquareOutlined style={{ color: 'var(--c-ink-2)' }} />
+        <CheckSquareOutlined style={{ color: 'var(--oa-fg-2)' }} />
         <span>任务清单</span>
         <span className="todo-card-count">
           {done}/{todos.length} 完成{active > 0 ? ` · ${active} 进行中` : ''}
@@ -52,7 +52,7 @@ export function TodoCard({ todoJson }: { todoJson?: string | null }) {
           return (
             <li key={i} className={`todo-card-item st-${TODO_STATUS_META[t.status] ? t.status : 'pending'}`}>
               <span className="todo-card-icon" style={{ color: meta.color }}>{meta.icon}</span>
-              <span className="todo-card-title" style={t.status === 'done' ? { textDecoration: 'line-through', color: 'var(--c-ink-3)' } : undefined}>
+              <span className="todo-card-title" style={t.status === 'done' ? { textDecoration: 'line-through', color: 'var(--oa-fg-3)' } : undefined}>
                 {t.title}
               </span>
               <span className="todo-card-status" style={{ color: meta.color }}>{meta.label}</span>

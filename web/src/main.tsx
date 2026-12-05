@@ -15,7 +15,7 @@ installNativePickDir()
 
 // 125 号 REQ-644：外观单源——风格包 × 明暗 由 AppearanceProvider 持有，
 // ConfigProvider theme 经 buildAntdTheme 产出（基座期先用现值，零视觉变化）；
-// 自研令牌侧由 Provider 注入 --oa-* CSS 变量，html[data-theme] 迁移期同步保留。
+// 自研令牌侧由 Provider 注入 --oa-* CSS 变量，data-mode 为唯一主题属性（REQ-647 摘除 data-theme）。
 function ThemedApp() {
   return (
     <AppearanceProvider>

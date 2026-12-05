@@ -252,7 +252,7 @@ export default function SpecEditorPane({
       <div className="onto-sec">
         {/* R10（并入 REQ-490）：文案人话化——「Spec JSON」→「知识结构（原生格式）」 */}
         <span className="onto-sec-title">知识结构（原生格式）</span>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', marginLeft: 8 }}>含概念 / 关系 / 实例三要素</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 8 }}>含概念 / 关系 / 实例三要素</Typography.Text>
         {dirty && (
           <Tooltip title="本地修改尚未保存——刷新/关闭/切换本体会丢失（REQ-466 离开防护已挂）">
             <Tag color="orange" style={{ margin: 0 }} data-testid="spec-dirty-tag">
@@ -261,7 +261,7 @@ export default function SpecEditorPane({
           </Tooltip>
         )}
         <span className="hit-spacer" />
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           {specLoading
             ? '加载中…'
             : spec
@@ -415,7 +415,7 @@ export default function SpecEditorPane({
           </Space>
         }
       >
-        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           每行一个概念；缩进（tab 或 2 空格）表示子层级，父概念=上一个更浅缩进行。已存在的概念名跳过。仅修改草稿，请检查后手动保存。
         </Typography.Paragraph>
         <Input.TextArea
@@ -423,7 +423,7 @@ export default function SpecEditorPane({
           value={outlineText}
           onChange={(e) => setOutlineText(e.target.value)}
           placeholder={'云原生\n  容器编排\n    Kubernetes\n  服务网格\n    Istio'}
-          style={{ fontFamily: 'monospace', fontSize: 'var(--fs-caption)' }}
+          style={{ fontFamily: 'monospace', fontSize: 'var(--oa-fs-caption)' }}
           data-testid="outline-textarea"
         />
         {outlineText.trim() && (
@@ -431,7 +431,7 @@ export default function SpecEditorPane({
             {parseOutline(outlineText).slice(0, 8).map((it, i) => (
               <Tag key={i} style={{ margin: 2, marginInlineStart: 8 * it.depth }}>{it.name}</Tag>
             ))}
-            {parseOutline(outlineText).length > 8 && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>…</Typography.Text>}
+            {parseOutline(outlineText).length > 8 && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>…</Typography.Text>}
           </div>
         )}
       </Modal>
@@ -459,13 +459,13 @@ function LargeSpecSummary({
       title={`Spec 体积较大（${(specText.length / 1024).toFixed(0)} KB），已切换为摘要查看`}
       description={
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>
             概念 {spec?.concepts?.length ?? 0} · 关系 {spec?.relations?.length ?? 0} · 实例 {spec?.instances?.length ?? 0}
             。全文渲染超大 JSON 易阻塞页面（REQ-304）：对象级编辑请走「图形编辑」，整份备份请下载导出。
           </Typography.Text>
           <pre
             className="large-spec-preview"
-            style={{ maxHeight: 180, overflow: 'auto', fontSize: 'var(--fs-caption)', margin: 0, padding: 8, background: 'var(--c-bg-soft)', borderRadius: 6 }}
+            style={{ maxHeight: 180, overflow: 'auto', fontSize: 'var(--oa-fs-caption)', margin: 0, padding: 8, background: 'var(--oa-bg-subtle)', borderRadius: 6 }}
           >
             {specText.slice(0, 2000)}
             {specText.length > 2000 ? '\n…' : ''}
@@ -495,7 +495,7 @@ function CqEditor({ value, onChange }: { value: string[]; onChange: (next: strin
   }
   return (
     <div data-testid="cq-editor">
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginBottom: 6 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 6 }}>
         能力问题=「本体要回答什么问题」（建模方法论第一步，REQ-90）。先列 3~5 条再补概念/关系；随 Spec 保存入库，事后可追溯建模动机。
       </Typography.Text>
       {items.map((q, i) => (
@@ -573,12 +573,12 @@ function OverlayProtectPanel({ ontologyId, onChanged }: { ontologyId: string; on
           ),
           children:
             rows.length === 0 ? (
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 {loaded ? '当前无人工编辑记录。你对概念/关系/实例的修改会被记录；后续「导入合并 / CSV 灌装」等机器重算会自动保留这些人工值（重算不覆盖）。' : '加载中…'}
               </Typography.Text>
             ) : (
               <div>
-                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 6 }}>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6 }}>
                   以下对象携带人工编辑：机器重算（导入合并 / CSV 灌装 / 进化采纳）后自动重放保留；「恢复」= 撤回人工编辑回到机器产出值。
                 </Typography.Paragraph>
                 <Table<OverlayRow>

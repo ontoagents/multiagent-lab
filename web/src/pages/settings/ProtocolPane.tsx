@@ -86,18 +86,18 @@ export function ProtocolPane() {
           dataSource={serveEnabled.map(([id, v]) => ({ agent_id: id, name: agentName(id), ...v }))}
           pagination={false}
           columns={[
-            { title: '智能体', dataIndex: 'name', render: (v: string) => <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{v}</Typography.Text> },
-            { title: '暴露工具', dataIndex: 'tool_name', render: (v: string) => <Tag color="purple" style={{ margin: 0 }}><code style={{ fontSize: 'var(--fs-caption)' }}>{v}</code></Tag> },
-            { title: '端点', dataIndex: 'endpoint', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{v}</Typography.Text> },
-            { title: 'Token', dataIndex: 'token_mask', render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{v || '未配置'}</Typography.Text> },
+            { title: '智能体', dataIndex: 'name', render: (v: string) => <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{v}</Typography.Text> },
+            { title: '暴露工具', dataIndex: 'tool_name', render: (v: string) => <Tag color="purple" style={{ margin: 0 }}><code style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</code></Tag> },
+            { title: '端点', dataIndex: 'endpoint', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
+            { title: 'Token', dataIndex: 'token_mask', render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v || '未配置'}</Typography.Text> },
           ]}
         />
       )}
-      <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 4, fontSize: 'var(--fs-caption)' }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 4, fontSize: 'var(--oa-fs-caption)' }}>
         外部客户端接入示例（Claude Desktop / Cursor 的 mcpServers 配置）：
         <Button size="small" type="text" icon={<CopyOutlined />} onClick={() => copyText(mcpExample)}>复制</Button>
       </Typography.Paragraph>
-      <pre data-testid="protocol-mcp-example" style={{ background: 'var(--c-bg)', border: '1px solid var(--c-line)', borderRadius: 8, padding: 10, fontSize: 'var(--fs-caption)', overflow: 'auto' }}>{mcpExample}</pre>
+      <pre data-testid="protocol-mcp-example" style={{ background: 'var(--oa-bg-app)', border: '1px solid var(--oa-line)', borderRadius: 8, padding: 10, fontSize: 'var(--oa-fs-caption)', overflow: 'auto' }}>{mcpExample}</pre>
     </div>
   )
 
@@ -110,8 +110,8 @@ export function ProtocolPane() {
         message="A2A 服务面：平台智能体经 A2A 标准化对外（发现 → 委派 → 任务轮询）"
         description={
           <span>
-            发现端点 <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{location.origin}/api/a2a/agents</Typography.Text>；
-            每智能体一卡一端点（<Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{location.origin}/api/a2a/agents/{'{id}'}</Typography.Text>）；
+            发现端点 <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{location.origin}/api/a2a/agents</Typography.Text>；
+            每智能体一卡一端点（<Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{location.origin}/api/a2a/agents/{'{id}'}</Typography.Text>）；
             协议子集如实标注 capabilities（message/send + tasks/get 轮询；message/stream 与 push 不做）。
           </span>
         }
@@ -124,7 +124,7 @@ export function ProtocolPane() {
         expandable={{
           rowExpandable: () => true,
           expandedRowRender: (c) => (
-            <pre style={{ background: 'var(--c-bg)', border: '1px solid var(--c-line)', borderRadius: 8, padding: 10, fontSize: 'var(--fs-caption)', overflow: 'auto', maxHeight: 260 }}>
+            <pre style={{ background: 'var(--oa-bg-app)', border: '1px solid var(--oa-line)', borderRadius: 8, padding: 10, fontSize: 'var(--oa-fs-caption)', overflow: 'auto', maxHeight: 260 }}>
               {JSON.stringify(c.card, null, 2)}
             </pre>
           ),
@@ -132,10 +132,10 @@ export function ProtocolPane() {
         columns={[
           {
             title: '智能体', dataIndex: 'name', render: (v: string, c) => (
-              <span><Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>{v}</Typography.Text>{c.is_builtin && <Tag style={{ marginInlineStart: 6 }}>内置</Tag>}</span>
+              <span><Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{v}</Typography.Text>{c.is_builtin && <Tag style={{ marginInlineStart: 6 }}>内置</Tag>}</span>
             ),
           },
-          { title: '协议端点', key: 'url', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{String(c.card?.url ?? '')}</Typography.Text> },
+          { title: '协议端点', key: 'url', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{String(c.card?.url ?? '')}</Typography.Text> },
           { title: 'transport', key: 'tp', width: 110, render: (_, c) => <Tag style={{ margin: 0 }}>{String(c.card?.preferredTransport ?? 'JSONRPC')}</Tag> },
           {
             title: 'capabilities', key: 'cap', width: 200, render: (_, c) => {
@@ -143,7 +143,7 @@ export function ProtocolPane() {
               return (
                 <span>
                   <Tooltip title="message/stream 订阅">stream {cap.streaming ? '✓' : '✗'}</Tooltip>
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}> · </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}> · </Typography.Text>
                   <Tooltip title="pushNotification 推送">push {cap.pushNotifications ? '✓' : '✗'}</Tooltip>
                 </span>
               )
@@ -174,21 +174,21 @@ export function ProtocolPane() {
           expandable={{
             rowExpandable: (t) => !!(t.artifact_text || t.error_text),
             expandedRowRender: (t) => (
-              <pre style={{ background: 'var(--c-bg)', border: '1px solid var(--c-line)', borderRadius: 8, padding: 10, fontSize: 'var(--fs-caption)', overflow: 'auto', maxHeight: 220, whiteSpace: 'pre-wrap' }}>
+              <pre style={{ background: 'var(--oa-bg-app)', border: '1px solid var(--oa-line)', borderRadius: 8, padding: 10, fontSize: 'var(--oa-fs-caption)', overflow: 'auto', maxHeight: 220, whiteSpace: 'pre-wrap' }}>
                 {t.artifact_text || t.error_text}
               </pre>
             ),
           }}
           columns={[
-            { title: '任务', dataIndex: 'id', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{v.slice(0, 12)}…</Typography.Text> },
+            { title: '任务', dataIndex: 'id', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{v.slice(0, 12)}…</Typography.Text> },
             {
               title: '状态', dataIndex: 'state', width: 110, render: (v: string) => (
                 <Tag color={STATE_COLOR[v] ?? 'default'} style={{ margin: 0 }}>{v}</Tag>
               ),
             },
             { title: '目标智能体', dataIndex: 'agent_id', render: (v: string) => agentName(v) },
-            { title: 'contextId', dataIndex: 'context_id', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{v ? `${v.slice(0, 12)}…` : '—'}</Typography.Text> },
-            { title: '更新时间', dataIndex: 'updated_at', width: 170, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{v ? new Date(v).toLocaleString() : '—'}</Typography.Text> },
+            { title: 'contextId', dataIndex: 'context_id', render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{v ? `${v.slice(0, 12)}…` : '—'}</Typography.Text> },
+            { title: '更新时间', dataIndex: 'updated_at', width: 170, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v ? new Date(v).toLocaleString() : '—'}</Typography.Text> },
             { title: '产物', key: 'art', width: 70, render: (_, t) => (t.artifact_text ? <Tag color="success" style={{ margin: 0 }}>有</Tag> : <Typography.Text type="secondary">—</Typography.Text>) },
           ]}
         />
@@ -203,7 +203,7 @@ export function ProtocolPane() {
           协议（MCP / A2A）
           <Button size="small" type="text" icon={<ReloadOutlined />} onClick={load} style={{ marginInlineStart: 8 }}>刷新</Button>
         </Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           平台双协议总览：对外服务面（MCP server / A2A server）与任务面（A2A 任务）；接入外部 A2A 智能体见「连接器」（kind=A2A）。
         </Typography.Text>
       </div>

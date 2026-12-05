@@ -112,7 +112,7 @@ export default function CqQuickScreen({ ontologyId, autoStart = false }: { ontol
   return (
     <div className="onto-cq-quickscreen" data-testid="cq-quickscreen" style={{ marginTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Typography.Text strong style={{ fontSize: 'var(--fs-body)' }}>
+        <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>
           <ExperimentOutlined /> CQ 覆盖快筛（建完即可测）
         </Typography.Text>
         <Button
@@ -130,18 +130,18 @@ export default function CqQuickScreen({ ontologyId, autoStart = false }: { ontol
           {report ? '重跑快筛' : '运行快筛'}
         </Button>
         {report && (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             可答 {report.passed}/{report.total}（base_version {report.version || '—'}——同版本命中缓存不重跑）
           </Typography.Text>
         )}
       </div>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 2 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 2 }}>
         快筛按能力问题逐条判「本体能否结构化回应」（约每条 1 次 LLM 调用；最多取前 {SCREEN_CQ_CAP} 条）；完整双轨测试见「资产 → 质量卡 → 覆盖测试站」。
       </Typography.Text>
 
       {busy && (
         <div style={{ marginTop: 6 }}>
-          <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{progress || '提交中…'}</Typography.Text>
+          <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{progress || '提交中…'}</Typography.Text>
         </div>
       )}
       {err && <Alert type="warning" showIcon style={{ marginTop: 6 }} title={err} closable onClose={() => setErr(null)} />}
@@ -157,19 +157,19 @@ export default function CqQuickScreen({ ontologyId, autoStart = false }: { ontol
       {report && report.verdicts.length > 0 && (
         <div style={{ marginTop: 6 }} data-testid="cq-screen-results">
           {report.verdicts.map((v, i) => (
-            <div key={i} style={{ padding: '4px 0', borderBottom: '1px dashed var(--c-line)' }}>
+            <div key={i} style={{ padding: '4px 0', borderBottom: '1px dashed var(--oa-line)' }}>
               <Space size={6} align="start" style={{ width: '100%' }}>
                 {verdictTag(v.verdict)}
-                <Typography.Text style={{ fontSize: 'var(--fs-caption)', flex: 1 }}>{v.cq}</Typography.Text>
+                <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', flex: 1 }}>{v.cq}</Typography.Text>
               </Space>
               {v.explanation && (
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginLeft: 52 }}>{v.explanation}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginLeft: 52 }}>{v.explanation}</Typography.Text>
               )}
               {/* REQ-545/M352：存疑/不可答态渲染结构化缺口清单 + go() 直达钮（原仅 No 态有钮——存疑态同权） */}
               {v.verdict !== 'Yes' && (
                 <Space size={4} style={{ marginLeft: 52, marginTop: 2 }} data-testid={`cq-screen-gaps-${i}`}>
                   {(v.missing?.length ?? 0) > 0 && (
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       缺口：{v.missing!.slice(0, 5).join('、')}{v.missing!.length > 5 ? '…' : ''}
                     </Typography.Text>
                   )}

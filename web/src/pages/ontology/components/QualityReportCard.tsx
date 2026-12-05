@@ -28,12 +28,12 @@ function DimBar({ label, value, before }: { label: string; value?: number; befor
   const d = before != null ? Math.round((value - before) * 10) / 10 : null
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-      <span style={{ width: 60, fontSize: 'var(--fs-caption)', flexShrink: 0 }}>{label}</span>
-      <Progress percent={Math.max(0, Math.min(100, value))} size="small" strokeColor={value >= 80 ? 'var(--c-ok)' : value >= 50 ? 'var(--c-warn)' : 'var(--c-err)'} style={{ flex: 1, margin: 0 }} />
-      <span style={{ width: 90, fontSize: 'var(--fs-caption)', flexShrink: 0, textAlign: 'right' }}>
+      <span style={{ width: 60, fontSize: 'var(--oa-fs-caption)', flexShrink: 0 }}>{label}</span>
+      <Progress percent={Math.max(0, Math.min(100, value))} size="small" strokeColor={value >= 80 ? 'var(--oa-ok)' : value >= 50 ? 'var(--oa-warn)' : 'var(--oa-danger)'} style={{ flex: 1, margin: 0 }} />
+      <span style={{ width: 90, fontSize: 'var(--oa-fs-caption)', flexShrink: 0, textAlign: 'right' }}>
         {value.toFixed(1)}
         {d != null && d !== 0 && (
-          <Typography.Text type={d > 0 ? 'success' : 'danger'} style={{ fontSize: 'var(--fs-caption)', marginLeft: 4 }}>
+          <Typography.Text type={d > 0 ? 'success' : 'danger'} style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 4 }}>
             {d > 0 ? `+${d}` : d}
           </Typography.Text>
         )}
@@ -44,12 +44,12 @@ function DimBar({ label, value, before }: { label: string; value?: number; befor
 
 function FindingList({ items }: { items: QualityFinding[] }) {
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 220, overflowY: 'auto', fontSize: 'var(--fs-caption)' }}>
+    <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 220, overflowY: 'auto', fontSize: 'var(--oa-fs-caption)' }}>
       {items.map((f, i) => (
         <li key={i} style={{ marginBottom: 3 }}>
           {f.message}
           {f.samples?.slice(0, 2).map((s, j) => (
-            <Tag key={j} style={{ marginInlineStart: 6, fontSize: 'var(--fs-caption)' }}>
+            <Tag key={j} style={{ marginInlineStart: 6, fontSize: 'var(--oa-fs-caption)' }}>
               {s}
             </Tag>
           ))}
@@ -105,7 +105,7 @@ export default function QualityReportCard({
             <Tag style={{ margin: 0 }}>提示 {report.info_count}</Tag>
           )}
         </Space>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           综合 {score.overall?.toFixed?.(1) ?? score.overall}
           {prev?.score?.overall != null && `（上次 ${prev.score.overall?.toFixed?.(1)}）`}
           ，扣分制：错误 -10 / 告警 -3 / 提示 -1（完备性 0.35 + 一致性 0.45 + 可维护性 0.2）
@@ -136,7 +136,7 @@ export default function QualityReportCard({
         />
       )}
       {report.stats && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 6 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
           规模：概念 {report.stats.concepts} · 关系 {report.stats.relations} · 实例 {report.stats.instances}
           {report.stats.data_properties ? ` · 数据属性 ${report.stats.data_properties}` : ''}
           {report.stats.axioms ? ` · 公理 ${report.stats.axioms}` : ''}

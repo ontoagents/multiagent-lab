@@ -246,7 +246,7 @@ export default function GraphEditor({
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
-            <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-ink-3)' }}>
+            <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>
               空白画布——从「新建第一个概念」开始（REQ-425 冷启动引导）；概念/关系/实例都可在此编辑，无需先去 Spec JSON
             </span>
           }
@@ -287,7 +287,7 @@ export default function GraphEditor({
             添加实例
           </Button>
           {/* REQ-490：计数标注灰字；MiniMap 复开开关（默认关） */}
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>概念 {d.concepts.length} · 关系 {d.relations?.length ?? 0} · 实例 {d.instances?.length ?? 0}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>概念 {d.concepts.length} · 关系 {d.relations?.length ?? 0} · 实例 {d.instances?.length ?? 0}</Typography.Text>
           <Switch
             size="small"
             checkedChildren="小图开"
@@ -368,8 +368,8 @@ export default function GraphEditor({
               onEdgeClick={(_, e) => setSelection({ kind: 'edge', id: e.id })}
               className="onto-flow"
             >
-              <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="var(--c-line-strong)" />
-              {miniMapOn && <MiniMap position="top-right" pannable zoomable nodeColor="var(--c-line-strong)" maskColor="rgba(246, 247, 251, 0.72)" />}
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="var(--oa-line-strong)" />
+              {miniMapOn && <MiniMap position="top-right" pannable zoomable nodeColor="var(--oa-line-strong)" maskColor="rgba(246, 247, 251, 0.72)" />}
               <Controls showInteractive={false} position="bottom-left" />
             </ReactFlow>
           </div>

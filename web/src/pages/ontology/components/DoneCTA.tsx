@@ -22,7 +22,7 @@ export default function DoneCTA({ ontologyId, detail = '构建产物已入库' }
   }
   return (
     <Space direction="vertical" size={6} style={{ display: 'flex' }}>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{detail}，下一步：</Typography.Text>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{detail}，下一步：</Typography.Text>
       <Space wrap>
         <Button size="small" type="primary" icon={<DatabaseOutlined />} onClick={() => go('assets')}>
           前往资产编辑

@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
+import { codeMirrorTheme } from '../../../theme/codeMirror'
+import { useAppearance } from '../../../theme/AppearanceProvider'
 import { EditorView, keymap } from '@codemirror/view'
 import { Prec } from '@codemirror/state'
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
@@ -109,6 +111,8 @@ function toCsv(vars: string[], rows: Record<string, string>[]): string {
 }
 
 export default function SparqlWorkbench({ profileId, persistenceId, ontologyId }: { profileId: string; persistenceId: string; ontologyId?: string }) {
+const { tokens: cmTokens, mode: cmMode } = useAppearance()
+  const cmTheme = useMemo(() => codeMirrorTheme(cmTokens, cmMode), [cmTokens, cmMode])
   const [query, setQuery] = useState<string>(() => {
     try {
       return localStorage.getItem(persistenceId) || DEFAULT_SPARQL
@@ -240,7 +244,7 @@ export default function SparqlWorkbench({ profileId, persistenceId, ontologyId }
             <Alert type="warning" showIcon closable style={{ marginTop: 6 }} title={nlErr} description="生成失败不虚构结果——可改写问题重试，或直接在下方编辑器手写 SPARQL（复杂查询建议人工路径）。" onClose={() => setNlErr(null)} />
           )}
           {nlRound !== null && !nlErr && (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 4 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>
               已生成并自动执行（白名单校验通过，{nlRound === 1 ? '首轮通过' : `经 ${nlRound - 1} 轮修复`}）；执行已落「翻译透视」（NL→SPARQL 对照，REQ-94）。
             </Typography.Text>
           )}
@@ -250,7 +254,7 @@ export default function SparqlWorkbench({ profileId, persistenceId, ontologyId }
         <Button type="primary" icon={<CaretRightOutlined />} loading={running} onClick={() => run()}>
           运行查询
         </Button>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           ⌘/Ctrl + Enter
         </Typography.Text>
         <Select
@@ -287,6 +291,7 @@ export default function SparqlWorkbench({ profileId, persistenceId, ontologyId }
       </div>
 
       <CodeMirror
+        theme={cmTheme}
         value={query}
         height="190px"
         basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true }}
@@ -336,7 +341,7 @@ export default function SparqlWorkbench({ profileId, persistenceId, ontologyId }
       )}
 
       {!result && !err && (
-        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 'var(--fs-caption)' }}>
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 'var(--oa-fs-caption)' }}>
           <Space size={4}>
             提示：SELECT 返回结果表，ASK 返回真值，CONSTRUCT/DESCRIBE 返回 Turtle 文本；查询经平台反代直达运行引擎（REQ-92）。
           </Space>

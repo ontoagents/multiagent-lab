@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Alert, Button, Input, Modal, Segmented, Space, Steps, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import ReactDiffViewer from 'react-diff-viewer-continued'
+import { diffViewerStyles } from '../../../../theme/diffViewer'
+import { useAppearance } from '../../../../theme/AppearanceProvider'
 import { api } from '../../../../api/client'
 import type { MergePreview } from '../../../../api/client'
 
@@ -41,6 +43,8 @@ export default function ImportMergeWizard({
   /** REQ-235/H5：有损导入后「前往图形编辑补录」回调（跳详情图形编辑分区） */
   onNeedEdit?: () => void
 }) {
+const { tokens: diffTokens, mode: diffMode } = useAppearance()
+const diffStyles = useMemo(() => diffViewerStyles(diffTokens, diffMode), [diffTokens, diffMode])
   const [step, setStep] = useState(0)
   const [filename, setFilename] = useState('')
   const [content, setContent] = useState('')
@@ -143,7 +147,7 @@ export default function ImportMergeWizard({
       title: '对照（导入 ← 现行）',
       ellipsis: true,
       render: (_, r) => (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }} copyable={false}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} copyable={false}>
           {r.incoming.slice(0, 90)}
           <br />
           {r.current.slice(0, 90)}
@@ -200,7 +204,7 @@ export default function ImportMergeWizard({
             </Space>
             {/* REQ-511/M319：复用语义二选一（先于合并策略——引用不触合并面） */}
             <div>
-              <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>复用语义</Typography.Text>
+              <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>复用语义</Typography.Text>
               <div style={{ marginTop: 6 }}>
                 <Segmented
                   value={reuseSem}
@@ -211,7 +215,7 @@ export default function ImportMergeWizard({
                   ]}
                   data-testid="import-reuse-sem"
                 />
-                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 6, marginBottom: 0 }}>
+                <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
                   {reuseSem === 'merge'
                     ? '吸收进本本体：实体入 spec 并生成版本快照（可回退）'
                     : '不改原文件：提取文件中的 owl:imports 目标登记为外部引用（幂等，登记态见资产页「外部引用」分区；后续装载/查询吃引用闭包与归因收益）'}
@@ -221,23 +225,23 @@ export default function ImportMergeWizard({
             {reuseSem === 'merge' && (
               <>
                 <div>
-                  <Typography.Text strong style={{ fontSize: 'var(--fs-caption)' }}>合并策略</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>合并策略</Typography.Text>
                   <div style={{ marginTop: 6 }}>
                     <Segmented
                       value={strategy}
                       onChange={(v) => setStrategy(v as string)}
                       options={Object.entries(STRATEGY_META).map(([k, m]) => ({ value: k, label: m.label }))}
                     />
-                    <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginTop: 6, marginBottom: 0 }}>
+                    <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
                       {STRATEGY_META[strategy]?.desc}
                     </Typography.Paragraph>
                   </div>
                 </div>
                 {strategy === 'merge' && (
                   <Space size={6}>
-                    <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>冲突实体重命名前缀：</Typography.Text>
+                    <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>冲突实体重命名前缀：</Typography.Text>
                     <Input size="small" style={{ width: 160 }} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="ext" />
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>与现行实体撞名时自动追加序号避让</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>与现行实体撞名时自动追加序号避让</Typography.Text>
                   </Space>
                 )}
               </>
@@ -267,7 +271,7 @@ export default function ImportMergeWizard({
             {(preview.semantic_conflicts?.length ?? 0) > 0 && (
               <Tag color="red" style={{ margin: 0 }}>语义分歧 {preview.semantic_conflicts!.length}</Tag>
             )}
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               概念 +{preview.stats.concepts_added}/改{preview.stats.concepts_updated} · 关系 +{preview.stats.relations_added}/改{preview.stats.relations_updated} · 实例 +{preview.stats.instances_added}/改{preview.stats.instances_updated}/更名{preview.stats.instances_renamed}
             </Typography.Text>
           </Space>
@@ -281,7 +285,7 @@ export default function ImportMergeWizard({
             style={{ marginBottom: 12 }}
           />
           {preview.renamed.length > 0 && (
-            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               重命名清单：{preview.renamed.join('；')}
             </Typography.Paragraph>
           )}
@@ -295,11 +299,11 @@ export default function ImportMergeWizard({
               description={
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {preview.semantic_conflicts!.map((c, i) => (
-                    <li key={i} style={{ fontSize: 'var(--fs-caption)' }}>
+                    <li key={i} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       <Tag color={c.severity === 'conflict' ? 'red' : 'gold'} style={{ marginInlineEnd: 6 }}>
                         {c.kind === 'parent_divergence' ? '父类分歧' : c.kind === 'definition_drift' ? '定义漂移' : 'label 同义'}
                       </Tag>
-                      <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{c.entity}</Typography.Text> — {c.detail}
+                      <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{c.entity}</Typography.Text> — {c.detail}
                     </li>
                   ))}
                 </ul>
@@ -319,7 +323,7 @@ export default function ImportMergeWizard({
                     <div>语义捕获率 {Math.round(preview.import_report.reconciliation.capture_rate * 100)}%；余量账本将随导出与运行装载原样还原（未编辑本体运行 100% 导入源）。</div>
                   )}
                   {(preview.import_report.reconciliation.inferred_notes ?? []).map((n, i) => (
-                    <div key={i} style={{ color: 'var(--c-ink-3)', marginTop: 2 }}>· {n}</div>
+                    <div key={i} style={{ color: 'var(--oa-fg-3)', marginTop: 2 }}>· {n}</div>
                   ))}
                 </>
               }
@@ -333,28 +337,28 @@ export default function ImportMergeWizard({
               style={{ marginBottom: 10 }}
               title={`有损导入（${preview.import_report.format}）：${preview.import_report.warnings?.length ?? 0} 项丢弃/降级`}
               description={
-                <div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 'var(--fs-caption)' }}>
+                <div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 'var(--oa-fs-caption)' }}>
                   {(preview.import_report.warnings ?? []).map((w, i) => (
                     <div key={i}>· {w}</div>
                   ))}
                   {preview.import_report.lossy_note && (
-                    <div style={{ color: 'var(--c-ink-3)', marginTop: 4 }}>{preview.import_report.lossy_note}</div>
+                    <div style={{ color: 'var(--oa-fg-3)', marginTop: 4 }}>{preview.import_report.lossy_note}</div>
                   )}
                 </div>
               }
             />
           )}
-          <Typography.Paragraph strong style={{ fontSize: 'var(--fs-caption)', marginBottom: 4 }}>
+          <Typography.Paragraph strong style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
             现行 vs 合并结果（全文对照）
           </Typography.Paragraph>
-          <div style={{ border: '1px solid var(--c-line)', borderRadius: 8, overflow: 'hidden', maxHeight: '50vh' }}>
+          <div style={{ border: '1px solid var(--oa-line)', borderRadius: 8, overflow: 'hidden', maxHeight: '50vh' }}>
             <ReactDiffViewer
               oldValue={targetSpecText}
               newValue={JSON.stringify(preview.merged_spec, null, 2)}
               splitView
               leftTitle="现行 spec"
               rightTitle="合并结果"
-              styles={{ diffContainer: { fontSize: 'var(--fs-caption)' } }}
+              styles={diffStyles} useDarkTheme={diffMode === 'dark'}
             />
           </div>
           <Space style={{ marginTop: 12 }}>
@@ -383,12 +387,12 @@ export default function ImportMergeWizard({
                   </p>
                 )}
                 {refResult.skipped_iris.length > 0 && (
-                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
+                  <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
                     已登记跳过 {refResult.skipped_iris.length} 条（幂等不重复登记）
                   </p>
                 )}
-                {refResult.note && <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-warn)' }}>{refResult.note}</p>}
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
+                {refResult.note && <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-warn)' }}>{refResult.note}</p>}
+                <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
                   本体 spec 未变更（引用语义不改原文件）；登记态与悬空检测见资产页「外部引用」分区，运行装载按引用闭包取数。
                 </p>
               </>
@@ -413,11 +417,11 @@ export default function ImportMergeWizard({
                 <p>
                   新增 {preview?.added.length ?? 0} · 冲突处置 {preview?.conflicts.length ?? 0} · 重命名 {preview?.renamed.length ?? 0}
                 </p>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
+                <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
                   已生成版本快照（可在「版本与源码」页签回看与回退）；strict 门禁开启时错误级命中会被拦截。
                 </p>
                 {preview?.import_report?.lossy && (
-                  <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--c-warn)' }}>
+                  <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-warn)' }}>
                     本次导入存在 {preview.import_report.warnings?.length ?? 0} 项有损丢弃/降级（公理、datatype 声明等）——可前往图形编辑补录，再重跑本向导对账。
                   </p>
                 )}

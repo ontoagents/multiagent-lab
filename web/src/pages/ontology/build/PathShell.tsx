@@ -36,11 +36,11 @@ export default function PathShell({
         <Typography.Title level={5} style={{ margin: 0, flex: 'none' }}>
           {meta?.label ?? path}
         </Typography.Title>
-        <Tag color={tag.color} style={{ margin: 0, fontSize: 'var(--fs-caption)', lineHeight: '18px', padding: '0 8px' }} data-testid={`path-state-${path}`}>
+        <Tag color={tag.color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '18px', padding: '0 8px' }} data-testid={`path-state-${path}`}>
           {tag.text}
         </Tag>
         {meta?.when && (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             {meta.when}
           </Typography.Text>
         )}
@@ -92,7 +92,7 @@ export function ConvergeCard({
 }) {
   return (
     <Space direction="vertical" size={6} style={{ display: 'flex' }} data-testid="converge-card">
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
         {detail ?? '构建产物已入库'}，下一步：
       </Typography.Text>
       <Space wrap>

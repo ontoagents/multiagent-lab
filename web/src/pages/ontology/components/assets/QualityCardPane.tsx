@@ -32,12 +32,12 @@ function TrendChart({ rows, names }: { rows: QualityScoreRow[]; names?: Record<n
   const xs = (i: number) => PAD + (i * (W - PAD * 2)) / (rows.length - 1)
   const ys = (v: number) => H - PAD - (v / 100) * (H - PAD * 2)
   const path = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${xs(i).toFixed(1)},${ys(r.overall).toFixed(1)}`).join(' ')
-  const srcColor = (s: string) => (s === 'draft' ? 'var(--c-warn)' : s === 'ingest' ? 'var(--c-brand)' : 'var(--c-ok)')
+  const srcColor = (s: string) => (s === 'draft' ? 'var(--oa-warn)' : s === 'ingest' ? 'var(--oa-accent)' : 'var(--oa-ok)')
   return (
     <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: 640 }} data-testid="quality-trend-chart">
       <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="var(--ant-color-border, #ddd)" strokeWidth={1} />
       <line x1={PAD} y1={PAD} x2={PAD} y2={H - PAD} stroke="var(--ant-color-border, #ddd)" strokeWidth={1} />
-      <path d={path} fill="none" stroke="var(--c-brand)" strokeWidth={2} />
+      <path d={path} fill="none" stroke="var(--oa-accent)" strokeWidth={2} />
       {rows.map((r, i) => (
         <circle key={r.id} cx={xs(i)} cy={ys(r.overall)} r={4} fill={srcColor(r.source)}>
           <title>{`v${r.version}${names?.[r.version] ? ` · ${names[r.version]}` : ''} · ${{ draft: '草稿', ingest: '入库', manual: '手动' }[r.source] ?? r.source} · ${r.overall.toFixed(1)} 分 · ${r.created_at.slice(0, 19).replace('T', ' ')}`}</title>
@@ -55,11 +55,11 @@ function EvolutionTriple({ history }: { history: QualityScoreRow[] }) {
   const current = history[history.length - 1]
   const node = (label: string, r?: QualityScoreRow, hint?: string, testid?: string) => (
     <div style={{ textAlign: 'center', minWidth: 96 }} data-testid={testid}>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{label}</Typography.Text>
-      <div style={{ fontSize: 'var(--fs-page)', fontWeight: 700, color: r ? (r.overall >= 90 ? 'var(--c-ok)' : r.overall >= 70 ? 'var(--c-warn)' : 'var(--c-err)') : 'var(--ant-color-text-quaternary, #ccc)' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{label}</Typography.Text>
+      <div style={{ fontSize: 'var(--oa-fs-page)', fontWeight: 700, color: r ? (r.overall >= 90 ? 'var(--oa-ok)' : r.overall >= 70 ? 'var(--oa-warn)' : 'var(--oa-danger)') : 'var(--ant-color-text-quaternary, #ccc)' }}>
         {r ? r.overall.toFixed(1) : '—'}
       </div>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{r ? `v${r.version} · ${{ draft: '草稿', ingest: '入库', manual: '手动' }[r.source]}` : hint}</Typography.Text>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{r ? `v${r.version} · ${{ draft: '草稿', ingest: '入库', manual: '手动' }[r.source]}` : hint}</Typography.Text>
     </div>
   )
   return (
@@ -69,7 +69,7 @@ function EvolutionTriple({ history }: { history: QualityScoreRow[] }) {
       {node('入库分', ingest, '尚未入库评分', 'triple-ingest')}
       <ArrowRightOutlined style={{ color: 'var(--ant-color-text-quaternary, #ccc)' }} />
       {node('当前分', current, '生成报告后呈现', 'triple-current')}
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 180 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 180 }}>
         三点=草稿（生成稿入库前）→ 入库（保存/合并动线自动评）→ 当前（最近一次评估）；存量资产与手写/导入路径无草稿分为预期降级。
       </Typography.Text>
     </div>
@@ -107,7 +107,7 @@ function BenchCompareView({ runs }: { runs: CqBenchmarkRun[] }) {
   return (
     <div data-testid="cq-bench-compare" style={{ margin: '4px 0 8px' }}>
       <Space size={8} wrap style={{ marginBottom: 4 }}>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>版本对比：</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>版本对比：</Typography.Text>
         <Select size="small" style={{ minWidth: 220 }} value={aId} onChange={setA} data-testid="bench-compare-a"
           options={sorted.map((r) => ({ value: keyOf(r), label: `A：${label(r)}` }))} />
         <Select size="small" style={{ minWidth: 220 }} value={bId} onChange={setB} data-testid="bench-compare-b"
@@ -511,7 +511,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
       title: '样例',
       dataIndex: 'samples',
       ellipsis: true,
-      render: (v: string[]) => <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{(v ?? []).slice(0, 3).join('；')}</Typography.Text>,
+      render: (v: string[]) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{(v ?? []).slice(0, 3).join('；')}</Typography.Text>,
     },
     {
       title: '修复',
@@ -554,18 +554,18 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
       <Card size="small" className="work-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <Space size={6}>
-            <SafetyOutlined style={{ color: 'var(--c-brand)' }} />
+            <SafetyOutlined style={{ color: 'var(--oa-accent)' }} />
             <Typography.Text strong>strict 门禁</Typography.Text>
             <Switch checked={config?.strict ?? false} onChange={flipStrict} disabled={!config} />
           </Space>
           <Space size={6}>
-            <ThunderboltOutlined style={{ color: 'var(--c-brand)' }} />
+            <ThunderboltOutlined style={{ color: 'var(--oa-accent)' }} />
             <Tooltip title="REQ-255②：开启后质量检查附跑 OWL 2 RL 推理一致性（owlrl；优先 original 形态），命中以错误级检查项 reasoning_owlrl 并入报告。默认关。">
               <Typography.Text strong>推理检查</Typography.Text>
             </Tooltip>
             <Switch checked={config?.reasoning_check ?? false} onChange={flipReasoning} disabled={!config} data-testid="reasoning-switch" />
           </Space>
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 240 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 240 }}>
             开启后，保存 Spec / 导入合并时若质量检查存在错误级命中将被拦截（400 + 明细）；默认宽松（仅本卡告警不阻断）。检查项清单见 qualitygate（REQ-171，11 项数据驱动）。
           </Typography.Text>
           <Button size="small" icon={<ReloadOutlined />} loading={running} onClick={() => run(config?.strict ?? false, config?.reasoning_check ?? false)}>
@@ -583,7 +583,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
             description={
               <>
                 <p>尚未生成质量报告。</p>
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
+                <p style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
                   点上方「生成质量报告」运行 qualitygate（11 检查项：孤立概念 / 缺失定义 / 层级循环 / 命名风格 / 悬空引用 / 重复命名等）。
                 </p>
               </>
@@ -597,13 +597,13 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
               {/* REQ-240③/M66：能力雷达五维图（三维分+stats 派生两维；SVG 自绘零依赖） */}
               <div style={{ textAlign: 'center', flexShrink: 0 }} data-testid="quality-radar-card">
                 <QualityRadar dims={radarDimsOf(report.score, report.stats)} size={186} />
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>能力雷达（五维）</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>能力雷达（五维）</Typography.Text>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <Typography.Title level={2} style={{ margin: 0, color: report.score.overall >= 90 ? 'var(--c-ok)' : report.score.overall >= 70 ? 'var(--c-warn)' : 'var(--c-err)' }}>
+                <Typography.Title level={2} style={{ margin: 0, color: report.score.overall >= 90 ? 'var(--oa-ok)' : report.score.overall >= 70 ? 'var(--oa-warn)' : 'var(--oa-danger)' }}>
                   {report.score.overall.toFixed(1)}
                 </Typography.Title>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>综合质量分</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>综合质量分</Typography.Text>
               </div>
               {(
                 [
@@ -613,12 +613,12 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                 ] as [string, number][]
               ).map(([name, v]) => (
                 <div key={name} style={{ minWidth: 160, flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--fs-caption)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--oa-fs-caption)' }}>
                     <span>{name}</span>
                     <Typography.Text type="secondary">{v.toFixed(0)}</Typography.Text>
                   </div>
-                  <div style={{ height: 6, borderRadius: 3, background: 'var(--c-hover-soft)', marginTop: 4 }}>
-                    <div style={{ width: `${v}%`, height: '100%', borderRadius: 3, background: v >= 90 ? 'var(--c-ok)' : v >= 70 ? 'var(--c-warn)' : 'var(--c-err)' }} />
+                  <div style={{ height: 6, borderRadius: 3, background: 'var(--oa-bg-hover)', marginTop: 4 }}>
+                    <div style={{ width: `${v}%`, height: '100%', borderRadius: 3, background: v >= 90 ? 'var(--oa-ok)' : v >= 70 ? 'var(--oa-warn)' : 'var(--oa-danger)' }} />
                   </div>
                 </div>
               ))}
@@ -626,18 +626,18 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                 {/* REQ-490：统计 Tag 灰字化——仅错误/告警留色（门禁通过为正常态灰字） */}
                 {report.error_count > 0 && <Tag color="red" style={{ margin: 0 }}>错误 {report.error_count}</Tag>}
                 {report.warning_count > 0 && <Tag color="orange" style={{ margin: 0 }}>告警 {report.warning_count}</Tag>}
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>提示 {report.info_count}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>提示 {report.info_count}</Typography.Text>
                 {report.pass ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>门禁通过</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>门禁通过</Typography.Text>
                 ) : (
                   <Tag color="red" style={{ margin: 0 }}>存在错误级命中</Tag>
                 )}
                 {cqPassRate && (
                   <Tooltip title="CQ 验收通过率（REQ-255①）：SPARQL 查询有结果=通过；人工确认模板后经运行方案执行">
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }} data-testid="cq-pass-tag"><CheckCircleOutlined /> CQ 验收 {cqPassRate}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid="cq-pass-tag"><CheckCircleOutlined /> CQ 验收 {cqPassRate}</Typography.Text>
                   </Tooltip>
                 )}
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                   规模：{report.stats.concepts} 概念 / {report.stats.relations} 关系 / {report.stats.instances} 实例{reportAt ? ` · ${reportAt.slice(0, 19).replace('T', ' ')}` : ''}
                 </Typography.Text>
               </Space>
@@ -657,9 +657,9 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
           {/* REQ-255①（60 号 H2）：CQ→SPARQL 验收闭环——LLM 翻译→人工确认模板→运行方案执行→通过率 */}
           <Card size="small" className="work-card" data-testid="cq-verify-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: cqItems ? 10 : 0 }}>
-              <CheckCircleOutlined style={{ color: 'var(--c-brand)' }} />
+              <CheckCircleOutlined style={{ color: 'var(--oa-accent)' }} />
               <Typography.Text strong>CQ 验收（SPARQL）</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 220 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 220 }}>
                 能力问题逐条翻译为只读 SELECT（LLM 辅助+人工确认模板），经运行方案引擎执行：有结果=通过。
               </Typography.Text>
               <Select
@@ -687,12 +687,12 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {cqItems.map((it, i) => (
                   <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                    <Typography.Text style={{ fontSize: 'var(--fs-caption)', width: 260, flexShrink: 0 }}>{it.cq}</Typography.Text>
+                    <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', width: 260, flexShrink: 0 }}>{it.cq}</Typography.Text>
                     <Input.TextArea
                       size="small"
                       value={it.sparql}
                       rows={2}
-                      style={{ fontFamily: 'monospace', fontSize: 'var(--fs-caption)', flex: 1 }}
+                      style={{ fontFamily: 'monospace', fontSize: 'var(--oa-fs-caption)', flex: 1 }}
                       onChange={(e) =>
                         setCqItems((cur) => (cur ? cur.map((x, j) => (j === i ? { ...x, sparql: e.target.value } : x)) : cur))
                       }
@@ -712,9 +712,9 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
           {/* REQ-274 快筛 + REQ-342/OC-2 覆盖测试站（双轨并轨+报告持久化+三级覆盖——CQ 升级为回归基准） */}
           <Card size="small" className="work-card" data-testid="cq-coverage-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              <AlertOutlined style={{ color: 'var(--c-brand)' }} />
+              <AlertOutlined style={{ color: 'var(--oa-accent)' }} />
               <Typography.Text strong>覆盖测试站（快筛+SPARQL 精判双轨）</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 220 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 220 }}>
                 {covCQs.length === 0
                   ? '本体 spec.CQ 为空：请先在构建会话中「抽取 CQ」并确认（生成草稿时回写；会话内也可直接对草稿「覆盖测试」），再回来测试。'
                   : '①快筛：本体口语化后逐条 CQ 独立判定（每条单独调用防泄漏，对「可推断不显式」偏乐观）；②精判：存疑项自动翻译 SPARQL 并对运行方案执行（有结果=通过）；双轨结果统一入报告并落 artifact——本体变更后（版本超前）报告过期提示重跑（回归基准）。'}
@@ -730,21 +730,21 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
               </Popconfirm>
             </div>
             {lastReport?.summary && (
-              <div style={{ marginBottom: 8, fontSize: 'var(--fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }} data-testid="cq-report-last">
+              <div style={{ marginBottom: 8, fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }} data-testid="cq-report-last">
                 上次报告：{(lastReport.created_at ?? '').slice(0, 19).replace('T', ' ') || '—'} · 通过 {lastReport.summary.passed}/{lastReport.summary.total}
                 （{Math.round((lastReport.summary.pass_rate ?? 0) * 100)}%）
                 {covStale ? (
-                  <Tag color="orange" style={{ marginInlineStart: 8, fontSize: 'var(--fs-caption)' }} data-testid="cq-report-stale">
+                  <Tag color="orange" style={{ marginInlineStart: 8, fontSize: 'var(--oa-fs-caption)' }} data-testid="cq-report-stale">
                     报告过期——本体已变更至 v{ontoVersion}（报告基于 v{lastReport.base_version}），建议重跑
                   </Tag>
                 ) : (
-                  <Tag style={{ marginInlineStart: 8, fontSize: 'var(--fs-caption)' }}>基于 v{lastReport.base_version}</Tag>
+                  <Tag style={{ marginInlineStart: 8, fontSize: 'var(--oa-fs-caption)' }}>基于 v{lastReport.base_version}</Tag>
                 )}
               </div>
             )}
             {covProgress && (
               <div style={{ marginBottom: 8 }}>
-                <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{covProgress}</Typography.Text>
+                <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{covProgress}</Typography.Text>
               </div>
             )}
             {covErr && <Alert type="error" showIcon style={{ marginBottom: 8 }} title={covErr} />}
@@ -758,7 +758,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                   </Button>
                 </Space>
                 {trackNote && (
-                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--fs-caption)', marginBottom: 8 }} data-testid="dual-track-note">{trackNote}</Typography.Paragraph>
+                  <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }} data-testid="dual-track-note">{trackNote}</Typography.Paragraph>
                 )}
                 <Table
                   size="small"
@@ -785,7 +785,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                       width: 110,
                       render: (_: unknown, v: OntoChatCQVerdict) => {
                         const t = sparqlTrack?.find((x) => x.cq === v.cq)
-                        if (!t) return <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>未精判</Typography.Text>
+                        if (!t) return <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未精判</Typography.Text>
                         if (t.err) return <Tag color="orange">错误</Tag>
                         return t.ok ? <Tag color="green" icon={<CheckCircleOutlined />}>通过 {t.rows} 行</Tag> : <Tag color="red" icon={<CloseCircleOutlined />}>无结果</Tag>
                       },
@@ -801,9 +801,9 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
           {benchDatasets.length > 0 && (
             <Card size="small" className="work-card" data-testid="cq-bench-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-                <SafetyOutlined style={{ color: 'var(--c-brand)' }} />
+                <SafetyOutlined style={{ color: 'var(--oa-accent)' }} />
                 <Typography.Text strong>CQ 基准集测我</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', flex: 1, minWidth: 220 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1, minWidth: 220 }}>
                   选一份基准集（按源种子域编写），对本本体逐条翻译评测：翻译成功率/白名单通过率/gold 对齐率——域外本体 gold 对齐率低为预期负信号。报告历史随版本留存可比。
                 </Typography.Text>
                 <Select
@@ -821,7 +821,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
               </div>
               {benchProgress && (
                 <div style={{ marginBottom: 8 }}>
-                  <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>{benchProgress}</Typography.Text>
+                  <Spin size="small" /> <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{benchProgress}</Typography.Text>
                 </div>
               )}
               {benchErr && <Alert type="error" showIcon style={{ marginBottom: 8 }} title={benchErr} onClose={() => setBenchErr(null)} />}
@@ -834,7 +834,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                   pagination={{ pageSize: 10, hideOnSinglePage: true }}
                   data-testid="cq-bench-report"
                   columns={[
-                    { title: '时间', dataIndex: 'ts', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{v.slice(0, 19).replace('T', ' ')}</Typography.Text> },
+                    { title: '时间', dataIndex: 'ts', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{v.slice(0, 19).replace('T', ' ')}</Typography.Text> },
                     { title: '基准集', dataIndex: 'dataset', width: 100 },
                     { title: '本体版本', dataIndex: 'version', width: 80, render: (v: number) => <Tag style={{ margin: 0 }}>v{v}</Tag> },
                     { title: '翻译', width: 70, render: (_: unknown, r: CqBenchmarkRun) => `${r.translated}/${r.total}` },
@@ -845,7 +845,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                         <span>
                           gold 对齐
                           <Tooltip title="gold 对齐 = 查询引用了基准 CQ 答案依赖的概念/关系 URN，非答案内容比对；答案级评估随 REQ-346 Judge 共契落地。跨域本体该率低是预期信号（基准集按种子域编写，域外本体不覆盖该域=合理的负信号，非缺陷）。">
-                            <QuestionCircleOutlined style={{ marginLeft: 4, color: 'var(--c-ink-3)' }} data-testid="gold-align-hint" />
+                            <QuestionCircleOutlined style={{ marginLeft: 4, color: 'var(--oa-fg-3)' }} data-testid="gold-align-hint" />
                           </Tooltip>
                         </span>
                       ),
@@ -861,7 +861,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                     expandedRowRender: (r: CqBenchmarkRun) => (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {r.signals.filter((x) => !x.gold_aligned || x.error).map((x) => (
-                          <Typography.Text key={x.id} type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                          <Typography.Text key={x.id} type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                             {x.cq} — {x.error || `翻译=${x.translated} 白名单=${x.whitelist_ok} gold 对齐=${x.gold_aligned}`}
                           </Typography.Text>
                         ))}
@@ -889,7 +889,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                       <Space size={8}>
                         <Tag color={SEV_META[sev]?.color} style={{ margin: 0 }}>{SEV_META[sev]?.text}</Tag>
                         <Typography.Text strong>{items.length} 项检查命中</Typography.Text>
-                        {sev === 'error' && <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>（strict 开启时阻断入库）</Typography.Text>}
+                        {sev === 'error' && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>（strict 开启时阻断入库）</Typography.Text>}
                       </Space>
                     ),
                     children: (
@@ -902,8 +902,8 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                         expandable={{
                           rowExpandable: (r) => !!remediations[r.check_id],
                           expandedRowRender: (r) => (
-                            <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>
-                              <SafetyOutlined style={{ color: 'var(--c-brand)', marginInlineEnd: 6 }} />
+                            <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>
+                              <SafetyOutlined style={{ color: 'var(--oa-accent)', marginInlineEnd: 6 }} />
                               怎么改：{remediations[r.check_id]}
                             </Typography.Text>
                           ),
@@ -930,7 +930,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                     <Space size={8}>
                       <HistoryOutlined />
                       <Typography.Text strong>评估历史（{history.length} 次）</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>报告全文仅存最新一份 artifact，此处为历次评分记录</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>报告全文仅存最新一份 artifact，此处为历次评分记录</Typography.Text>
                     </Space>
                   ),
                   children: (
@@ -941,7 +941,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                       pagination={{ pageSize: 10, hideOnSinglePage: true }}
                       data-testid="quality-history-table"
                       columns={[
-                        { title: '时间', dataIndex: 'created_at', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{v.slice(0, 19).replace('T', ' ')}</Typography.Text> },
+                        { title: '时间', dataIndex: 'created_at', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{v.slice(0, 19).replace('T', ' ')}</Typography.Text> },
                         { title: '版本', dataIndex: 'version', width: 60, render: (v: number) => <Tag style={{ margin: 0 }}>v{v}</Tag> },
                         { title: '来源', dataIndex: 'source', width: 70, render: (v: string) => <Tag color={{ draft: 'orange', ingest: 'geekblue', manual: 'green' }[v] ?? 'default'} style={{ margin: 0 }}>{({ draft: '草稿', ingest: '入库', manual: '手动' } as Record<string, string>)[v] ?? v}</Tag> },
                         { title: '综合分', dataIndex: 'overall', width: 80, render: (v: number) => <b>{v.toFixed(1)}</b> },
@@ -969,7 +969,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                     <Space size={8}>
                       <ThunderboltOutlined />
                       <Typography.Text strong>消费贡献（被智能体消费 {contribution.total_hits} 次）</Typography.Text>
-                      <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         onto_* 工具命中统计；最近 {contribution.last_hit_at?.slice(0, 16).replace('T', ' ') ?? '—'}
                       </Typography.Text>
                     </Space>
@@ -988,7 +988,7 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
                       </Space>
                       {(contribution.top_targets?.length ?? 0) > 0 && (
                         <>
-                          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>被引用概念/实例 TopN（按成功命中计）：</Typography.Text>
+                          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>被引用概念/实例 TopN（按成功命中计）：</Typography.Text>
                           <div style={{ marginTop: 4 }}>
                             {contribution.top_targets!.map((t) => (
                               <Tag key={t.target} style={{ margin: '2px 6px 2px 0' }}>{t.target} <b>×{t.count}</b></Tag>
@@ -1009,11 +1009,11 @@ export default function QualityCardPane({ ontologyId, onReport, onGoGraphEdit }:
       {/* REQ-376③：「spec 外比例」一等指标常驻；REQ-490：Alert 降盒——占比高时警示色一行文，否则灰字一行 */}
       {recon && recon.triples_in > 0 && (
         recon.remainder / recon.triples_in > 0.3 ? (
-          <Typography.Text type="warning" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }} data-testid="spec-external-ratio">
+          <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }} data-testid="spec-external-ratio">
             spec 外比例 {Math.round((recon.remainder / recon.triples_in) * 1000) / 10}%（{recon.remainder}/{recon.triples_in} 三元组在余量账本）——质量门禁/进化补丁/overlay 编辑仅作用于 spec 内形态；建议在源系统补具名结构声明后重新导入。
           </Typography.Text>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }} data-testid="spec-external-ratio">
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }} data-testid="spec-external-ratio">
             spec 外比例 {Math.round((recon.remainder / recon.triples_in) * 1000) / 10}%（{recon.remainder}/{recon.triples_in} 三元组在余量账本）——质量门禁/进化补丁/overlay 编辑仅作用于 spec 内形态。
           </Typography.Text>
         )

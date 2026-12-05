@@ -26,9 +26,9 @@ interface GraphResp {
 /** 掌握度着色（与 QuizPane 掌握度 Tag 同阈值） */
 export function masteryColor(m: { covered: boolean; score: number }): string {
   if (!m.covered) return '#b9bfd2' // 未考察=灰
-  if (m.score >= 0.8) return 'var(--c-ok)'
-  if (m.score >= 0.5) return 'var(--c-warn)'
-  return 'var(--c-err)'
+  if (m.score >= 0.8) return 'var(--oa-ok)'
+  if (m.score >= 0.5) return 'var(--oa-warn)'
+  return 'var(--oa-danger)'
 }
 
 interface MasteryData extends Record<string, unknown> {
@@ -134,12 +134,12 @@ function MasteryGraphInner({ ontoId, refreshKey }: { ontoId: string; refreshKey:
   const { nodes, edges } = useMemo(() => (resp.data ? layout(resp.data) : { nodes: [], edges: [] }), [resp.data])
 
   if (resp.loading) return <Spin size="small" />
-  if (resp.error) return <Typography.Text type="secondary" style={{ fontSize: 'var(--fs-caption)' }}>掌握度子图加载失败：{resp.error}</Typography.Text>
+  if (resp.error) return <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>掌握度子图加载失败：{resp.error}</Typography.Text>
   if (!resp.data || resp.data.nodes.length === 0)
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="该本体无概念，无法生成掌握度子图" />
 
   return (
-    <div style={{ height: 300, border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }} data-testid="mastery-graph">
+    <div style={{ height: 300, border: '1px solid var(--oa-line)', borderRadius: 8, overflow: 'hidden' }} data-testid="mastery-graph">
       <ReactFlow
         key={nodes.map((n) => n.id).join('|')}
         nodes={nodes}
@@ -153,7 +153,7 @@ function MasteryGraphInner({ ontoId, refreshKey }: { ontoId: string; refreshKey:
         proOptions={{ hideAttribution: true }}
         className="onto-flow"
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="var(--c-line-strong)" />
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="var(--oa-line-strong)" />
         <Controls showInteractive={false} position="bottom-left" />
       </ReactFlow>
     </div>

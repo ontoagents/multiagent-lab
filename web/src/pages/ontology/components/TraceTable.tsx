@@ -54,9 +54,9 @@ export default function TraceTable({ profiles }: { profiles: RuntimeProfile[] })
 
   const columns: ColumnsType<TraceEntry> = [
     { title: '时间', dataIndex: 'ts', width: 170 },
-    { title: '工具', dataIndex: 'tool', width: 150, render: (v) => <Typography.Text code style={{ fontSize: 'var(--fs-caption)' }}>{String(v)}</Typography.Text> },
+    { title: '工具', dataIndex: 'tool', width: 150, render: (v) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{String(v)}</Typography.Text> },
     // REQ-333：NL2SPARQL 翻译对照（自然语言原问题；手写查询/工具链路径为空不占位）
-    { title: '自然语言', dataIndex: 'nl', width: 220, ellipsis: true, render: (v: string) => (v ? <Typography.Text style={{ fontSize: 'var(--fs-caption)' }}>{v}</Typography.Text> : null) },
+    { title: '自然语言', dataIndex: 'nl', width: 220, ellipsis: true, render: (v: string) => (v ? <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> : null) },
     { title: '本体', dataIndex: 'ontology_id', width: 160, ellipsis: true },
     { title: '耗时', dataIndex: 'took_ms', width: 90, render: (v) => `${v} ms` },
     { title: '结果数', dataIndex: 'result_count', width: 80 },
@@ -67,7 +67,7 @@ export default function TraceTable({ profiles }: { profiles: RuntimeProfile[] })
       render: (v: boolean) =>
         // REQ-490：状态列灰字化——成功为正常态灰字，失败留红
         v ? (
-          <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--fs-caption)' }}>成功</Typography.Text>
+          <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>成功</Typography.Text>
         ) : (
           <Tag color="red" style={{ margin: 0 }}>
             失败
@@ -81,7 +81,7 @@ export default function TraceTable({ profiles }: { profiles: RuntimeProfile[] })
       render: (v?: string) =>
         v ? (
           <Tooltip title={v}>
-            <Typography.Text type="danger" style={{ fontSize: 'var(--fs-caption)' }}>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               {v}
             </Typography.Text>
           </Tooltip>
