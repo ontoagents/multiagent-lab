@@ -63,6 +63,8 @@ func TestRegistryREQReferences(t *testing.T) {
 	for _, src := range []string{
 		"docs/18_REQ编号注册表.md",
 		"docs/18A_REQ归档册.md", // REQ-499 拆册：完结注册行归档册与 18 号同为位号事实源
+		// 2026-12-05 治理轮切仓（纪律 10）：归档卷与主档同为位号事实源（冷档行引用校验同权）
+		"docs/research/99_账本归档/18A_归档册_卷1.md",
 		"docs/01_智能体_需求文档_PRD.md",
 		"docs/03_本体_需求文档.md",
 		"docs/11_知识库_需求文档.md", // KB 域 REQ 行（REQ-102/241 等在册处）
@@ -241,7 +243,9 @@ func TestAgentsWindowEntryBudget(t *testing.T) {
 // 本档是「待开发什么」的唯一查询单点（替代全库 📋 语义扫描——首次盘点实测 15 分钟/4M tokens）。
 func TestReqIndexOpenSet(t *testing.T) {
 	idx := readRepo(t, "docs/19_REQ状态索引.md")
-	reg := readRepo(t, "docs/18_REQ编号注册表.md") + readRepo(t, "docs/18A_REQ归档册.md") // REQ-499 拆册两册同权
+	// REQ-499 拆册两册同权；2026-12-05 切仓后归档卷同权（冷档行引用校验不落空）
+	reg := readRepo(t, "docs/18_REQ编号注册表.md") + readRepo(t, "docs/18A_REQ归档册.md") +
+		readRepo(t, "docs/research/99_账本归档/18A_归档册_卷1.md")
 	valid := map[string]bool{"📋": true, "🚧": true, "🔁": true, "🧊": true}
 	reReq := regexp.MustCompile(`REQ-\d+`)
 	rows := 0
