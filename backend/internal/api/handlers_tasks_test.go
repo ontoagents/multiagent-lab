@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ontoagents/ontoagents/backend/internal/fsutil"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 )
 
@@ -257,7 +258,7 @@ func TestTaskAPI(t *testing.T) {
 	taskID, _ := obj(got)["id"].(string)
 	if obj(got)["status"] != "todo" || obj(got)["assignee_type"] != "agent" || obj(got)["assignee_id"] != agent.ID ||
 		obj(got)["confirm_mode"] != "manual" || obj(got)["conversation_id"] != "" || obj(got)["wake_count"] != float64(0) ||
-		len(obj(got)["acceptance"].([]any)) != 1 || obj(got)["work_dir"] != "D:/work" {
+		len(obj(got)["acceptance"].([]any)) != 1 || obj(got)["work_dir"] != fsutil.NormalizeDir("D:/work") { // REQ-637：入库前归一化
 		t.Fatalf("建任务往返失真: %v", got)
 	}
 	if code, _, _ := do("POST", "/api/tasks", map[string]any{"engineering_id": eng.ID, "title": "团队任务",

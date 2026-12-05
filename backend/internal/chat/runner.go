@@ -46,6 +46,10 @@ type Service struct {
 	// Community KB-5③（M35）：全局问答社区摘要上下文源（kg.Summarizer 实现；kg 已依赖 chat，接口反转）。
 	// graphrag 库本地检索全空时兜底注入社区摘要上下文（nil=未接入，行为与历史一致）。
 	Community CommunitySource
+	// RunObservers REQ-637-6740/M445：运行生命周期观察钩子（nil/空=零行为变化）。任务状态联动挂
+	// 核心运行路径的接入点——分发在 emitAndRecord（生命周期事件唯一汇集处），见 runobserver.go。
+	// 构造期一次登记、运行期只读。
+	RunObservers []RunObserver
 
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc // conversationID -> cancel
@@ -670,7 +674,8 @@ func (s *Service) runFinalize(ctx context.Context, rc *runConsumer, conv *store.
 				if conv.ProjectID != nil {
 					pid = *conv.ProjectID
 				}
-				dir = a.resolveWorkRoot(assembleScope{ProjectID: pid}, agent)
+				// REQ-637-6740：任务会话在任务工作目录内验证（与装配期文件工具安全根同源）。
+				dir = a.resolveWorkRoot(assembleScope{ProjectID: pid, TaskWorkDir: a.TaskWorkDirOf(conv)}, agent)
 			}
 			if out, verr := RunVerification(ctx, agent.VerifyCommand, dir); verr != nil {
 				// REQ-224/M52（51 号 W1）：verify 升独立事件（失败；run.warning/run.finished reason 兼容保留）
@@ -2009,6 +2014,10 @@ func (s *Service) emitAndRecord(_ context.Context, conv *store.Conversation, run
 	re := &store.RunEvent{ConversationID: conv.ID, RunID: runID, Type: ev.Type, Data: string(ev.Data), SchemaVersion: store.EventSchemaVersion}
 	if _, err := s.Store.InsertEvent(re); err != nil {
 		log.Printf("[chat] record run event: %v", err)
+	}
+	// REQ-637-6740：生命周期事件分发到观察器（事件先落库——时间线上 run 事件先于任务状态记录）
+	if len(s.RunObservers) > 0 {
+		s.dispatchLifecycle(conv, runID, ev)
 	}
 }
 

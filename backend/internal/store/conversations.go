@@ -62,7 +62,7 @@ func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error
 const convCols = `id,scope,agent_id,project_id,engineering_id,title,kb_id,enable_kb,runtime_profile_id,ontology_enabled,top_k,min_score,created_at,updated_at,enable_skills,interrupt_state,pause_state,tool_approval,context_state,todo_json,model_conn_id,companion_ontology_id,context_mode,runtime_profile_ids`
 
 // convSelectCols 读取列序=convCols+task_id（REQ-636-0ed0/M444-0ed0：INSERT 链不碰 task_id——
-// 会话绑定任务只经 SetConversationTask 写入，建会话载荷无法伪造绑定）。
+// 会话绑定任务只经 BindTaskConversation 写入，建会话载荷无法伪造绑定）。
 const convSelectCols = convCols + `,task_id`
 
 // idsJSON 多选序列化（nil=nil 不覆盖/清空语义交由调用方；非 nil 编码 JSON 字符串——含空数组 '[]'=显式清空）。
@@ -80,6 +80,10 @@ type ConversationFilter struct {
 	AgentID       string
 	ProjectID     string
 	EngineeringID string // REQ-548/M355：工程归属过滤（工程树按归属列会话）
+	// ExcludeTaskBound REQ-637-6740/D11：剔除智能体任务会话（scope=agent 且 task_id 非空）——任务会话
+	// 在智能体页隐藏，由任务详情「展开过程」承载（同一会话两处列表同现是 121 号 E7 的旧混淆）。
+	// 仅会话列表端点置位；全量导出等存档面不剔除。团队任务会话（项目会话）照常显示。
+	ExcludeTaskBound bool
 }
 
 // ListConversations 按过滤条件列出对话。
@@ -101,6 +105,9 @@ func (s *Store) ListConversations(f ConversationFilter) ([]*Conversation, error)
 	if f.EngineeringID != "" {
 		q += ` AND engineering_id = ?`
 		args = append(args, f.EngineeringID)
+	}
+	if f.ExcludeTaskBound {
+		q += ` AND NOT (scope = 'agent' AND task_id IS NOT NULL)`
 	}
 	q += ` ORDER BY updated_at DESC, id`
 	rows, err := s.DB.Query(q, args...)
@@ -264,7 +271,22 @@ func (s *Store) UpdateConversation(c *Conversation) (*Conversation, error) {
 	return s.GetConversation(c.ID)
 }
 
-// DeleteConversation 删除对话（级联消息与事件）。
+// SetConversationAgent 改绑智能体会话的智能体（REQ-637-6740/M445-6740：待开始任务改负责人，已绑定的
+// 执行会话随之改绑——后续运行由新负责人接续同一上下文）。仅作用于 scope=agent 的会话。
+func (s *Store) SetConversationAgent(id, agentID string) error {
+	cur, err := s.GetConversation(id)
+	if err != nil {
+		return err
+	}
+	if cur.Scope != "agent" {
+		return &HTTPError{Status: 400, Msg: "conversation is not bound to an agent scope"}
+	}
+	_, err = s.DB.Exec(`UPDATE conversation SET agent_id=?,updated_at=? WHERE id=?`, agentID, now(), id)
+	return err
+}
+
+// DeleteConversation 删除对话（级联消息与事件）。绑定任务的会话被删：任务侧 conversation_id 同步清空
+// （REQ-637-6740——不留悬空指针；任务下次启动重建会话，历史随会话删除）。
 func (s *Store) DeleteConversation(id string) error {
 	res, err := s.DB.Exec(`DELETE FROM conversation WHERE id = ?`, id)
 	if err != nil {
@@ -272,6 +294,9 @@ func (s *Store) DeleteConversation(id string) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if _, err := s.DB.Exec(`UPDATE task SET conversation_id='' WHERE conversation_id=?`, id); err != nil {
+		return err
 	}
 	return nil
 }

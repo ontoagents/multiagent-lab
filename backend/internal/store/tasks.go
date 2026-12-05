@@ -356,7 +356,50 @@ func (s *Store) CountUnfinishedTasks(engineeringID string) (int, error) {
 	return n, err
 }
 
-// CreateTaskComment 添加评论（触发运行的语义随 REQ-637；此处只落评论行）。
+// BindTaskConversation 绑定任务执行会话（REQ-637-6740/M445-6740，124 号 §4.3 D2：任务与执行会话一对一，
+// 之后的运行——打回、追问、自动回喂——全部复用它）。反向指针 conversation.task_id（运行联动与列表
+// 过滤的依据）与 task.conversation_id 同事务写入。仅首次绑定生效：任务已有绑定会话则不改
+// bound=false（并发「启动」各自建会话时后者落空，由调用方收尾），返回最新任务。
+func (s *Store) BindTaskConversation(taskID, convID string) (t *Task, bound bool, err error) {
+	cur, err := s.GetTask(taskID)
+	if err != nil {
+		return nil, false, err
+	}
+	if cur.ConversationID != "" {
+		return cur, false, nil
+	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, false, err
+	}
+	// 条件更新：并发启动以「先绑上者为准」
+	res, err := tx.Exec(`UPDATE task SET conversation_id=?, updated_at=? WHERE id=? AND conversation_id=''`, convID, now(), taskID)
+	if err != nil {
+		tx.Rollback()
+		return nil, false, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		tx.Rollback()
+		latest, gerr := s.GetTask(taskID)
+		return latest, false, gerr
+	}
+	cres, err := tx.Exec(`UPDATE conversation SET task_id=? WHERE id=?`, taskID, convID)
+	if err != nil {
+		tx.Rollback()
+		return nil, false, err
+	}
+	if n, _ := cres.RowsAffected(); n == 0 { // 会话不存在：不留悬空的 conversation_id
+		tx.Rollback()
+		return nil, false, ErrNotFound
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, false, err
+	}
+	updated, err := s.GetTask(taskID)
+	return updated, true, err
+}
+
+// CreateTaskComment 添加评论并落评论行。runID=该评论触发的那次运行（未触发=空）。
 func (s *Store) CreateTaskComment(taskID, content, runID string) (*TaskComment, error) {
 	if strings.TrimSpace(content) == "" {
 		return nil, &HTTPError{Status: 400, Msg: "content required"}
@@ -538,6 +581,24 @@ func waitKindOf(w string) string {
 	return WaitQuestion
 }
 
+// WaitKindOfRunInterrupt 运行挂起子类（chat 包 interruptState.Kind：ask_human / approval / conflict）
+// → 任务等待子类。REQ-637-6740/M445-6740：run.finished(interrupted) 的细分依据。
+func WaitKindOfRunInterrupt(kind string) string {
+	switch kind {
+	case "approval":
+		return WaitApproval
+	case "conflict":
+		return WaitDecision
+	}
+	return WaitQuestion
+}
+
+// 状态记录的行为者。
+const (
+	ActorUser   = "user"
+	ActorSystem = "system"
+)
+
 // ApplyTaskEvent 按转移表推进任务状态并落状态记录——任务状态唯一写路径。applied=false=事件未构成转移
 // （或状态已被并发事件改走，返回当前最新任务）。转移与状态记录同事务提交。
 func (s *Store) ApplyTaskEvent(taskID string, ev TaskEvent, actor, runID string) (t *Task, applied bool, err error) {
@@ -549,6 +610,12 @@ func (s *Store) ApplyTaskEvent(taskID string, ev TaskEvent, actor, runID string)
 	if !ok {
 		return cur, false, nil
 	}
+	return s.commitTaskTransition(cur, next, kind, reason, actor, runID)
+}
+
+// commitTaskTransition 一次状态转移落库：任务行条件更新＋状态记录同事务。条件带读到的状态
+// （乐观锁基线）——并发事件先改了状态则本次不覆盖，返回当前最新任务。
+func (s *Store) commitTaskTransition(cur *Task, next, kind, reason, actor, runID string) (t *Task, applied bool, err error) {
 	ts := now()
 	doneAt, cancelledAt := any(cur.DoneAt), any(cur.CancelledAt)
 	if next == TaskDone {
@@ -560,26 +627,45 @@ func (s *Store) ApplyTaskEvent(taskID string, ev TaskEvent, actor, runID string)
 	if err != nil {
 		return nil, false, err
 	}
-	// 条件更新按读到的状态把关（乐观锁基线）：并发事件先改了状态则本次不覆盖
 	res, err := tx.Exec(`UPDATE task SET status=?, waiting_kind=?, done_at=?, cancelled_at=?, updated_at=? WHERE id=? AND status=?`,
-		next, kind, doneAt, cancelledAt, ts, taskID, cur.Status)
+		next, kind, doneAt, cancelledAt, ts, cur.ID, cur.Status)
 	if err != nil {
 		tx.Rollback()
 		return nil, false, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		tx.Rollback()
-		latest, gerr := s.GetTask(taskID)
+		latest, gerr := s.GetTask(cur.ID)
 		return latest, false, gerr
 	}
 	if _, err := tx.Exec(`INSERT INTO task_status_log (id, task_id, from_status, to_status, waiting_kind, reason, run_id, actor, created_at)
- VALUES (?,?,?,?,?,?,?,?,?)`, NewID(), taskID, cur.Status, next, kind, reason, runID, actor, ts); err != nil {
+ VALUES (?,?,?,?,?,?,?,?,?)`, NewID(), cur.ID, cur.Status, next, kind, reason, runID, actor, ts); err != nil {
 		tx.Rollback()
 		return nil, false, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, false, err
 	}
-	updated, err := s.GetTask(taskID)
+	updated, err := s.GetTask(cur.ID)
 	return updated, true, err
+}
+
+// ReconcileInterruptedTaskRuns 启动对账（REQ-637-6740/M445-6740）：进程重启会掐断进行中的运行，收不到
+// 终态事件——状态为进行中的任务回「待开始」，状态记录原因 service_restart（行为者 system）。
+// 须在服务开始接受运行**之前**调用（启动时没有活跃运行是本对账成立的前提；进行中的后台委派同样已被
+// MarkOrphanDelegates 标 stopped，等委派的任务一并回退）。返回回退的任务数。
+func (s *Store) ReconcileInterruptedTaskRuns() (int, error) {
+	tasks, err := s.ListTasks(TaskFilter{Status: TaskInProgress, TopLevel: false})
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, t := range tasks {
+		if _, applied, err := s.commitTaskTransition(t, TaskTodo, "", "service_restart", ActorSystem, ""); err != nil {
+			return n, err
+		} else if applied {
+			n++
+		}
+	}
+	return n, nil
 }

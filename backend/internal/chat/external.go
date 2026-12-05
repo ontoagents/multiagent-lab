@@ -121,7 +121,8 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 		if conv.ProjectID != nil {
 			pid = *conv.ProjectID
 		}
-		if root := s.Assembler.resolveWorkRoot(assembleScope{ProjectID: pid}, agent); root != "" {
+		// REQ-637-6740：任务会话的任务工作目录居首（TaskWorkDirOf 自带非任务短路），项目目录次之。
+		if root := s.Assembler.resolveWorkRoot(assembleScope{ProjectID: pid, TaskWorkDir: s.Assembler.TaskWorkDirOf(conv)}, agent); root != "" {
 			req.Cwd = root
 			s.emitAndRecord(runCtx, conv, runID, newEvent("run.warning", runID, map[string]any{
 				"message": "外部运行时文件访问已开启（external_fs_access）——可读写绑定目录 " + root + "（非沙箱，越权动作转平台审批）",
@@ -196,13 +197,16 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 			res.AssistantMessageID = m.ID
 		}
 	}
-	finish := "stop"
+	finish, reason := "stop", "completed" // finish_reason 沿模型停止词；reason 与进程内 run.finished 同词表
 	if res.Stopped {
-		finish = "stopped"
+		finish, reason = "stopped", "stopped"
 	}
+	// REQ-637-6740：载荷补 reason（此前只有 finish_reason）——运行生命周期钩子按 reason 回执任务终态，
+	// 外部后端路径与进程内同词表；finish_reason 原样保留。
 	s.emitAndRecord(runCtx, conv, runID, newEvent("run.finished", runID, map[string]any{
 		"elapsed_ms":    time.Since(start).Milliseconds(),
 		"finish_reason": finish,
+		"reason":        reason,
 	}), emit)
 	return res, nil
 }

@@ -49,6 +49,8 @@ type Server struct {
 	Mux           *http.ServeMux
 	mcpMu         sync.Mutex   // REQ-131/M18：/mcp 工具表缓存锁
 	mcpHTTP       http.Handler // REQ-131/M18：Streamable HTTP handler（mcp_serve 变更后重建）
+	// taskMu REQ-637-6740/M445-6740：任务绑定会话的「取/建/绑」串行化（同任务并发启动以先绑上者为准）
+	taskMu sync.Mutex
 }
 
 // NewServer 构造并注册全部路由。
@@ -196,6 +198,12 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	s.Delegates.StopRun = chatSvc.Stop
 	chatSvc.Assembler.Delegates = s.Delegates
 	s.Delegates.LoadOrphans()
+	// REQ-637-6740/M445-6740：任务状态联动观察器挂核心运行路径——Run/Resume/定时续跑/A2A/后台委派
+	// 同一 chatSvc，一次登记全覆盖（非任务会话观察器自行短路）。启动对账在委派孤儿清点之后：
+	// 重启掐断的进行中运行收不到终态事件，进行中的任务回退为待开始（须在开始接受运行之前）。
+	taskObs := chat.NewTaskRunObserver(st)
+	chatSvc.RunObservers = append(chatSvc.RunObservers, taskObs)
+	taskObs.ReconcileOnStart()
 	// REQ-387/M183：A2A 任务启动对账——悬挂 working 标 failed（重启中断诚实报错重新委派）
 	if n, err := st.MarkOrphanA2ATasks(); err == nil && n > 0 {
 		log.Printf("[a2a] 启动对账：%d 条悬挂任务标 failed（重启中断，可重新委派）", n)
@@ -317,7 +325,7 @@ func (s *Server) routes() {
 	// 工程（原工作区，REQ-636-0ed0 更名）：实体/项目归属子路由/工程记忆——正名 /api/engineerings*，
 	// 旧路径 /api/workspaces* 过渡别名同函数挂载（REQ-641 摘除）
 	s.registerEngineeringRoutes()
-	// REQ-636-0ed0/M444-0ed0：任务实体 CRUD（启动/评论/确认/时间线随 REQ-637~639 接线后开放）
+	// REQ-636-0ed0/M444-0ed0：任务实体 CRUD；REQ-637-6740：运行联动端点（启动/评论/确认/打回/停止/取消/时间线）
 	s.registerTaskRoutes()
 	// REQ-551/M358：工程记忆候选确认（会话收尾候选生成；可审计口径）
 	m.HandleFunc("POST /api/memories/{id}/decide", s.decideMemory)

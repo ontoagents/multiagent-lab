@@ -95,18 +95,24 @@ type Runtime = BuildResult
 // Assemble 按会话归属装配 Runner：agent 直聊单 Agent；项目会话按 collab_mode 装配多 Agent（§6.4）。
 // assembleScope 装配期会话范围（M8 mount + M11 项目文件上下文）。
 type assembleScope struct {
-	Mount                string // 本体运行方案 profile id（空=未挂载；REQ-619 起多选场景为 Mounts[0] 语义等价位——新代码请用 Mounts）
+	Mount                string   // 本体运行方案 profile id（空=未挂载；REQ-619 起多选场景为 Mounts[0] 语义等价位——新代码请用 Mounts）
 	Mounts               []string // 本体运行方案集合（REQ-619/M427 多选；单值存量经 MountsOf 回落装 入）
-	ProjectID            string // 项目文件目录归属（M11；空=agent 会话）
-	ConversationID       string // 产物归属会话
-	SkillsDisabled       bool   // 会话级技能开关：enable_skills=false 时本次装配不注入技能
-	ToolApprovalOverride string // REQ-135②：对话级工具审批覆盖（''=跟随 Agent 级 | on | off）
+	ProjectID            string   // 项目文件目录归属（M11；空=agent 会话）
+	ConversationID       string   // 产物归属会话
+	SkillsDisabled       bool     // 会话级技能开关：enable_skills=false 时本次装配不注入技能
+	ToolApprovalOverride string   // REQ-135②：对话级工具审批覆盖（''=跟随 Agent 级 | on | off）
 	// ExtContext REQ-430/M226：外部成员委派上下文供给闭包（项目文件清单/知识库检索/本体概念
 	// 三源打包；nil=会话无可用源）。连接器 context_injection=auto 时成员委派按任务惰性取用。
 	ExtContext func(ctx context.Context, task string) string
 	// Mentions REQ-623/M433：@ 点名目标（ctx 注入——handler 在 runCtx 上 WithMentionTargets；
 	// mention 分散模式与既有模式 @ 直投增强共用；nil=无点名走原协作编排）。
 	Mentions []MentionTarget
+	// Task REQ-637-6740/M445：任务绑定会话的任务（nil=非任务会话）——系统提示词追加任务简报段
+	// （标题/目标/验收标准＋交付块协议，124 号 §4.3）。
+	Task *store.Task
+	// TaskWorkDir 任务工作目录（REQ-637；仅智能体任务会话取值）——文件工具安全根首位优先
+	// （resolveWorkRoot）；团队任务是项目会话，写项目绑定目录，任务目录对其不生效。
+	TaskWorkDir string
 }
 
 // resolveWorkRoot REQ-202 ①：文件原语工具的安全根解析——项目会话沿用项目文件根
@@ -114,7 +120,12 @@ type assembleScope struct {
 // agent.work_dir（~ 展开 + IsAbsDir 校验，非法值告警返回空——不放松安全边界）；
 // REQ-336：未设置 work_dir 时回落默认目录 AgentFilesRoot/{agent_id}（web=仓库 data/、
 // 客户端=数据目录内，与 dir-files 视图/对话附加文件上传同一解析）。
+// REQ-637-6740：任务绑定会话带任务工作目录时首位优先（任务目录是文件工具的授权根，信任级别
+// 与项目绑定目录相同——不做白名单；审批档/审计/cmdGuard 照常生效，124 号 §8）。
 func (a *Assembler) resolveWorkRoot(sc assembleScope, ag *store.Agent) string {
+	if sc.TaskWorkDir != "" {
+		return sc.TaskWorkDir
+	}
 	if sc.ProjectID != "" && a.FilesRoot != "" {
 		if root, err := tool.ProjectDirRoot(tool.ProjectDirDeps{Store: a.Store, ProjectID: sc.ProjectID, FilesRoot: a.FilesRoot}); err == nil {
 			return root
@@ -264,6 +275,13 @@ func (a *Assembler) Assemble(ctx context.Context, agent *store.Agent, conv *stor
 		}
 		if conv.ToolApproval != nil { // REQ-135②：对话级审批覆盖（合并顺序 = 对话级 > Agent 级）
 			sc.ToolApprovalOverride = *conv.ToolApproval
+		}
+		// REQ-637-6740/M445：任务绑定会话——任务简报段＋任务工作目录（团队任务是项目会话，不取任务目录）
+		if task := a.taskOf(conv); task != nil {
+			sc.Task = task
+			if conv.Scope != "project" {
+				sc.TaskWorkDir = taskWorkDir(task.WorkDir)
+			}
 		}
 	}
 	if conv == nil || conv.Scope != "project" {
@@ -1919,6 +1937,16 @@ func (a *Assembler) composeInstructionWithScope(ag *store.Agent, sc assembleScop
 	inst += onchatDiscipline(ag)
 	// REQ-366/M164：本体操作能力开关 on 时注入内置纪律段（source=onto_ops，三路径共用）
 	inst += ontoOpsDiscipline(ag)
+	// REQ-637-6740/M445：任务简报段＋任务工作目录说明（任务绑定会话才有；透镜来源 task_brief/task_workdir）
+	if sc.Task != nil {
+		inst += taskBrief(sc.Task)
+	}
+	if sc.TaskWorkDir != "" {
+		inst += "\n\n# 任务工作目录\n" +
+			"本任务已指定工作目录：" + sc.TaskWorkDir + "\n" +
+			"- read_file / write_file / edit_file / grep / glob 的根目录即该目录；\n" +
+			"- 路径为该目录下的相对路径，不要访问该目录之外的文件。"
+	}
 	if sc.ProjectID == "" || a.FilesRoot == "" || a.Store == nil {
 		return inst
 	}
@@ -2025,7 +2053,7 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 }
 
 // summarizeTriggerTokens REQ-631-2cea/M439③：run 内压缩触发阈值——standard 档公式同源
-//（0=compact/full 或窗口解析失败不挂中间件；full 档 run 内不压缩沿「不限量=存量行为」口径）。
+// （0=compact/full 或窗口解析失败不挂中间件；full 档 run 内不压缩沿「不限量=存量行为」口径）。
 func (a *Assembler) summarizeTriggerTokens(ctx context.Context, ag *store.Agent) int {
 	if ag == nil || ag.ContextMode == ContextModeCompact || ag.ContextMode == ContextModeFull {
 		return 0
@@ -2274,6 +2302,8 @@ func instructionSegments(inst string) []map[string]any {
 		{"agentsmd", "\n# 项目指令（AGENTS.md）"},
 		{"skills", "\n# 启用技能（正文按需加载）"},
 		{"project_dir", "\n# 项目本地目录"},
+		{"task_brief", "\n# 当前任务"},     // REQ-637-6740：任务简报段
+		{"task_workdir", "\n# 任务工作目录"}, // REQ-637-6740：任务工作目录说明
 		{"ontology_guide", "\n# 本体运行方案指引"},
 		{"onchat", "\n# 对话建本体纪律（OntoChat）"},
 		{"onto_ops", "\n# 本体操作纪律（OntoOps）"},

@@ -63,6 +63,17 @@ type loopHandle struct {
 	emit EmitFn
 }
 
+// ActiveRunID 会话进行中运行的 run_id（TurnLoop 句柄登记的运行；无进行中运行返回空）。
+// REQ-637-6740：任务评论插话（steer）关联到被打断的那次运行。
+func (s *Service) ActiveRunID(convID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h := s.loops[convID]; h != nil {
+		return h.runID
+	}
+	return ""
+}
+
 // Steer 主会话运行中介入（REQ-385/M181 steer 深化——轮界接续→运行中抢占）：插话落消息流，
 // TurnLoop.Push(WithPreempt(AnySafePoint)) 在安全点打断当前轮、下一轮以全量历史（含插话）接续。
 // 返回 (false, nil)=无进行中 TurnLoop 运行（调用方 409，走常规新消息）。
@@ -319,6 +330,16 @@ func (s *Service) Pause(convID string) (bool, error) {
 // checkpoint 锚点 redo 纠偏指令（先落消息流——全量历史重建可见，显式落消息流用户可见）。
 // 工作流 Runner 不支持（工作流路径不登记句柄——Pause 恒 false 409 如实）。
 func (s *Service) ResumePaused(ctx context.Context, conv *store.Conversation, agent *store.Agent, instruction string, debug int, debugPersist bool, emit EmitFn) (string, *RunResult, error) {
+	return s.resumePaused(ctx, conv, agent, store.NewID(), instruction, debug, debugPersist, emit)
+}
+
+// ResumePausedRun 同 ResumePaused，run_id 由调用方指定（REQ-637-6740：任务运行的状态记录与评论行
+// 需关联同一次运行；SSE meta 的 run_id 与事件一致）。
+func (s *Service) ResumePausedRun(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID, instruction string, debug int, debugPersist bool, emit EmitFn) (string, *RunResult, error) {
+	return s.resumePaused(ctx, conv, agent, runID, instruction, debug, debugPersist, emit)
+}
+
+func (s *Service) resumePaused(ctx context.Context, conv *store.Conversation, agent *store.Agent, newRunID, instruction string, debug int, debugPersist bool, emit EmitFn) (string, *RunResult, error) {
 	if err := s.acquireRun(conv.ID); err != nil {
 		return "", nil, err
 	}
@@ -333,7 +354,6 @@ func (s *Service) ResumePaused(ctx context.Context, conv *store.Conversation, ag
 	if emit == nil {
 		emit = func(*Event) {}
 	}
-	newRunID := store.NewID()
 	instr := strings.TrimSpace(instruction)
 	// 纠偏指令（checkpoint 锚点 redo）先落消息流——全量历史重建可见（显式落消息流用户可见）
 	if instr != "" {

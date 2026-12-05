@@ -131,7 +131,7 @@ func (s *Store) ApplyEngineeringDefaultsToDirectConversations(engineeringID stri
 	if err != nil {
 		return 0, err
 	}
-	convs, err := s.ListConversations(ConversationFilter{EngineeringID: engineeringID})
+	convs, err := s.ListConversations(ConversationFilter{EngineeringID: engineeringID, ExcludeTaskBound: true})
 	if err != nil {
 		return 0, err
 	}
@@ -160,7 +160,7 @@ func (s *Store) ApplyEngineeringDefaultsToDirectConversations(engineeringID stri
 // CountStaleDirectDefaults REQ-583/M398 第一小步：直挂会话中 KB/方案仍为空（创建时默认值未被
 // 覆写）的个数——「区内 N 个直挂会话中 M 个仍为创建时默认值」作用范围提示数据源（零写操作）。
 func (s *Store) CountStaleDirectDefaults(engineeringID string) (total int, stale int, err error) {
-	convs, err := s.ListConversations(ConversationFilter{EngineeringID: engineeringID})
+	convs, err := s.ListConversations(ConversationFilter{EngineeringID: engineeringID, ExcludeTaskBound: true})
 	if err != nil {
 		return 0, 0, err
 	}
