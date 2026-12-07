@@ -22,36 +22,46 @@ func (s *Server) resolveRunTarget(r *http.Request) (*store.Conversation, *store.
 	if err != nil {
 		return nil, nil, "", err
 	}
+	agent, projectName, err := s.runTargetAgent(conv)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return conv, agent, projectName, nil
+}
+
+// runTargetAgent 会话→运行智能体解析（REQ-640-e9c6/M448-e9c6 起任务运行的团队分支复用：
+// 项目会话取协调者，缺省第一个成员）。
+func (s *Server) runTargetAgent(conv *store.Conversation) (*store.Agent, string, error) {
 	if conv.Scope == "agent" {
 		if conv.AgentID == nil {
-			return nil, nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to an agent"}
+			return nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to an agent"}
 		}
 		agent, err := s.Store.GetAgent(*conv.AgentID)
 		if err != nil {
-			return nil, nil, "", err
+			return nil, "", err
 		}
-		return conv, agent, "", nil
+		return agent, "", nil
 	}
 	// 项目会话：解析运行成员——主智能体优先，缺省取第一个成员
 	if conv.ProjectID == nil || *conv.ProjectID == "" {
-		return nil, nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to a project"}
+		return nil, "", &store.HTTPError{Status: 400, Msg: "conversation is not bound to a project"}
 	}
 	p, err := s.Store.GetProject(*conv.ProjectID)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, "", err
 	}
 	agentID := p.Coordinator
 	if agentID == "" && len(p.AgentIDs) > 0 {
 		agentID = p.AgentIDs[0]
 	}
 	if agentID == "" {
-		return nil, nil, "", &store.HTTPError{Status: 400, Msg: "项目还没有成员智能体，请先在项目配置中添加成员"}
+		return nil, "", &store.HTTPError{Status: 400, Msg: "项目还没有成员智能体，请先在项目配置中添加成员"}
 	}
 	agent, err := s.Store.GetAgent(agentID)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, "", err
 	}
-	return conv, agent, p.Name, nil
+	return agent, p.Name, nil
 }
 
 // resolveMentionTargets REQ-623/M433：@ 点名目标解析——结构化 mention_agent_ids 优先
@@ -157,27 +167,14 @@ func (s *Server) runConversation(w http.ResponseWriter, r *http.Request) {
 		mentionTargets = targets
 	}
 
-	sw, err := sse.NewWriter(w)
+	sr, err := newSSERun(w)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	runID := store.NewID()
-
-	// REQ-19e/19f：对比模式 N 路事件并发写同一条 SSE 流，http.ResponseWriter 非并发安全——统一串行化
-	var swMu sync.Mutex
-	writeEvent := func(event string, data any) {
-		swMu.Lock()
-		defer swMu.Unlock()
-		_ = sw.Event(event, data)
-	}
-
-	emit := func(ev *chat.Event) {
-		if ev == nil {
-			return
-		}
-		writeEvent(ev.Type, ev)
-	}
+	sr.runID = runID
+	writeEvent, emit := sr.writeEvent, sr.emit
 
 	// REQ-19e/19f 对比模式：一次提问 N 路（2~4 窗格）——meta 附窗格 run_id 映射，
 	// 前端按事件 run_id 路由到对应窗格（SSE 契约与单路一致）。
@@ -225,8 +222,48 @@ func (s *Server) runConversation(w http.ResponseWriter, r *http.Request) {
 		ev := chat.NewErrorEvent(runID, "run_failed", runErr.Error())
 		writeEvent(ev.Type, ev)
 	}
+	s.runFinalizeHooks(conv, agent, runID, res, writeEvent)
+}
+
+// sseRun 一次 SSE 运行流的写出面（runConversation 与任务运行共用）：写出串行化（对比模式 N 路事件
+// 并发写同一条流，http.ResponseWriter 非并发安全——REQ-19e/19f）＋终态事件已见标记。
+type sseRun struct {
+	writeEvent  func(event string, data any)
+	emit        chat.EmitFn
+	runID       string
+	sawTerminal bool // run.finished / run.error 已经流出——运行前失败补记的去重依据（任务运行用）
+}
+
+func newSSERun(w http.ResponseWriter) (*sseRun, error) {
+	sw, err := sse.NewWriter(w)
+	if err != nil {
+		return nil, err
+	}
+	var mu sync.Mutex
+	r := &sseRun{writeEvent: func(event string, data any) {
+		mu.Lock()
+		defer mu.Unlock()
+		_ = sw.Event(event, data)
+	}}
+	r.emit = func(ev *chat.Event) {
+		if ev == nil {
+			return
+		}
+		if ev.Type == chat.EventRunFinished || ev.Type == chat.EventRunError {
+			r.sawTerminal = true
+		}
+		r.writeEvent(ev.Type, ev)
+	}
+	return r, nil
+}
+
+// runFinalizeHooks 运行收尾四钩子（runConversation 与任务运行共用，124 号 §4.3「同管线」）。
+func (s *Server) runFinalizeHooks(conv *store.Conversation, agent *store.Agent, runID string, res *chat.RunResult, writeEvent func(event string, data any)) {
 	if res != nil {
 		s.Chat.RecordOntologyCited(conv.ID, runID, res.AssistantMessageID) // REQ-530/M337：cited 归因收尾
+	}
+	if s.Companion == nil || s.Memory == nil { // 手工装配的 Server（单测）未挂旁路管线
+		return
 	}
 	// REQ-170/M28：伴生本体收尾触发（旁路 goroutine；开关关/未绑定 Agent 静默返回，不影响 SSE 收尾）
 	s.Companion.OnRunComplete(conv, agent, runID)

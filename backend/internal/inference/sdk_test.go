@@ -130,10 +130,11 @@ func readStubLog(t *testing.T, path string) []map[string]any {
 
 func TestSDKAdapterRunEndToEnd(t *testing.T) {
 	logPath := stubSDKOnPath(t)
+	cwd := t.TempDir() // Windows 兼容顺修（沿 8c32d996 先例）——原 /tmp 硬编码在 Windows spawn 时 chdir 必败
 	evs, text := runStubSDK(t, &RunRequest{
 		Prompt:    "## 用户输入\n测试提示词",
 		SessionID: "conv-s3",
-		Cwd:       "/tmp",
+		Cwd:       cwd,
 	})
 	if !strings.Contains(text, "done:ok") {
 		t.Fatalf("assistant/message 文本块未转译 message.delta: %q", text)
@@ -191,8 +192,8 @@ func TestSDKAdapterRunEndToEnd(t *testing.T) {
 			if p["provider"] != sdkProviderRoute || p["model"] != sdkModelRoute {
 				t.Fatalf("initialize 必填路由双值不符: %v", p)
 			}
-			if p["cwd"] != "/tmp" {
-				t.Fatalf("initialize cwd 不符: %v", p)
+			if p["cwd"] != cwd {
+				t.Fatalf("initialize cwd 不符: %v（want %q）", p, cwd)
 			}
 		case "session/prompt":
 			sawPrompt = true

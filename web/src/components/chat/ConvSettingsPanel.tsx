@@ -2,7 +2,7 @@
 // 重命名/审批覆盖/模型覆盖/生效配置总览/上下文预算/检索参数/伴生覆盖/侧板入口；
 // 状态（renameVal）与 patchConv/toast 语义留 ChatWindow 主件，本件纯渲染+回调上抛。
 import { Button, Input, InputNumber, Segmented, Select, Typography } from 'antd'
-import type { Agent, Conversation, Workspace } from '../../api/types'
+import type { Agent, Conversation, Engineering } from '../../api/types'
 
 export default function ConvSettingsPanel({
   conversation,
@@ -15,7 +15,7 @@ export default function ConvSettingsPanel({
   companionOntos,
   isProjectScope,
   project,
-  workspaces,
+  engineerings,
   subjectName,
   onToggleSidePanel,
   onClose,
@@ -30,9 +30,9 @@ export default function ConvSettingsPanel({
   agent: Agent | null
   companionOntos: { id: string; name: string }[]
   isProjectScope: boolean
-  project: { name: string; workspace_id?: string | null } | null
-  /** REQ-577/M392：工作区清单（直挂路径来源行解析工作区名） */
-  workspaces?: Workspace[]
+  project: { name: string; engineering_id?: string | null } | null
+  /** REQ-577/M392：工程清单（直挂路径来源行解析工程名） */
+  engineerings?: Engineering[]
   subjectName?: string
   onToggleSidePanel?: () => void
   onClose: () => void
@@ -77,52 +77,52 @@ export default function ConvSettingsPanel({
       />
       <div className="proc-pop-title">生效配置总览（合并序：会话 &gt; 智能体 &gt; 全局）</div>
       {/* REQ-488：总览彩 Tag 灰字化（覆盖/默认为信息标注非状态色）；说明字 12px */}
-      <div style={{ fontSize: 12, lineHeight: 1.9 }}>
+      <div style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: 1.9 }}>
         <div>
-          模型：{conversation.model_conn_id && <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>会话覆盖 · </span>}
+          模型：{conversation.model_conn_id && <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>会话覆盖 · </span>}
           {(modelConns ?? []).find((c) => c.id === conversation.model_conn_id)?.name ?? subjectName ?? '跟随'}
-          {!conversation.model_conn_id && <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>（智能体默认）</span>}
+          {!conversation.model_conn_id && <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>（智能体默认）</span>}
         </div>
         <div>
           审批：{conversation.tool_approval === 'off' ? '会话关闭' : conversation.tool_approval === 'on' ? '会话开启' : '跟随智能体'}
           {conversation.tool_approval !== 'off' && conversation.tool_approval !== 'on' && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>（{agentApprovalLabel}）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>（{agentApprovalLabel}）</Typography.Text>
           )}
         </div>
         <div>
-          上下文预算：{conversation.context_mode && <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>会话覆盖 · </span>}
+          上下文预算：{conversation.context_mode && <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>会话覆盖 · </span>}
           {conversation.context_mode || '跟随'}
-          {!conversation.context_mode && <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>（智能体档）</span>}
+          {!conversation.context_mode && <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>（智能体档）</span>}
         </div>
-        {/* REQ-550/M357：项目归属工作区时透出默认值来源（写时复制——行内值已固化，与手动新建无异）。
-            REQ-616-aa64/M424-aa64 C1（121 号 R3 呈现对等）：项目行补工作区名——两行统一
-            「创建时继承自工作区《X》（写时复制）」口径 */}
-        {isProjectScope && project?.workspace_id && (
+        {/* REQ-550/M357：项目归属工程时透出默认值来源（写时复制——行内值已固化，与手动新建无异）。
+            REQ-616-aa64/M424-aa64 C1（121 号 R3 呈现对等）：项目行补工程名——两行统一
+            「创建时继承自工程《X》（写时复制）」口径 */}
+        {isProjectScope && project?.engineering_id && (
           <div data-testid="proj-ws-source-row">
-            知识库/本体默认值：<span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>
-              创建时继承自工作区《{workspaces?.find((w) => w.id === project.workspace_id)?.name ?? project.workspace_id}》（写时复制）
+            知识库/本体默认值：<span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>
+              创建时继承自工程《{engineerings?.find((w) => w.id === project.engineering_id)?.name ?? project.engineering_id}》（写时复制）
             </span>
           </div>
         )}
-        {/* REQ-577/M392：直挂路径来源行扩展（inheritWorkspaceDefaults 仅继承 KB/方案两字段——文案如实） */}
-        {!isProjectScope && conversation.workspace_id && (
+        {/* REQ-577/M392：直挂路径来源行扩展（inheritEngineeringDefaults 仅继承 KB/方案两字段——文案如实） */}
+        {!isProjectScope && conversation.engineering_id && (
           <>
             <div data-testid="ws-source-row">
-              知识库/本体默认值：<span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>
-                创建时继承自工作区《{workspaces?.find((w) => w.id === conversation.workspace_id)?.name ?? conversation.workspace_id}》（写时复制）
+              知识库/本体默认值：<span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>
+                创建时继承自工程《{engineerings?.find((w) => w.id === conversation.engineering_id)?.name ?? conversation.engineering_id}》（写时复制）
               </span>
             </div>
             {/* REQ-617-87d8/M425-87d8 R4（121 号 §5.4-⑤/E8 过度断言退役）：会话行无溯源列，原
                 「默认智能体创建时选用」式无条件断言对显式改选/API 直调等来源一律冒认——改按
-                可判定面如实标注：conversation.agent_id 与工作区现值 default_agent_id 一致才标
-                「与工作区默认一致」；不一致（创建时显式改选/默认事后变更/API 显式传入）不冒认来源 */}
+                可判定面如实标注：conversation.agent_id 与工程现值 default_agent_id 一致才标
+                「与工程默认一致」；不一致（创建时显式改选/默认事后变更/API 显式传入）不冒认来源 */}
             {agent && (() => {
-              const ws = workspaces?.find((w) => w.id === conversation.workspace_id)
+              const ws = engineerings?.find((w) => w.id === conversation.engineering_id)
               const matchesDefault = !!ws?.default_agent_id && conversation.agent_id === ws.default_agent_id
               return (
                 <div data-testid="ws-agent-row">
-                  智能体：<span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>
-                    {matchesDefault ? '与工作区默认智能体一致' : '会话指定智能体'}
+                  智能体：<span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>
+                    {matchesDefault ? '与工程默认智能体一致' : '会话指定智能体'}
                   </span>
                 </div>
               )
@@ -130,14 +130,14 @@ export default function ConvSettingsPanel({
           </>
         )}
         {/* REQ-616-aa64/M424-aa64 C5（121 号 R3 记忆作用域呈现，runner.go recallMemory 运行时事实
-            会话内可见——直挂 workspace_id 与项目 project.workspace_id 转发两路同注入） */}
+            会话内可见——直挂 engineering_id 与项目 project.engineering_id 转发两路同注入） */}
         {(() => {
-          const memWsId = isProjectScope ? project?.workspace_id : conversation.workspace_id
+          const memWsId = isProjectScope ? project?.engineering_id : conversation.engineering_id
           if (!memWsId) return null
-          const wsName = workspaces?.find((w) => w.id === memWsId)?.name ?? memWsId
+          const wsName = engineerings?.find((w) => w.id === memWsId)?.name ?? memWsId
           return (
             <div data-testid="ws-memory-row">
-              跨会话记忆：<span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>注入工作区《{wsName}》的记忆</span>
+              跨会话记忆：<span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>注入工程《{wsName}》的记忆</span>
             </div>
           )
         })()}
@@ -157,14 +157,14 @@ export default function ConvSettingsPanel({
       />
       <div className="proc-pop-title">会话检索参数（0=跟随知识库默认）</div>
       <div className="cs-row">
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>top_k</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>top_k</Typography.Text>
         <InputNumber
           size="small" min={0} max={50} precision={0} style={{ width: 72 }}
           value={conversation.top_k ?? 0}
           onChange={(v) => patchConv({ top_k: typeof v === 'number' ? v : 0 })}
           data-testid="conv-topk"
         />
-        <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>min_score</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>min_score</Typography.Text>
         <InputNumber
           size="small" min={0} max={1} step={0.05} style={{ width: 84 }}
           value={conversation.min_score ?? 0}
@@ -201,7 +201,7 @@ export default function ConvSettingsPanel({
           >
             智能体配置（打开侧边栏）
           </Button>
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
             模型 / 技能挂载 / 提示词等智能体级配置在侧边栏维护
           </Typography.Text>
         </>

@@ -59,7 +59,8 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
     setMetaLoading(true)
     Promise.all([
       companionApi.listOntologyAgents(ontologyId).catch(() => [] as Agent[]),
-      api.listConversations({ scope: 'agent' }).catch(() => []),
+      // REQ-638-cf06：伴生统计需全量（任务会话默认剔除）
+      api.listConversations({ scope: 'agent', include_task_bound: true }).catch(() => []),
       api.listConversations({ scope: 'project' }).catch(() => []),
     ])
       .then(([ags, agentConvs, projectConvs]) => {
@@ -228,7 +229,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
       ellipsis: true,
       render: (v: string) => (
         <Tooltip title={v}>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>{convTitles.get(v) || v.slice(0, 10) + '…'}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{convTitles.get(v) || v.slice(0, 10) + '…'}</Typography.Text>
         </Tooltip>
       ),
     },
@@ -239,7 +240,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
       render: (v, r) =>
         v ? (
           <Tooltip title={`消息 ${r.source_message_id}`}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{v}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text>
           </Tooltip>
         ) : (
           '—'
@@ -259,7 +260,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
             </Button>
           </Space>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             {r.status === 'confirmed' ? '已入图' : '已拒绝'}
           </Typography.Text>
         ),
@@ -272,7 +273,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
-            <span style={{ fontSize: 12 }}>
+            <span style={{ fontSize: 'var(--oa-fs-caption)' }}>
               暂无智能体绑定该本体——在「智能体」侧板「伴生本体」配置中选择/创建绑定后，对话候选在此跨智能体确认入图
             </span>
           }
@@ -281,7 +282,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
         <>
           <div style={{ marginBottom: 8 }}>
             <Space size={6} wrap>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>绑定智能体：</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>绑定智能体：</Typography.Text>
               {agents.map((a) => (
                 <Tag key={a.id} color="cyan" style={{ margin: 0 }}>{a.name}</Tag>
               ))}
@@ -341,7 +342,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
 
           {actionErr && <LoadErrorAlert title="伴生操作失败" message={actionErr} onRetry={() => setActionErr(null)} style={{ marginBottom: 12 }} />}
           {batchResult && (
-            <div style={{ fontSize: 12, color: 'var(--ant-color-success, #389e0d)', marginBottom: 8 }} role="status">
+            <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-success, var(--oa-ok))', marginBottom: 8 }} role="status">
               {batchResult}
             </div>
           )}
@@ -355,7 +356,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
           ) : view === 'entity' ? (
             // REQ-216 增量③：按实体归组组卡（代表候选组内计数 + 批量入图/拒绝）
             (groups ?? []).length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 12 }}>该分组暂无候选</span>} />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 'var(--oa-fs-caption)' }}>该分组暂无候选</span>} />
             ) : (
               <div className="agent-companion-cands">
                 {(groups ?? []).map((g) => (
@@ -377,7 +378,7 @@ export default function OntologyCompanionPane({ ontologyId }: { ontologyId: stri
                       )}
                     </div>
                     {g.members.map((m) => (
-                      <div key={m.id} style={{ fontSize: 12, color: 'var(--ant-color-text-tertiary, #999)', padding: '2px 0 2px 12px' }}>
+                      <div key={m.id} style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #999)', padding: '2px 0 2px 12px' }}>
                         <Tag color={KIND_META[m.kind]?.color ?? 'default'} style={{ margin: 0 }}>{KIND_META[m.kind]?.text ?? m.kind}</Tag>
                         {m.kind === 'relation' ? `${m.name} →${m.rel_target}` : m.name}
                         <Tag color="cyan" style={{ margin: '0 0 0 8px' }}>{agentName.get(m.agent_id) || m.agent_id.slice(0, 10) + '…'}</Tag>

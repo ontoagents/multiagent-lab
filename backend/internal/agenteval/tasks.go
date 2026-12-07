@@ -18,8 +18,10 @@ type Task struct {
 	ForbidTools []string `json:"forbid_tools,omitempty"` // 任一出现即轨迹失败
 	// ExpectKeywords 轨迹层不做硬断言（交 Judge 语义评判），仅供 rubric 提示与人工复核。
 	ExpectKeywords []string `json:"expect_keywords,omitempty"`
-	MaxWarnings    int      `json:"max_warnings,omitempty"`     // 0 = 不查
-	MaxTotalTokens int      `json:"max_total_tokens,omitempty"` // 0 = 不查
+	// MinToolCalls 工具调用次数下限（REQ-627-2881：多步题硬断言——低于下限=轨迹失败）。
+	MinToolCalls    int `json:"min_tool_calls,omitempty"`
+	MaxWarnings     int `json:"max_warnings,omitempty"`     // 0 = 不查
+	MaxTotalTokens  int `json:"max_total_tokens,omitempty"` // 0 = 不查
 }
 
 // DefaultTasks 种子任务集（12 条，四类各覆盖）。刻意全部面向「内置工具 + 诚实性」——

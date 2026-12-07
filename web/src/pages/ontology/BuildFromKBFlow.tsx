@@ -251,7 +251,7 @@ function KbBuildFlow() {
                 >
                   <span className="onto-engine-top">
                     <span className="onto-engine-label">{k.name}</span>
-                    <Tag color={mt.color} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                    <Tag color={mt.color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                       {mt.text}
                     </Tag>
                   </span>
@@ -314,22 +314,22 @@ function KbBuildFlow() {
                   hoverable={!disabled}
                   onClick={() => !disabled && setStrategy(sk)}
                   style={{
-                    borderColor: strategy === sk ? 'var(--ant-color-primary, #4f46e5)' : undefined,
+                    borderColor: strategy === sk ? 'var(--ant-color-primary, var(--oa-accent))' : undefined,
                     opacity: disabled ? 0.55 : 1,
                     cursor: disabled ? 'not-allowed' : 'pointer',
                   }}
                   data-testid={`kb-strategy-${sk}`}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{STRATEGY_NAME[sk]}</span>
-                    {disabled && <Tag style={{ margin: 0, fontSize: 10 }}>需先构建 KG</Tag>}
+                    <span style={{ fontWeight: 600, fontSize: 'var(--oa-fs-body)' }}>{STRATEGY_NAME[sk]}</span>
+                    {disabled && <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>需先构建 KG</Tag>}
                   </div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{STRATEGY_HINT[sk]}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{STRATEGY_HINT[sk]}</Typography.Text>
                 </Card>
               )
             })}
           </div>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8, marginBottom: 0 }}>
+          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 8, marginBottom: 0 }}>
             {STRATEGY_HINT[strategy]}
             {!selected.kg_ready && strategy !== 'chunk-llm' && '（当前 KB 无 KG，先回上一步构建）'}
           </Typography.Paragraph>

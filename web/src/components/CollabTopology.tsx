@@ -39,18 +39,18 @@ function TopoNode({ data }: NodeProps) {
       style={{
         padding: '6px 12px',
         borderRadius: 10,
-        border: `1.5px solid ${d.inStack ? 'var(--c-brand, #4f7cff)' : 'var(--c-line)'}`,
-        background: d.inStack ? 'rgba(79,124,255,0.08)' : 'var(--c-panel)',
+        border: `1.5px solid ${d.inStack ? 'var(--oa-accent)' : 'var(--oa-line)'}`,
+        background: d.inStack ? 'rgba(79,124,255,0.08)' : 'var(--oa-bg-surface)',
         boxShadow: d.inStack ? '0 0 0 3px rgba(79,124,255,0.15)' : 'none',
         textAlign: 'center',
         minWidth: 96,
       }}
     >
       <Handle type="target" position={Position.Top} style={{ visibility: 'hidden' }} />
-      <div style={{ fontSize: 12, fontWeight: 700, color: d.isPlaceholder ? 'var(--c-ink-3)' : 'var(--c-ink)' }}>
+      <div style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 700, color: d.isPlaceholder ? 'var(--oa-fg-3)' : 'var(--oa-fg)' }}>
         {d.isPlaceholder ? '未指定主智能体' : d.name}
       </div>
-      <div style={{ fontSize: 10.5, color: 'var(--c-ink-3)', marginTop: 2 }}>
+      <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)', marginTop: 2 }}>
         {d.role === 'coordinator'
           ? '协调者'
           : d.external
@@ -58,7 +58,7 @@ function TopoNode({ data }: NodeProps) {
             : `成员${d.count > 0 ? ` · 委派 ${d.count} 次` : ''}${d.via === 'transfer' ? ' · transfer' : ''}`}
       </div>
       {d.inStack && (
-        <div style={{ fontSize: 10, color: 'var(--c-brand, #4f7cff)', marginTop: 1 }}>● 运行中</div>
+        <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-accent)', marginTop: 1 }}>● 运行中</div>
       )}
       <Handle type="source" position={Position.Bottom} style={{ visibility: 'hidden' }} />
     </div>
@@ -205,7 +205,7 @@ export default function CollabTopology({ project, agents, draft }: {
         source: 'coord',
         target: `ext:${name}`,
         label: `${st.channel === 'cli' ? 'CLI' : 'A2A'} 委派 ${st.delegates ?? 0}`,
-        style: { strokeWidth: 1.6, stroke: st.channel === 'cli' ? '#d46b08' : '#531dab' },
+        style: { strokeWidth: 1.6, stroke: st.channel === 'cli' ? 'var(--oa-warn)' : '#531dab' },
         markerEnd: { type: MarkerType.ArrowClosed },
       })
     }
@@ -222,7 +222,7 @@ export default function CollabTopology({ project, agents, draft }: {
         <Tag style={{ margin: 0 }}>{collabMode === 'transfer' ? 'transfer（路由移交）' : 'agent_as_tool（委派为工具）'}</Tag>
         <Tag style={{ margin: 0 }}>workflow: {workflowMode}</Tag>
         {totalCalls > 0 && (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             已选会话委派 {totalCalls} 次{transferCalls > 0 ? `（transfer ${transferCalls}）` : ''}{a2aCalls > 0 ? `（外部成员 ${a2aCalls}）` : ''}
           </Typography.Text>
         )}
@@ -238,7 +238,7 @@ export default function CollabTopology({ project, agents, draft }: {
         notFoundContent="该项目暂无会话"
         data-testid="topo-conv-select"
       />
-      <div style={{ height: 232, border: '1px solid var(--c-line)', borderRadius: 10, overflow: 'hidden', background: 'var(--c-bg, #fff)' }}>
+      <div style={{ height: 232, border: '1px solid var(--oa-line)', borderRadius: 10, overflow: 'hidden', background: 'var(--oa-bg-app)' }}>
         {(project.agent_ids ?? []).length === 0 ? (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="先在下方勾选成员智能体，拓扑随之生成" style={{ marginTop: 72 }} />
         ) : (
@@ -264,7 +264,7 @@ export default function CollabTopology({ project, agents, draft }: {
           <Spin size="small" />
         </div>
       )}
-      <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>
         拓扑呈现「发生了什么」（委派次数/在栈状态），不含委派决策理由（模型侧行为不可结构化捕获）；项目会话的逐事件明细见会话「调用轨迹」。
       </Typography.Text>
     </div>

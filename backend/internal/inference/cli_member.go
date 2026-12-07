@@ -110,13 +110,22 @@ func CLIMemberRun(ctx context.Context, b Backend, req *RunRequest) (string, int,
 }
 
 // CLIMemberRunWithAudit 同 CLIMemberRun 加过程事件回调（REQ-428：hook 非 null 时逐事件转译）。
+// REQ-633-3e1c/M441④：通道放宽到 ACP 适配器——dsh 后端 Agent 可作为项目成员被委派
+//（事件转译同一 memberCollector；channel 标注由 chat 层 cliChannelOf 按后端名判 acp）。
 func CLIMemberRunWithAudit(ctx context.Context, b Backend, req *RunRequest, hook AuditHook) (string, int, error) {
-	ca, ok := b.(*cliAdapter)
-	if !ok {
-		return "", 0, fmt.Errorf("后端 %q 不是外部 CLI 型（成员通道仅承载 CLI 适配器）", b.Name())
+	var runner interface {
+		Run(ctx context.Context, req *RunRequest, emit func(Event)) error
+	}
+	switch t := b.(type) {
+	case *cliAdapter:
+		runner = t
+	case *acpAdapter:
+		runner = t
+	default:
+		return "", 0, fmt.Errorf("后端 %q 不是外部 CLI/ACP 型（成员通道仅承载 CLI 与 ACP 适配器）", b.Name())
 	}
 	mc := &memberCollector{hook: hook}
-	err := ca.Run(ctx, req, mc.handle)
+	err := runner.Run(ctx, req, mc.handle)
 	if err != nil {
 		return "", mc.toolCalls, err
 	}

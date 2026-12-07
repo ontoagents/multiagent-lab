@@ -66,7 +66,7 @@ export default function CompanionCheckupButton({ ontologyId, onDone }: { ontolog
           <Spin />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               实体 {report.entities} · 活跃关系 {report.active_edges} · 失效关系（历史矛盾） {report.invalid_edges} · 诊断时间 {report.checked_at}
             </Typography.Text>
             <Table
@@ -82,12 +82,12 @@ export default function CompanionCheckupButton({ ontologyId, onDone }: { ontolog
               columns={[
                 { title: '检查项', dataIndex: 'item' },
                 { title: '数量', dataIndex: 'count', width: 60, render: (v: number) => <Tag color={v > 0 ? 'orange' : 'green'} style={{ margin: 0 }}>{v}</Tag> },
-                { title: '说明', dataIndex: 'detail', render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 11 }}>{v}</Typography.Text> },
+                { title: '说明', dataIndex: 'detail', render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
               ]}
             />
             {(dupCount > 0 || loopCount > 0) && (
               <div>
-                <Typography.Text strong style={{ fontSize: 12 }}>自动清理（勾选执行）：</Typography.Text>
+                <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>自动清理（勾选执行）：</Typography.Text>
                 <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {dupCount > 0 && (
                     <Button size="small" loading={cleaning} onClick={() => runCleanup(['duplicateEdges'])}>
@@ -103,7 +103,7 @@ export default function CompanionCheckupButton({ ontologyId, onDone }: { ontolog
               </div>
             )}
             {result && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 清理结果：{Object.entries(result).map(([k, v]) => `${k === 'duplicate_edges_removed' ? '重复边组合并' : '自指边删除'} ${v}`).join('；') || '无操作'}
               </Typography.Text>
             )}

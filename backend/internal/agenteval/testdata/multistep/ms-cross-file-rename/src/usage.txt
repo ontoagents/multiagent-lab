@@ -1,0 +1,6 @@
+// 调用方示例
+u, err := getUser(42)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(u.Name)

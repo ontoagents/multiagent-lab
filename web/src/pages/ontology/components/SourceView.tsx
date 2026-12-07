@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Empty, Popconfirm, Select, Skeleton, Tabs, Tag, Typography , Input } from 'antd'
 import { CopyOutlined, DownloadOutlined, UndoOutlined } from '@ant-design/icons'
 import CodeMirror from '@uiw/react-codemirror'
+import { codeMirrorTheme } from '../../../theme/codeMirror'
+import { useAppearance } from '../../../theme/AppearanceProvider'
 import { EditorView } from '@codemirror/view'
 import { api } from '../../../api/client'
 import type { Spec, VersionMeta , VersionRow } from '../../../api/types'
@@ -32,6 +34,8 @@ const FORMAT_LABEL: Record<string, string> = {
 }
 
 export default function SourceView({ ontologyId, currentVersion, spec, onRestored }: { ontologyId: string; currentVersion?: number; spec: Spec | null; onRestored?: () => void }) {
+const { tokens: cmTokens, mode: cmMode } = useAppearance()
+  const cmTheme = useMemo(() => codeMirrorTheme(cmTokens, cmMode), [cmTokens, cmMode])
   const { showToast } = useUI()
   const [restoring, setRestoring] = useState(false)
   const [list, setList] = useState<VersionMeta[] | null>(null)
@@ -158,7 +162,7 @@ export default function SourceView({ ontologyId, currentVersion, spec, onRestore
             <>
               <div className="onto-sec" style={{ marginTop: 4 }}>
                 {listErr ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     版本列表不可用（{listErr}），仅显示当前版本 v{currentVersion ?? '—'}
                   </Typography.Text>
                 ) : (
@@ -247,6 +251,7 @@ export default function SourceView({ ontologyId, currentVersion, spec, onRestore
               ) : original != null ? (
                 <div className="onto-cm-wrap">
                   <CodeMirror
+        theme={cmTheme}
                     value={original}
                     readOnly
                     editable={false}

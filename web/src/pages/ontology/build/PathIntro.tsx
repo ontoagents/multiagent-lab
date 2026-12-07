@@ -9,11 +9,11 @@ import { Tooltip } from 'antd'
 
 export default function PathIntro({ purpose, detail }: { purpose: string; detail?: string }) {
   return (
-    <Typography.Paragraph type="secondary" style={{ fontSize: 12.5, marginBottom: 10 }} data-testid="path-intro">
+    <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 10 }} data-testid="path-intro">
       {purpose}
       {detail && (
-        <Tooltip title={<span style={{ fontSize: 12 }}>{detail}</span>} placement="right">
-          <Typography.Link style={{ fontSize: 12, marginLeft: 6 }} data-testid="path-intro-detail">
+        <Tooltip title={<span style={{ fontSize: 'var(--oa-fs-caption)' }}>{detail}</span>} placement="right">
+          <Typography.Link style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 6 }} data-testid="path-intro-detail">
             详情
           </Typography.Link>
         </Tooltip>

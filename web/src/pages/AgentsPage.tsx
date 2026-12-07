@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Splitter, Typography } from 'antd'
 import { api } from '../api/client'
-import type { Agent, Conversation, Workspace } from '../api/types'
+import type { Agent, Conversation, Engineering } from '../api/types'
 import { useUI } from '../store/ui'
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember } from '../lib/layout'
 import Sidebar from '../components/Sidebar'
@@ -21,8 +21,8 @@ export default function AgentsPage() {
   const [loadErr, setLoadErr] = useState<string | null>(null) // REQ-515/M322 三态收口
   const [convs, setConvs] = useState<Conversation[]>([])
   // REQ-536/M390 现场恢复：选中智能体进 sessionStorage（eino.agent.active）
-  // REQ-577/M392：工作区清单（直挂对话头部徽标名解析）
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
+  // REQ-577/M392：工程清单（直挂对话头部徽标名解析）
+  const [workspaces, setEngineerings] = useState<Engineering[]>([])
   const [activeAgentId, setActiveAgentId] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem('eino.agent.active')
@@ -36,14 +36,14 @@ export default function AgentsPage() {
       else sessionStorage.removeItem('eino.agent.active')
     } catch {}
   }, [activeAgentId])
-  // REQ-577/M392：工作区清单拉取（直挂对话头部徽标名解析；失败静默=徽标回落显示 id）
+  // REQ-577/M392：工程清单拉取（直挂对话头部徽标名解析；失败静默=徽标回落显示 id）
   useEffect(() => {
-    api.listWorkspaces().then((r) => setWorkspaces(r ?? [])).catch(() => {})
+    api.listEngineerings().then((r) => setEngineerings(r ?? [])).catch(() => {})
   }, [])
-  // REQ-584/M399：删除工作区「查看回落对话」直达（eino.focus.conv——convs 载入后选中该会话+归属智能体）。
+  // REQ-584/M399：删除工程「查看回落对话」直达（eino.focus.conv——convs 载入后选中该会话+归属智能体）。
   // REQ-614-9fb4 R1②：补 scope 防线——本页只消费直挂（scope=agent）键；项目会话键留给项目模块
   // （121 号 §5.2 focus.conv 按 scope 分流后，到达侧协议各模块一致，防本页载荷误吃项目会话键）。
-  // 两段式（同 ProjectsPage/WorkspacePage R1②）：先提交智能体选中，归属匹配后的下一个 effect
+  // 两段式（同 ProjectsPage/EngineeringPage R1②）：先提交智能体选中，归属匹配后的下一个 effect
   // 再 setCurrentConv——防 zustand 同步更新与 useState 批处理的提交错位被归位守卫清空。
   const pendingConvRef = useRef<string | null>(null)
   useEffect(() => {
@@ -171,15 +171,15 @@ export default function AgentsPage() {
     setSidePanelOpen(true)
   }
 
-  /** REQ-616-aa64/M424-aa64 C2（121 号 R3）：智能体页直挂对话「⌂ 工作区《名》」chip → 工作区模块
-   *  选中该工作区（跨模块互链；协议同 ProjectsPage 归属 chip——focus.workspace 写键+setPage+
+  /** REQ-616-aa64/M424-aa64 C2（121 号 R3）：智能体页直挂对话「⌂ 工程《名》」chip → 工程模块
+   *  选中该工程（跨模块互链；协议同 ProjectsPage 归属 chip——focus.workspace 写键+setPage+
    *  goto.workspace 事件，挂载消费/响应式监听双入口承接） */
-  const openWorkspaceInWorkspaceModule = (wsId: string) => {
+  const openEngineeringInEngineeringModule = (wsId: string) => {
     try {
-      sessionStorage.setItem('eino.focus.workspace', wsId)
+      sessionStorage.setItem('eino.focus.engineering', wsId)
     } catch { /* 配额满静默（沿 REQ-509 口径） */ }
-    useUI.getState().setPage('workspaces')
-    window.dispatchEvent(new CustomEvent('eino:goto.workspace'))
+    useUI.getState().setPage('engineerings')
+    window.dispatchEvent(new CustomEvent('eino:goto.engineering'))
   }
 
   /** ChatWindow「配置」→ 打开当前智能体侧边栏配置视图 */
@@ -204,7 +204,7 @@ export default function AgentsPage() {
           mode="agent"
           agents={agents}
           projects={[]}
-          workspaces={workspaces}
+          engineerings={workspaces}
           conversations={convs}
           activeAgentId={activeAgentId}
           activeProjectId={null}
@@ -215,7 +215,7 @@ export default function AgentsPage() {
           onNewConversation={newConversation}
           onConfigureAgent={configureAgent}
           onConfigureProject={() => {}}
-          onOpenWorkspace={openWorkspaceInWorkspaceModule}
+          onOpenEngineering={openEngineeringInEngineeringModule}
           loadErr={loadErr}
           onRetry={reload}
         />
@@ -229,7 +229,7 @@ export default function AgentsPage() {
                 conversation={currentConv}
                 agents={agents}
                 projects={[]}
-                workspaces={workspaces}
+                engineerings={workspaces}
                 onConversationUpdated={reload}
                 onToggleSidePanel={() => setSidePanelOpen((o) => !o)}
                 initialDraft={draftRef.current?.convId === currentConv.id ? draftRef.current.msg : undefined}
@@ -237,7 +237,7 @@ export default function AgentsPage() {
             ) : (
               // REQ-488：空态单列一行灰字（REQ-483 视觉语言——去 Result 盒与开场大钮）
               <div className="page" style={{ padding: '48px 40px' }}>
-                <Typography.Text type="secondary" style={{ fontSize: 13 }} data-testid="agents-empty-quiet">
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-body)' }} data-testid="agents-empty-quiet">
                   在左侧选择智能体，与其开始对话；节点上的 ＋ 可新建对话。
                 </Typography.Text>
               </div>

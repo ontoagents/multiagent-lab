@@ -8,12 +8,12 @@ import (
 
 func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error) {
 	var c Conversation
-	var agentID, projectID, workspaceID, kbID, profileID sql.NullString
+	var agentID, projectID, engineeringID, kbID, profileID, taskID sql.NullString
 	var enableKB, ontoEnabled, enableSkills int
 	var toolApproval, modelConnID sql.NullString
 	var compOntologyID, contextMode string
 	var profileIDs sql.NullString
-	err := row.Scan(&c.ID, &c.Scope, &agentID, &projectID, &workspaceID, &c.Title, &kbID, &enableKB, &profileID, &ontoEnabled, &c.TopK, &c.MinScore, &c.CreatedAt, &c.UpdatedAt, &enableSkills, &c.InterruptState, &c.PauseState, &toolApproval, &c.ContextState, &c.TodoJSON, &modelConnID, &compOntologyID, &contextMode, &profileIDs)
+	err := row.Scan(&c.ID, &c.Scope, &agentID, &projectID, &engineeringID, &c.Title, &kbID, &enableKB, &profileID, &ontoEnabled, &c.TopK, &c.MinScore, &c.CreatedAt, &c.UpdatedAt, &enableSkills, &c.InterruptState, &c.PauseState, &toolApproval, &c.ContextState, &c.TodoJSON, &modelConnID, &compOntologyID, &contextMode, &profileIDs, &taskID)
 	if err != nil {
 		return nil, err
 	}
@@ -36,8 +36,11 @@ func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error
 	if projectID.Valid {
 		c.ProjectID = &projectID.String
 	}
-	if workspaceID.Valid {
-		c.WorkspaceID = &workspaceID.String
+	if engineeringID.Valid {
+		c.EngineeringID = &engineeringID.String
+	}
+	if taskID.Valid {
+		c.TaskID = &taskID.String // REQ-636：任务绑定会话反向指针（非空=任务执行会话）
 	}
 	if kbID.Valid {
 		c.KBID = &kbID.String
@@ -56,7 +59,11 @@ func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error
 	return &c, nil
 }
 
-const convCols = `id,scope,agent_id,project_id,workspace_id,title,kb_id,enable_kb,runtime_profile_id,ontology_enabled,top_k,min_score,created_at,updated_at,enable_skills,interrupt_state,pause_state,tool_approval,context_state,todo_json,model_conn_id,companion_ontology_id,context_mode,runtime_profile_ids`
+const convCols = `id,scope,agent_id,project_id,engineering_id,title,kb_id,enable_kb,runtime_profile_id,ontology_enabled,top_k,min_score,created_at,updated_at,enable_skills,interrupt_state,pause_state,tool_approval,context_state,todo_json,model_conn_id,companion_ontology_id,context_mode,runtime_profile_ids`
+
+// convSelectCols 读取列序=convCols+task_id（REQ-636-0ed0/M444-0ed0：INSERT 链不碰 task_id——
+// 会话绑定任务只经 BindTaskConversation 写入，建会话载荷无法伪造绑定）。
+const convSelectCols = convCols + `,task_id`
 
 // idsJSON 多选序列化（nil=nil 不覆盖/清空语义交由调用方；非 nil 编码 JSON 字符串——含空数组 '[]'=显式清空）。
 func idsJSON(ids []string) any {
@@ -69,15 +76,19 @@ func idsJSON(ids []string) any {
 
 // ConversationFilter 会话列表过滤。
 type ConversationFilter struct {
-	Scope       string
-	AgentID     string
-	ProjectID   string
-	WorkspaceID string // REQ-548/M355：工作区归属过滤（工作区树按归属列会话）
+	Scope         string
+	AgentID       string
+	ProjectID     string
+	EngineeringID string // REQ-548/M355：工程归属过滤（工程树按归属列会话）
+	// ExcludeTaskBound REQ-637-6740/D11：剔除智能体任务会话（scope=agent 且 task_id 非空）——任务会话
+	// 在智能体页隐藏，由任务详情「展开过程」承载（同一会话两处列表同现是 121 号 E7 的旧混淆）。
+	// 仅会话列表端点置位；全量导出等存档面不剔除。团队任务会话（项目会话）照常显示。
+	ExcludeTaskBound bool
 }
 
 // ListConversations 按过滤条件列出对话。
 func (s *Store) ListConversations(f ConversationFilter) ([]*Conversation, error) {
-	q := `SELECT ` + convCols + ` FROM conversation WHERE 1=1`
+	q := `SELECT ` + convSelectCols + ` FROM conversation WHERE 1=1`
 	var args []any
 	if f.Scope != "" {
 		q += ` AND scope = ?`
@@ -91,9 +102,12 @@ func (s *Store) ListConversations(f ConversationFilter) ([]*Conversation, error)
 		q += ` AND project_id = ?`
 		args = append(args, f.ProjectID)
 	}
-	if f.WorkspaceID != "" {
-		q += ` AND workspace_id = ?`
-		args = append(args, f.WorkspaceID)
+	if f.EngineeringID != "" {
+		q += ` AND engineering_id = ?`
+		args = append(args, f.EngineeringID)
+	}
+	if f.ExcludeTaskBound {
+		q += ` AND NOT (scope = 'agent' AND task_id IS NOT NULL)`
 	}
 	q += ` ORDER BY updated_at DESC, id`
 	rows, err := s.DB.Query(q, args...)
@@ -114,7 +128,7 @@ func (s *Store) ListConversations(f ConversationFilter) ([]*Conversation, error)
 
 // GetConversation 按 ID 查询。
 func (s *Store) GetConversation(id string) (*Conversation, error) {
-	row := s.DB.QueryRow(`SELECT `+convCols+` FROM conversation WHERE id = ?`, id)
+	row := s.DB.QueryRow(`SELECT `+convSelectCols+` FROM conversation WHERE id = ?`, id)
 	c, err := scanConversation(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -131,13 +145,13 @@ func (s *Store) CreateConversation(c *Conversation) (*Conversation, error) {
 		return nil, &HTTPError{Status: 400, Msg: "scope must be agent|project"}
 	}
 	// REQ-616-aa64/M424-aa64 §4.5-③（121 号 R3 后端小件③，原单树批 R5③ 并入）：直挂路径
-	// default_agent_id 兜底——请求不带 agent_id 且带 workspace_id 时取 ws.DefaultAgentID
-	// （写时复制同原则：显式请求参数优先；工作区未设默认智能体或不存在→维持原 400 人话）。
-	// 挂点与 inheritWorkspaceDefaults 同函数；前端现状显式传参行为不变（API 直调者写入
+	// default_agent_id 兜底——请求不带 agent_id 且带 engineering_id 时取 eng.DefaultAgentID
+	// （写时复制同原则：显式请求参数优先；工程未设默认智能体或不存在→维持原 400 人话）。
+	// 挂点与 inheritEngineeringDefaults 同函数；前端现状显式传参行为不变（API 直调者写入
 	// default_agent_id 真正生效——120 号 E8 后端继承链不兜底缺口收口）。
-	if c.Scope == "agent" && (c.AgentID == nil || *c.AgentID == "") && c.WorkspaceID != nil && *c.WorkspaceID != "" {
-		if ws, werr := s.GetWorkspace(*c.WorkspaceID); werr == nil && ws.DefaultAgentID != "" {
-			c.AgentID = &ws.DefaultAgentID
+	if c.Scope == "agent" && (c.AgentID == nil || *c.AgentID == "") && c.EngineeringID != nil && *c.EngineeringID != "" {
+		if eng, werr := s.GetEngineering(*c.EngineeringID); werr == nil && eng.DefaultAgentID != "" {
+			c.AgentID = &eng.DefaultAgentID
 		}
 	}
 	if c.Scope == "agent" && (c.AgentID == nil || *c.AgentID == "") {
@@ -146,10 +160,10 @@ func (s *Store) CreateConversation(c *Conversation) (*Conversation, error) {
 	if c.Scope == "project" && (c.ProjectID == nil || *c.ProjectID == "") {
 		return nil, &HTTPError{Status: 400, Msg: "project_id required for scope=project"}
 	}
-	// REQ-548/M355：project_id/workspace_id 互斥校验（应用层补位——scope CHECK 不动 SQLite 无法
+	// REQ-548/M355：project_id/engineering_id 互斥校验（应用层补位——scope CHECK 不动 SQLite 无法
 	// ALTER 实测坐实；本函数为唯一写入口，单点守卫覆盖）
-	if c.ProjectID != nil && *c.ProjectID != "" && c.WorkspaceID != nil && *c.WorkspaceID != "" {
-		return nil, &HTTPError{Status: 400, Msg: "project_id and workspace_id are mutually exclusive"}
+	if c.ProjectID != nil && *c.ProjectID != "" && c.EngineeringID != nil && *c.EngineeringID != "" {
+		return nil, &HTTPError{Status: 400, Msg: "project_id and engineering_id are mutually exclusive"}
 	}
 	if c.Title == "" {
 		c.Title = "新对话"
@@ -185,31 +199,31 @@ func (s *Store) CreateConversation(c *Conversation) (*Conversation, error) {
 		compOID = &empty
 	}
 	c.CompanionOntologyID = compOID
-	// REQ-548/M355：工作区归属与创建时继承（写时复制——106 号 §三）。互斥通过后：
-	// 工作区不存在→400（FK 也会拒绝，显式人话）；KB/方案默认值在默认值填充段一次写入会话行，
-	// 运行期装配链/recallKB 单库门禁/retrieval 事件契约零改动。优先级：请求显式参数 > 工作区默认 > 零值
+	// REQ-548/M355：工程归属与创建时继承（写时复制——106 号 §三）。互斥通过后：
+	// 工程不存在→400（FK 也会拒绝，显式人话）；KB/方案默认值在默认值填充段一次写入会话行，
+	// 运行期装配链/recallKB 单库门禁/retrieval 事件契约零改动。优先级：请求显式参数 > 工程默认 > 零值
 	// （前端建会话从不带 kb_id/profile——显式位为前向兼容，106 号 obj-6 如实标注）。
 	// 方案存在性不在 store 层校验（runtime-manager 独立库）——失效走既有 ontology.unavailable 单次降级。
-	if c.WorkspaceID != nil && *c.WorkspaceID != "" {
-		ws, werr := s.GetWorkspace(*c.WorkspaceID)
+	if c.EngineeringID != nil && *c.EngineeringID != "" {
+		eng, werr := s.GetEngineering(*c.EngineeringID)
 		if werr != nil {
-			return nil, &HTTPError{Status: 400, Msg: "workspace not found"}
+			return nil, &HTTPError{Status: 400, Msg: "engineering not found"}
 		}
-		s.inheritWorkspaceDefaults(c, ws)
+		s.inheritEngineeringDefaults(c, eng)
 	}
-	// REQ-550/M357：项目层继承转发（M2——项目无独立覆盖面，仅转发其归属工作区的默认值）。
-	// 合并序维持「会话>智能体>全局」零改动（106 号 §三：工作区不插运行期合并链）；
-	// 未归属项目（workspace_id 空）此段短路=存量路径逐字节不变。
+	// REQ-550/M357：项目层继承转发（M2——项目无独立覆盖面，仅转发其归属工程的默认值）。
+	// 合并序维持「会话>智能体>全局」零改动（106 号 §三：工程不插运行期合并链）；
+	// 未归属项目（engineering_id 空）此段短路=存量路径逐字节不变。
 	if c.Scope == "project" && c.ProjectID != nil && *c.ProjectID != "" {
-		if p, perr := s.GetProject(*c.ProjectID); perr == nil && p.WorkspaceID != "" {
-			if ws, werr := s.GetWorkspace(p.WorkspaceID); werr == nil {
-				s.inheritWorkspaceDefaults(c, ws)
+		if p, perr := s.GetProject(*c.ProjectID); perr == nil && p.EngineeringID != "" {
+			if eng, werr := s.GetEngineering(p.EngineeringID); werr == nil {
+				s.inheritEngineeringDefaults(c, eng)
 			}
-			// 归属工作区已删（SET NULL 竞态窗口）：静默回落零值——与未归属无异
+			// 归属工程已删（SET NULL 竞态窗口）：静默回落零值——与未归属无异
 		}
 	}
 	_, err := s.DB.Exec(`INSERT INTO conversation (`+convCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		c.ID, c.Scope, c.AgentID, c.ProjectID, c.WorkspaceID, c.Title, c.KBID, boolInt(c.EnableKB), c.RuntimeProfileID, boolInt(c.OntologyEnabled), c.TopK, c.MinScore, now(), now(), boolInt(enableSkills), c.InterruptState, "", c.ToolApproval, c.ContextState, c.TodoJSON, c.ModelConnID, c.CompanionOntologyID, c.ContextModeOverride, idsJSON(c.RuntimeProfileIDs))
+		c.ID, c.Scope, c.AgentID, c.ProjectID, c.EngineeringID, c.Title, c.KBID, boolInt(c.EnableKB), c.RuntimeProfileID, boolInt(c.OntologyEnabled), c.TopK, c.MinScore, now(), now(), boolInt(enableSkills), c.InterruptState, "", c.ToolApproval, c.ContextState, c.TodoJSON, c.ModelConnID, c.CompanionOntologyID, c.ContextModeOverride, idsJSON(c.RuntimeProfileIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +271,22 @@ func (s *Store) UpdateConversation(c *Conversation) (*Conversation, error) {
 	return s.GetConversation(c.ID)
 }
 
-// DeleteConversation 删除对话（级联消息与事件）。
+// SetConversationAgent 改绑智能体会话的智能体（REQ-637-6740/M445-6740：待开始任务改负责人，已绑定的
+// 执行会话随之改绑——后续运行由新负责人接续同一上下文）。仅作用于 scope=agent 的会话。
+func (s *Store) SetConversationAgent(id, agentID string) error {
+	cur, err := s.GetConversation(id)
+	if err != nil {
+		return err
+	}
+	if cur.Scope != "agent" {
+		return &HTTPError{Status: 400, Msg: "conversation is not bound to an agent scope"}
+	}
+	_, err = s.DB.Exec(`UPDATE conversation SET agent_id=?,updated_at=? WHERE id=?`, agentID, now(), id)
+	return err
+}
+
+// DeleteConversation 删除对话（级联消息与事件）。绑定任务的会话被删：任务侧 conversation_id 同步清空
+// （REQ-637-6740——不留悬空指针；任务下次启动重建会话，历史随会话删除）。
 func (s *Store) DeleteConversation(id string) error {
 	res, err := s.DB.Exec(`DELETE FROM conversation WHERE id = ?`, id)
 	if err != nil {
@@ -265,6 +294,9 @@ func (s *Store) DeleteConversation(id string) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if _, err := s.DB.Exec(`UPDATE task SET conversation_id='' WHERE conversation_id=?`, id); err != nil {
+		return err
 	}
 	return nil
 }
@@ -366,19 +398,19 @@ func (s *Store) SetConversationTitle(id, title string) error {
 	return nil
 }
 
-// inheritWorkspaceDefaults REQ-548/M355+REQ-550/M357：创建时继承工作区默认值（写时复制）——
-// KBID/RuntimeProfileID 为 nil 时由工作区默认填充（默认库本地存在性校验，失效静默回落零值；
+// inheritEngineeringDefaults REQ-548/M355+REQ-550/M357：创建时继承工程默认值（写时复制）——
+// KBID/RuntimeProfileID 为 nil 时由工程默认填充（默认库本地存在性校验，失效静默回落零值；
 // 方案存在性不在 store 层校验，失效走 ontology.unavailable 降级）。显式参数优先。
-func (s *Store) inheritWorkspaceDefaults(c *Conversation, ws *Workspace) {
-	if c.KBID == nil && ws.DefaultKBID != "" {
-		if _, kerr := s.GetKnowledgeBase(ws.DefaultKBID); kerr == nil {
-			c.KBID = &ws.DefaultKBID
+func (s *Store) inheritEngineeringDefaults(c *Conversation, eng *Engineering) {
+	if c.KBID == nil && eng.DefaultKBID != "" {
+		if _, kerr := s.GetKnowledgeBase(eng.DefaultKBID); kerr == nil {
+			c.KBID = &eng.DefaultKBID
 			c.EnableKB = true // 默认库继承即启用召回（否则默认库无意义）；建后 chip 关闭走 patchConv 正常关闭
 		}
 		// 默认库已删（config 列无 FK）：静默回落零值——与手动新建无异（106 号降级口径）
 	}
-	if c.RuntimeProfileID == nil && ws.DefaultProfileID != "" {
-		c.RuntimeProfileID = &ws.DefaultProfileID
+	if c.RuntimeProfileID == nil && eng.DefaultProfileID != "" {
+		c.RuntimeProfileID = &eng.DefaultProfileID
 		c.OntologyEnabled = true
 	}
 }

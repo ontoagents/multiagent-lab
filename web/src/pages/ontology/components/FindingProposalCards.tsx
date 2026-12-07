@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Button, Card, Input, Space, Tag, Typography } from 'antd'
 import ReactDiffViewer from 'react-diff-viewer-continued'
+import { diffViewerStyles } from '../../../theme/diffViewer'
+import { useAppearance } from '../../../theme/AppearanceProvider'
 import type { QualityReport, Spec } from '../../../api/types'
 
 // REQ-503/M311②：逐 Finding 提案卡（小步提案化——承 69 号 A4 差量修正转正；替代整稿重生成主路径）。
@@ -32,6 +34,8 @@ export default function FindingProposalCards({
   spec: Spec
   onApply: (next: Spec, appliedMessages: string[]) => void
 }) {
+const { tokens: diffTokens, mode: diffMode } = useAppearance()
+const diffStyles = useMemo(() => diffViewerStyles(diffTokens, diffMode), [diffTokens, diffMode])
   const [ignored, setIgnored] = useState<Set<number>>(new Set())
   const [applied, setApplied] = useState<Set<number>>(new Set())
   const [editing, setEditing] = useState<number | null>(null)
@@ -70,29 +74,29 @@ export default function FindingProposalCards({
         return (
           <Card key={idx} size="small" style={{ marginBottom: 8 }} data-testid={`proposal-card-${idx}`}>
             <Space size={6} wrap style={{ marginBottom: 4 }}>
-              <Tag color={p.severity === 'error' ? 'red' : p.severity === 'warning' ? 'orange' : 'default'} style={{ margin: 0, fontSize: 10 }}>
+              <Tag color={p.severity === 'error' ? 'red' : p.severity === 'warning' ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>
                 {p.severity}
               </Tag>
-              <Typography.Text style={{ fontSize: 12.5 }}>{p.message}</Typography.Text>
-              {applied.has(idx) && <Tag color="green" style={{ margin: 0, fontSize: 10 }}>已采纳</Tag>}
+              <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{p.message}</Typography.Text>
+              {applied.has(idx) && <Tag color="green" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>已采纳</Tag>}
             </Space>
             {p.hintOnly ? (
-              <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block' }}>
                 结构类建议仅提示，不代改——请在「结构（层级树）」视图或资产层级浏览中人工调整。
               </Typography.Text>
             ) : applied.has(idx) ? (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>已从草案移除：{afterTargets.join('、')}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>已从草案移除：{afterTargets.join('、')}</Typography.Text>
             ) : (
               <>
-                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>
                   提案：从草案移除 {afterTargets.join('、')}（消解该问题）
                 </Typography.Text>
-                <div style={{ fontSize: 11, marginBottom: 6, maxHeight: 220, overflow: 'auto' }}>
-                  <ReactDiffViewer oldValue={before} newValue={after} splitView={false} useDarkTheme={false} />
+                <div style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6, maxHeight: 220, overflow: 'auto' }}>
+                  <ReactDiffViewer oldValue={before} newValue={after} splitView={false} styles={diffStyles} useDarkTheme={diffMode === 'dark'} />
                 </div>
                 {editing === idx ? (
                   <div style={{ marginBottom: 6 }}>
-                    <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 2 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 2 }}>
                       编辑移除清单（每行一个概念名）：
                     </Typography.Text>
                     <Input.TextArea rows={Math.min(6, afterTargets.length + 1)} value={editText} onChange={(e) => setEditText(e.target.value)} style={{ marginBottom: 4 }} />

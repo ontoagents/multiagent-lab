@@ -29,7 +29,7 @@ function loadScript(src: string): Promise<void> {
   })
 }
 
-const KIND_COLOR: Record<string, string> = { Concept: '#4f46e5', Event: '#d97706' }
+const KIND_COLOR: Record<string, string> = { Concept: 'var(--oa-accent)', Event: 'var(--oa-warn)' }
 
 // REQ-195：数据由页级（CompanionPage）统一获取下发——组件只画图，不再自带取数。
 // 此前「页首图 + 面板内成长图视图」各取一份数据且各挂一套会话状态，是上下重复与
@@ -69,7 +69,7 @@ export default function CompanionGraph3D({ data }: { data: CompanionGraph }) {
         definition: n.definition,
         confidence: n.confidence,
         createdAt: n.created_at,
-        color: KIND_COLOR[n.kind] ?? '#6b7280',
+        color: KIND_COLOR[n.kind] ?? 'var(--oa-fg-2)',
       })),
     [graph],
   )
@@ -250,7 +250,7 @@ export default function CompanionGraph3D({ data }: { data: CompanionGraph }) {
           </Button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>时间轴</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flexShrink: 0 }}>时间轴</Typography.Text>
           <Slider
             range={false}
             min={0}
@@ -261,10 +261,10 @@ export default function CompanionGraph3D({ data }: { data: CompanionGraph }) {
             style={{ flex: 1, margin: '0 4px' }}
             aria-label="成长时间轴（截至某时点的累计视图）"
           />
-          <Typography.Text type="secondary" style={{ fontSize: 11, flexShrink: 0 }}>{cutoff ? cutoff.slice(0, 10) : '全部'}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flexShrink: 0 }}>{cutoff ? cutoff.slice(0, 10) : '全部'}</Typography.Text>
         </div>
-        <div ref={containerRef} style={{ width: '100%', height: 480, borderRadius: 8, background: 'linear-gradient(180deg,#f4f0fb 0%,#eae8f5 100%)' }} />
-        <div style={{ position: 'absolute', zIndex: 5, bottom: 8, left: 10, fontSize: 11, color: 'var(--ant-color-text-tertiary, #888)' }}>
+        <div ref={containerRef} style={{ width: '100%', height: 480, borderRadius: 8, background: 'linear-gradient(180deg,var(--oa-accent-soft) 0%,var(--oa-accent-soft) 100%)' }} />
+        <div style={{ position: 'absolute', zIndex: 5, bottom: 8, left: 10, fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #888)' }}>
           成长序（入图时间）：{byTime.slice(0, 3).map((n) => n.label).join(' → ')}{byTime.length > 3 ? ' …' : ''} · 拖拽旋转 · 滚轮缩放 · 点击聚焦
         </div>
       </div>
@@ -278,7 +278,7 @@ export default function CompanionGraph3D({ data }: { data: CompanionGraph }) {
           <span>实体 <b>{nodes.length}</b></span>
           <span>关系 <b>{links.length}</b></span>
         </div>
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
           节点大小 ∝ 关系度数；内容随对话候选确认累计入图。
         </Typography.Text>
         <div className="onto-flow-info-title spaced">选中实体</div>
@@ -304,7 +304,7 @@ export default function CompanionGraph3D({ data }: { data: CompanionGraph }) {
             {selected.created_at && (
               <div className="onto-flow-detail-row">
                 <span className="onto-flow-detail-label">入图时间</span>
-                <Typography.Text style={{ fontSize: 12 }}>{selected.created_at.slice(0, 19).replace('T', ' ')}</Typography.Text>
+                <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{selected.created_at.slice(0, 19).replace('T', ' ')}</Typography.Text>
               </div>
             )}
           </div>

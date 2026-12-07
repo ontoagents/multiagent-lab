@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { ConfigProvider, App as AntdApp, theme } from 'antd'
-import zhCN from 'antd/locale/zh_CN'
 import App from './App'
 import { AntdBridge } from './lib/antd'
-import { initTheme, readTheme, THEME_EVENT, type ThemeName } from './lib/theme'
+import { initTheme } from './lib/theme'
+import { AppearanceProvider } from './theme/AppearanceProvider'
 import ErrorBoundary from './components/ErrorBoundary'
 import { installNativePickDir } from './api/native'
 import './styles.css'
@@ -14,36 +13,17 @@ import './pages.css'
 // （浏览器/web 部署无 __TAURI__ 全局，补丁自识别、行为不变）。须在任意页面渲染前安装。
 installNativePickDir()
 
-// REQ-240 前端优化⑥：明暗主题——AntD 侧 algorithm 切换，自研 token 侧 html[data-theme] 覆盖
+// 125 号 REQ-644：外观单源——风格包 × 明暗 由 AppearanceProvider 持有，
+// ConfigProvider theme 经 buildAntdTheme 产出（基座期先用现值，零视觉变化）；
+// 自研令牌侧由 Provider 注入 --oa-* CSS 变量，data-mode 为唯一主题属性（REQ-647 摘除 data-theme）。
 function ThemedApp() {
-  const [t, setT] = useState<ThemeName>(readTheme)
-  useEffect(() => {
-    const sync = () => setT(readTheme())
-    window.addEventListener(THEME_EVENT, sync)
-    return () => window.removeEventListener(THEME_EVENT, sync)
-  }, [])
-  const dark = t === 'dark'
   return (
-    <ConfigProvider
-      locale={zhCN}
-      theme={{
-        token: {
-          colorPrimary: dark ? '#818cf8' : '#4f46e5',
-          colorInfo: dark ? '#818cf8' : '#4f46e5',
-          borderRadius: 8,
-          fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
-        },
-        algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      }}
-    >
-      <AntdApp>
-        <AntdBridge />
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </AntdApp>
-    </ConfigProvider>
+    <AppearanceProvider>
+      <AntdBridge />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </AppearanceProvider>
   )
 }
 

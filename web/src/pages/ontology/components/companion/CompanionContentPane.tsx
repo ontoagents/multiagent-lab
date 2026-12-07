@@ -89,16 +89,16 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
                 <Tag color={r.kind === 'Event' ? 'purple' : 'cyan'} style={{ margin: 0 }}>{r.kind === 'Event' ? '事件' : '概念'}</Tag>
               ),
             },
-            { title: '名称', dataIndex: 'label', width: 180, render: (v: string) => <Typography.Text strong style={{ fontSize: 12 }}>{v}</Typography.Text> },
+            { title: '名称', dataIndex: 'label', width: 180, render: (v: string) => <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
             {
               title: '定义', dataIndex: 'definition', ellipsis: { showTitle: false },
               render: (v?: string) => (
-                <Tooltip title={v || undefined}><Typography.Text type="secondary" style={{ fontSize: 12 }}>{v || '（未沉淀定义）'}</Typography.Text></Tooltip>
+                <Tooltip title={v || undefined}><Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v || '（未沉淀定义）'}</Typography.Text></Tooltip>
               ),
             },
             { title: '置信', dataIndex: 'confidence', width: 70, render: (v?: number) => (typeof v === 'number' ? v.toFixed(2) : '—') },
             { title: '时点', dataIndex: 'time_scope', width: 90, render: (v?: string) => v || '—' },
-            { title: '入图时间', dataIndex: 'created_at', width: 150, render: (v?: string) => <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>{fmtTime(v)}</span> },
+            { title: '入图时间', dataIndex: 'created_at', width: 150, render: (v?: string) => <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>{fmtTime(v)}</span> },
             {
               title: '操作', width: 200,
               render: (_: unknown, r: any) => (
@@ -130,7 +130,7 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
                   </Popconfirm>
                   {mergeFrom !== null && mergeFrom !== r.label && (
                     <Button
-                      size="small" type="link" style={{ padding: 0, fontSize: 12 }}
+                      size="small" type="link" style={{ padding: 0, fontSize: 'var(--oa-fs-caption)' }}
                       disabled={busy}
                       onClick={async () => {
                         try {
@@ -149,7 +149,7 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
           ]}
         />
         {mergeFrom !== null && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             正在合并「{mergeFrom}」——在目标实体行点「合并到此」；<Button size="small" type="link" style={{ padding: 0 }} onClick={() => setMergeFrom(null)}>取消</Button>
           </Typography.Text>
         )}
@@ -167,9 +167,9 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
               .map((e, i) => ({ key: i, ...e }))}
             pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
             columns={[
-              { title: '主体', dataIndex: 'source', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 12 }}>{v}</Typography.Text> },
+              { title: '主体', dataIndex: 'source', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
               { title: '关系', dataIndex: 'rel', width: 110, render: (v: string) => <Tag color="geekblue" style={{ margin: 0 }}>{v}</Tag> },
-              { title: '客体', dataIndex: 'target', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 12 }}>{v}</Typography.Text> },
+              { title: '客体', dataIndex: 'target', width: 150, render: (v: string) => <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
               {
                 title: '印证', dataIndex: 'confirm_count', width: 60,
                 render: (v?: number) => (
@@ -178,7 +178,7 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
                   </Tooltip>
                 ),
               },
-              { title: '入图时间', dataIndex: 'created_at', width: 150, render: (v?: string) => <span style={{ color: 'var(--c-ink-3)', fontSize: 11 }}>{fmtTime(v)}</span> },
+              { title: '入图时间', dataIndex: 'created_at', width: 150, render: (v?: string) => <span style={{ color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}>{fmtTime(v)}</span> },
               {
                 title: '操作', width: 60,
                 render: (_: unknown, r: any) =>
@@ -214,7 +214,7 @@ export default function CompanionContentPane({ graph, ontologyId, onChanged }: {
           <Form.Item name="definition" label="定义">
             <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} maxLength={500} />
           </Form.Item>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>置信/来源/入图时间为对话沉淀事实，不可编辑。</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>置信/来源/入图时间为对话沉淀事实，不可编辑。</Typography.Text>
         </Form>
       </Modal>
       <Modal

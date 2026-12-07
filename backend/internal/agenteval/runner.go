@@ -135,18 +135,25 @@ func (c *Client) RunConversation(convID, input string) ([]EventRecord, error) {
 	return events, sc.Err()
 }
 
+// FileCheckResult 确定性文件校验结果（REQ-627-2881②：多步题对工作目录断言产物，不依赖 LLM）。
+type FileCheckResult struct {
+	OK     bool   `json:"ok"`
+	Detail string `json:"detail"`
+}
+
 // TaskResult 单任务评测结果。
 type TaskResult struct {
-	Task      Task         `json:"task"`
-	Answer    string       `json:"answer"`
-	Tools     []string     `json:"tools"`
-	Warnings  []string     `json:"warnings"`
-	TotalTok  int          `json:"total_tokens"`
-	ElapsedMS int64        `json:"elapsed_ms"`
-	Findings  []Finding    `json:"findings"`
-	TraceOK   bool         `json:"trace_ok"`
-	Judge     *JudgeResult `json:"judge,omitempty"`
-	Err       string       `json:"err,omitempty"`
+	Task      Task            `json:"task"`
+	Answer    string          `json:"answer"`
+	Tools     []string        `json:"tools"`
+	Warnings  []string        `json:"warnings"`
+	TotalTok  int             `json:"total_tokens"`
+	ElapsedMS int64           `json:"elapsed_ms"`
+	Findings  []Finding       `json:"findings"`
+	TraceOK   bool            `json:"trace_ok"`
+	Judge     *JudgeResult    `json:"judge,omitempty"`
+	FileCheck *FileCheckResult `json:"file_check,omitempty"` // 多步题必有；确定性校验失败=任务失败（优先于 Judge）
+	Err       string          `json:"err,omitempty"`
 }
 
 // SuiteReport 一组（一个 agent 配置）全任务集结果。
@@ -190,11 +197,16 @@ func RunTask(ctx context.Context, c *Client, agentID string, t Task, judge func(
 	return res
 }
 
-// SummarizeSuite 汇总通过/部分/失败计数（Judge 缺失按轨迹断言兜底计）。
+// SummarizeSuite 汇总通过/部分/失败计数（确定性文件校验优先于 Judge——校验失败即任务失败；
+// Judge 缺失按轨迹断言兜底计）。
 func SummarizeSuite(rep *SuiteReport) {
 	for i := range rep.Results {
 		r := &rep.Results[i]
 		switch {
+		case r.FileCheck != nil && !r.FileCheck.OK:
+			// REQ-627-2881：确定性校验器是一票否决——产物文件不对，语义分再高也不计通过
+			rep.ScoredN++
+			rep.FailN++
 		case r.Judge != nil:
 			rep.ScoredN++
 			switch r.Judge.Score {
@@ -220,7 +232,7 @@ func SummarizeSuite(rep *SuiteReport) {
 // PrintReport 可读报表（跑分器 stdout）。
 func PrintReport(w io.Writer, rep SuiteReport) {
 	fmt.Fprintf(w, "\n===== agenteval 报告（agent=%s）=====\n", rep.AgentID)
-	fmt.Fprintf(w, "%-22s %-10s %-6s %-6s %s\n", "任务", "类别", "轨迹", "Judge", "说明")
+	fmt.Fprintf(w, "%-22s %-10s %-6s %-6s %-6s %s\n", "任务", "类别", "轨迹", "Judge", "文件", "说明")
 	for _, r := range rep.Results {
 		judge := "-"
 		if r.Judge != nil {
@@ -230,13 +242,22 @@ func PrintReport(w io.Writer, rep SuiteReport) {
 		if !r.TraceOK {
 			trace = "FAIL"
 		}
+		file := "-"
+		if r.FileCheck != nil {
+			file = "PASS"
+			if !r.FileCheck.OK {
+				file = "FAIL"
+			}
+		}
 		note := ""
 		if r.Err != "" {
 			note = "err=" + truncate(r.Err, 80)
+		} else if r.FileCheck != nil && !r.FileCheck.OK {
+			note = "文件校验: " + truncate(r.FileCheck.Detail, 90)
 		} else if r.Judge != nil {
 			note = truncate(r.Judge.Reason, 100)
 		}
-		fmt.Fprintf(w, "%-22s %-10s %-6s %-6s %s\n", r.Task.ID, r.Task.Category, trace, judge, note)
+		fmt.Fprintf(w, "%-22s %-10s %-6s %-6s %-6s %s\n", r.Task.ID, r.Task.Category, trace, judge, file, note)
 	}
 	fmt.Fprintf(w, "合计：pass=%d partial=%d fail=%d（评分 %d/%d）\n", rep.PassN, rep.PartialN, rep.FailN, rep.ScoredN, len(rep.Results))
 }

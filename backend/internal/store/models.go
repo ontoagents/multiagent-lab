@@ -68,6 +68,18 @@ type Agent struct {
 	// 开启时会话挂载本体时装配层并入 facade 13 件扩展工具（spec CRUD/校验/CQ 基准）；
 	// 原 6 查询工具挂载即并入的既有语义不变。写类 upsert/delete 入 danger 档审批。
 	OntoOps bool `json:"onto_ops"`
+	// REQ-630-041f/M438：主机命令执行显式开关（false=关〔缺省，存量零变化〕| true=进程内
+	// 装配 run_command/job_* 四工具）。**不是沙箱**：仅开关+绑定目录+审批 danger/all 三前置+
+	// cmdGuard 兜底；沙箱执行世界（SANDBOX_EXEC_WORLD）既有口径完全不受本开关影响。
+	HostExec bool `json:"host_exec"`
+	// REQ-632-98e1/M440：平台基础 harness 提示词开关（nil=缺省开〔迁移 093 与三态缺省〕）；
+	// false=关闭回归存量。AGENTS.md 链不依赖本开关。三态指针——API create/update 缺省
+	// 字段不得写成关闭（bool 零值语义与「默认开」冲突，沿 Temperature/MaxTokens 指针先例）。
+	UseBasePrompt *bool `json:"use_base_prompt"`
+	// REQ-633-3e1c/M441：外部运行时文件系统访问开关（false=关〔缺省，存量零变化〕| true=
+	// 外部 ACP 后端以绑定目录为 cwd（workspace-write 预设），越权经 request_permission 回
+	// 平台审批；界面标注「外部运行时可读写该目录」）。**不是沙箱**：受信控制器定位不变。
+	ExternalFSAcccess bool `json:"external_fs_access"`
 	// REQ-452/M248：备援模型连接清单（JSON 数组）——主连接持续失败时按序切换
 	// （adk ModelFailoverConfig；空数组=不启用，存量零回归）。切换即 run.warning 诚实标注。
 	ModelFailoverConnIDs []string `json:"model_failover_conn_ids"`
@@ -140,29 +152,30 @@ type ProjectFile struct {
 
 // Project 多 Agent 项目。
 type Project struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Description  string   `json:"description"`
-	CollabMode   string   `json:"collab_mode"`   // single | agent_as_tool | transfer
-	WorkflowMode string   `json:"workflow_mode"` // free | sequential | parallel | loop | plan_execute（冻结——演进终点被 dag 取代 REQ-567）| dag（REQ-567/M374 计划生成随 REQ-552）
-	Constraints  string   `json:"constraints"`   // 项目级统一约束（P1）
-	LocalDir     string   `json:"local_dir"`     // 绑定的本地目录绝对路径（REQ-101 v0.17；空=未绑定）
-	// WorkspaceID REQ-550/M357 可选归属工作区（NULL=未归属存量行为不变；REFERENCES SET NULL——
-	// 删工作区项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工作区默认值，项目无独立覆盖面）
-	WorkspaceID string   `json:"workspace_id"`
-	AgentIDs    []string `json:"agent_ids"`   // 成员 Agent
-	Coordinator string   `json:"coordinator"` // 主 Agent（role=coordinator）
-	CreatedAt   string   `json:"created_at"`
-	UpdatedAt   string   `json:"updated_at"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	CollabMode   string `json:"collab_mode"`   // single | agent_as_tool | transfer
+	WorkflowMode string `json:"workflow_mode"` // free | sequential | parallel | loop | plan_execute（冻结——演进终点被 dag 取代 REQ-567）| dag（REQ-567/M374 计划生成随 REQ-552）
+	Constraints  string `json:"constraints"`   // 项目级统一约束（P1）
+	LocalDir     string `json:"local_dir"`     // 绑定的本地目录绝对路径（REQ-101 v0.17；空=未绑定）
+	// EngineeringID REQ-550/M357 可选归属工程（NULL=未归属存量行为不变；REFERENCES SET NULL——
+	// 删工程项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工程默认值，项目无独立覆盖面）
+	EngineeringID string   `json:"engineering_id"` // REQ-638-cf06 T3：wire 键自 workspace_id 切换（旧键仅作输入别名至 T6 摘除）
+	AgentIDs      []string `json:"agent_ids"`   // 成员 Agent
+	Coordinator   string   `json:"coordinator"` // 主 Agent（role=coordinator）
+	CreatedAt     string   `json:"created_at"`
+	UpdatedAt     string   `json:"updated_at"`
 	// ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）：项目会话数标量子查询（projectCols
-	// 尾列，列表/单读全路径出数）——工作区总览「名下项目」卡与树徽标的对话计数数据源。
+	// 尾列，列表/单读全路径出数）——工程总览「名下项目」卡与树徽标的对话计数数据源。
 	ConvCount int `json:"conv_count"`
 }
 
-// Workspace 工作区领域容器（REQ-548/M355，Q-24 实体反转——项目之上的新领域实体，项目保留执行层）。
-// config 引用列（default_kb_id/default_profile_id/default_agent_id）裸 TEXT 无 FK（106 号 mustFix-4：
-// 失效兜底=ResolveConvDefaults 求值校验，方案走 ontology.unavailable 降级路径）。
-type Workspace struct {
+// Engineering 工程（REQ-548/M355 建——原名工作区；REQ-636-0ed0/M444-0ed0 自 workspace 更名，Q-24 实体
+// 反转——项目之上的领域实体，项目保留执行层）。config 引用列（default_kb_id/default_profile_id/
+// default_agent_id）裸 TEXT 无 FK（106 号 mustFix-4：失效兜底=ResolveConvDefaults 求值校验，方案走
+// ontology.unavailable 降级路径）。默认值三列 JSON 键自 T1 起即目标态。
+type Engineering struct {
 	ID               string `json:"id"`
 	Name             string `json:"name"`
 	Description      string `json:"description"`
@@ -171,37 +184,41 @@ type Workspace struct {
 	DefaultAgentID   string `json:"default_agent_id"`
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
-	// ProjectCount/ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）：仅 ListWorkspaces
-	// 行内出数——工作区树徽标「N 项目 · M 对话」与工作区总览计数的唯一闭合路径（前端不做全量聚合）；
-	// conv_count 口径=直挂会话 ∪ 归属项目会话（LEFT JOIN 单条出数）。Get/Create/Update 单行读不含计数。
+	// TaskActiveCount/TaskWaitingCount REQ-636-0ed0/M444-0ed0 任务计数尾列（124 号 §4.1）：仅 ListEngineerings
+	// 行内出数（顶层任务口径）——工程树徽标「N 进行中 · M 等你」与侧栏「等你」总数的唯一闭合路径（前端不做
+	// 全量聚合）。Get/Create/Update 单行读不含计数。
+	TaskActiveCount  int `json:"task_active_count"`
+	TaskWaitingCount int `json:"task_waiting_count"`
+	// ProjectCount/ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）——过渡别名：前端 T3 切到
+	// 任务计数前仍读（conv_count 口径=直挂会话 ∪ 归属项目会话），REQ-641-0c2d T6 随过渡别名一并摘除。
 	ProjectCount int `json:"project_count"`
 	ConvCount    int `json:"conv_count"`
 }
 
 // Notebook 笔记本（REQ-495/M304：自产成果文档资产层容器——Q-23 定位「自产成果（沉淀）」载体）。
-// workspace_id 绑定新 workspace 实体一对多（Q-24 实体反转宿主端；SET NULL=删工作区回落个人资产）。
+// engineering_id 绑定工程实体一对多（Q-24 实体反转宿主端；SET NULL=删工程回落个人资产）。
 type Notebook struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	WorkspaceID *string `json:"workspace_id"`
-	CreatedAt   string  `json:"created_at"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	Description   string  `json:"description"`
+	EngineeringID *string `json:"engineering_id"` // REQ-638-cf06 T3：wire 键切换
+	CreatedAt     string  `json:"created_at"`
+	UpdatedAt     string  `json:"updated_at"`
 }
 
 // NotePage 笔记本页面（两级树第二级；markdown 单源）。
 // source=manual|local|git（MVP 两源=本地目录+git 本地克隆路径；触碰同步=mtime 基线）。
 type NotePage struct {
-	ID         string `json:"id"`
-	NotebookID string `json:"notebook_id"`
-	Title      string `json:"title"`
-	ContentMD  string `json:"content_md"`
-	Source     string `json:"source"`
-	SourceRef  string `json:"source_ref"`
+	ID          string `json:"id"`
+	NotebookID  string `json:"notebook_id"`
+	Title       string `json:"title"`
+	ContentMD   string `json:"content_md"`
+	Source      string `json:"source"`
+	SourceRef   string `json:"source_ref"`
 	SourceMtime string `json:"source_mtime"`
-	Position   int    `json:"position"`
-	CreatedAt  string `json:"created_at"`
-	UpdatedAt  string `json:"updated_at"`
+	Position    int    `json:"position"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
 }
 
 // KBNotebookSource KB 回流引用登记（三拍板③：引用语义+触碰同步——笔记本单源不拷贝）。
@@ -213,14 +230,18 @@ type KBNotebookSource struct {
 }
 
 // Conversation 对话（scope=agent 直聊 / scope=project 项目对话）。
-// WorkspaceID 工作区归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES workspace SET NULL；
-// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。
+// EngineeringID 工程归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES engineering SET NULL；
+// 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。JSON 键 engineering_id
+//（REQ-638-cf06 T3 自 workspace_id 切换，旧键仅作输入别名）。
 type Conversation struct {
-	ID               string  `json:"id"`
-	Scope            string  `json:"scope"`
-	AgentID          *string `json:"agent_id"`
-	ProjectID        *string `json:"project_id"`
-	WorkspaceID      *string `json:"workspace_id"`
+	ID            string  `json:"id"`
+	Scope         string  `json:"scope"`
+	AgentID       *string `json:"agent_id"`
+	ProjectID     *string `json:"project_id"`
+	EngineeringID *string `json:"engineering_id"` // REQ-638-cf06 T3：wire 键切换
+	// TaskID 会话→任务反向指针（REQ-636-0ed0/M444-0ed0，124 号 §4.1）：非空=该会话是某任务的绑定执行会话
+	// （运行联动、项目页徽标、智能体页隐藏均以此判定）；REFERENCES task ON DELETE SET NULL——删任务即解绑。
+	TaskID           *string `json:"task_id"`
 	Title            string  `json:"title"`
 	KBID             *string `json:"kb_id"`
 	EnableKB         bool    `json:"enable_kb"`
@@ -299,6 +320,9 @@ type ModelConnection struct {
 	IsDefault  bool   `json:"is_default"`
 	// ProviderGroupID 供应商分组（REQ-148）：分组标识与 BaseURL 解耦，同一供应商可多实例
 	ProviderGroupID string `json:"provider_group_id,omitempty"`
+	// ContextWindowTokens REQ-631-2cea/M439：上下文窗口声明（tokens；NULL=未声明——
+	// 按模型名前缀预设表回落，未知→128k）。standard 档预算=min(0.8×W, W−输出预留−64k) 下限 24000。
+	ContextWindowTokens *int `json:"context_window_tokens,omitempty"`
 	// ProviderAlias 组别名的连接级快照（List/Get 联查 provider_group 计算返回，展示层用；请求携带会被忽略）
 	ProviderAlias string `json:"provider_alias,omitempty"`
 	CreatedAt     string `json:"created_at"`
@@ -310,3 +334,6 @@ type ModelConnection struct {
 	// 支撑「供应商 → 多模型」语义：Key 归属供应商，组内模型连接经此共享同一密文。
 	CopyKeyFrom string `json:"copy_key_from,omitempty"`
 }
+
+// BasePromptOn REQ-632-98e1/M440：基础提示词开关语义（nil=缺省开）。
+func (a *Agent) BasePromptOn() bool { return a.UseBasePrompt == nil || *a.UseBasePrompt }

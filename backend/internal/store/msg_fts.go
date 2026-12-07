@@ -32,7 +32,7 @@ func (s *Store) MsgFTSReady() bool {
 }
 
 // MsgFTSHit 会话内容检索命中（会话+消息定位+摘要）。
-// REQ-616-aa64/M424-aa64 D1（121 号 R3）：补 scope/workspace_id/project_id 判据——工作区模块
+// REQ-616-aa64/M424-aa64 D1（121 号 R3）：补 scope/engineering_id/project_id 判据——工程模块
 // 载荷按 REQ-587 过滤不含全量会话，内容级 FTS 全库命中会话不在当前载荷时，前端按 scope
 // 分流跨模块打开（lib/deepLink gotoConversation；评审 gap-2「点了没反应」修复）。
 type MsgFTSHit struct {
@@ -45,7 +45,7 @@ type MsgFTSHit struct {
 	Content        string  `json:"content"` // 全文（前端截摘要）
 	Score          float64 `json:"score"`
 	Scope          string  `json:"scope"`        // agent|project（会话归属判据）
-	WorkspaceID    *string `json:"workspace_id"` // 直挂会话归属工作区
+	EngineeringID  *string `json:"engineering_id"` // 直挂会话归属工程（REQ-638-cf06 T3 wire 键切换）
 	ProjectID      *string `json:"project_id"`   // 项目会话归属项目
 }
 
@@ -66,7 +66,7 @@ func (s *Store) SearchMessagesFTS(query, role string, limit int) ([]MsgFTSHit, e
 	}
 	args = append(args, limit)
 	rows, err := s.DB.Query(`SELECT m.conversation_id, m.id, m.role, m.content,
-		bm25(message_fts), c.scope, c.workspace_id, c.project_id FROM message_fts fts
+		bm25(message_fts), c.scope, c.engineering_id, c.project_id FROM message_fts fts
 		JOIN message m ON m.id = fts.message_id
 		JOIN conversation c ON c.id = m.conversation_id `+where+` ORDER BY bm25(message_fts) LIMIT ?`, args...)
 	if err != nil {
@@ -76,7 +76,7 @@ func (s *Store) SearchMessagesFTS(query, role string, limit int) ([]MsgFTSHit, e
 	out := []MsgFTSHit{}
 	for rows.Next() {
 		var h MsgFTSHit
-		if err := rows.Scan(&h.ConversationID, &h.MessageID, &h.Role, &h.Content, &h.Score, &h.Scope, &h.WorkspaceID, &h.ProjectID); err != nil {
+		if err := rows.Scan(&h.ConversationID, &h.MessageID, &h.Role, &h.Content, &h.Score, &h.Scope, &h.EngineeringID, &h.ProjectID); err != nil {
 			return nil, err
 		}
 		h.Score = -h.Score // bm25 取负转正（越大越相关——chunk_fts 同口径）

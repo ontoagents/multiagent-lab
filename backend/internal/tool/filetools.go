@@ -21,12 +21,19 @@ import (
 )
 
 // grep/glob 走查上限（防大目录拖垮；如实截断并在结果中标注）。
+// REQ-629-178f/M437：grep 命中 50→250、glob 路径 200→1000、grep 追加跳过 dist——
+// 仓库级检索可用性对齐（123 号 §1.1「grep ≤300 文件/50 命中」缺口）。
 const (
 	grepMaxFiles    = 300
-	grepMaxHits     = 50
+	grepMaxHits     = 250
 	grepMaxFileLen  = 1 << 20 // 1MB 以上文件跳过
-	globMaxPaths    = 200
+	globMaxPaths    = 1000
 	writeFileMaxLen = 1 << 20 // 1MB
+
+	// REQ-629-178f/M437：read_file 分页上限——单次 ≤2000 行且 ≤51200 字节（dsh read 同口径），
+	// 尾部给「已显示 a-b 行/共 N 行；用 offset 续读」。
+	readMaxLines = 2000
+	readMaxBytes = 51200
 )
 
 // DirToolDeps 目录原语工具依赖：Root 为唯一授权根（绝对路径，装配期已归一校验）。
@@ -48,7 +55,7 @@ type grepOut struct {
 // NewGrepTool 只读内容检索：在授权根内按正则/字面量搜文件内容，返回 file:line:text 命中。
 func NewGrepTool(deps DirToolDeps) (einotool.BaseTool, error) {
 	return utils.InferTool("grep",
-		"在授权目录内按正则（或字面量）搜索文件内容，返回 file:line:text 命中列表（最多 50 条）。用于定位代码/文档中的关键词。",
+		"在授权目录内按正则（或字面量）搜索文件内容，返回 file:line:text 命中列表（最多 250 条；自动跳过 .git/node_modules/dist）。用于定位代码/文档中的关键词。",
 		func(_ context.Context, in grepIn) (*grepOut, error) {
 			pat := strings.TrimSpace(in.Pattern)
 			if pat == "" {
@@ -67,7 +74,7 @@ func NewGrepTool(deps DirToolDeps) (einotool.BaseTool, error) {
 					return nil
 				}
 				if d.IsDir() {
-					if d.Name() == ".git" || d.Name() == "node_modules" {
+					if d.Name() == ".git" || d.Name() == "node_modules" || d.Name() == "dist" {
 						return filepath.SkipDir
 					}
 					return nil
@@ -125,7 +132,7 @@ type globOut struct {
 // NewGlobTool 只读路径匹配：在授权根内按 glob 模式（如 "**/*.go" 的目录递归形态）列文件相对路径。
 func NewGlobTool(deps DirToolDeps) (einotool.BaseTool, error) {
 	return utils.InferTool("glob",
-		"在授权目录内按模式匹配文件路径（如 *.go、data/*.json、**/*.md 递归），返回相对路径列表（最多 200 条）。用于发现文件。",
+		"在授权目录内按模式匹配文件路径（如 *.go、data/*.json、**/*.md 递归），返回相对路径列表（最多 1000 条）。用于发现文件。",
 		func(_ context.Context, in globIn) (*globOut, error) {
 			pat := strings.TrimSpace(in.Pattern)
 			if pat == "" || strings.Contains(pat, "..") {
@@ -226,10 +233,79 @@ func NewWriteFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
 		})
 }
 
-// NewDirReadFileTool 读文件（work_dir 泛化形态，无项目文件登记依赖）：授权根内 SafeJoin 读取，上限 1MB。
+// readFileIn/readFileOut 读文件入出参（projectfiles.go 定义；REQ-629-178f 增分页字段——
+// offset=起始行〔1 基，0/缺省=从头〕，limit=行数〔缺省/上限 2000〕）。
+// 字段在 projectfiles.go（两形态工具共用）。
+
+// readPage 单页读取结果（分页原语，dir/project 两形态 read_file 共用）。
+type readPage struct {
+	Content    string
+	StartLine  int
+	Lines      int
+	TotalLines int
+	Truncated  bool // 还有后续行
+	BytesCut   bool // 单页字节上限截断（超长行场景）
+}
+
+// paginateRead REQ-629-178f/M437：行区间分页——offset〔1 基起始行；0/缺省=从头〕起最多
+// readMaxLines 行且 ≤readMaxBytes 字节；内容尾部附续读提示（模型可见）。全文件 ≤ 上限时
+// 行为与旧整读一致。
+func paginateRead(b []byte, offset, limit int) readPage {
+	if limit <= 0 || limit > readMaxLines {
+		limit = readMaxLines
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	lines := strings.Split(string(b), "\n")
+	total := len(lines)
+	// 去掉末尾空行伪行（尾换行产生的 "" 不计入总行数语义）
+	if total > 0 && lines[total-1] == "" {
+		lines = lines[:total-1]
+		total--
+	}
+	start := 0
+	if offset > 0 {
+		start = offset - 1 // 1 基→0 基内部
+	}
+	if start > total {
+		start = total
+	}
+	end := start + limit
+	if end > total {
+		end = total
+	}
+	sel := lines[start:end]
+	truncated := end < total
+	var cut bool
+	var sb strings.Builder
+	for i, ln := range sel {
+		if sb.Len()+len(ln)+1 > readMaxBytes {
+			sel = sel[:i]
+			truncated = true
+			cut = true
+			end = start + i
+			break
+		}
+		sb.WriteString(ln)
+		sb.WriteString("\n")
+	}
+	content := sb.String()
+	if content != "" {
+		if truncated {
+			content += fmt.Sprintf("\n(已显示第 %d-%d 行，共 %d 行；用 offset=%d 续读)", start+1, end, total, end+1)
+		} else if start > 0 {
+			content += fmt.Sprintf("\n(显示第 %d-%d 行，共 %d 行)", start+1, end, total)
+		}
+	}
+	return readPage{Content: content, StartLine: start + 1, Lines: len(sel), TotalLines: total, Truncated: truncated, BytesCut: cut}
+}
+
+// NewDirReadFileTool 读文件（work_dir 泛化形态，无项目文件登记依赖）：授权根内 SafeJoin 读取。
+// REQ-629-178f/M437：支持 offset/limit 行分页（单次 ≤2000 行且 ≤51200 字节+续读提示）。
 func NewDirReadFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
 	return utils.InferTool("read_file",
-		"读取授权目录内的文本文件（相对路径，上限 1MB）。配合 grep/glob 先定位再精读。",
+		"读取授权目录内的文本文件（相对路径）。大文件自动分页：单次最多 2000 行/50KB，尾部提示用 offset 续读；配合 grep/glob 先定位再精读。",
 		func(_ context.Context, in readFileIn) (*readFileOut, error) {
 			rel := strings.TrimSpace(in.Path)
 			if rel == "" || strings.Contains(rel, "..") {
@@ -247,7 +323,104 @@ func NewDirReadFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
 				b = b[:grepMaxFileLen]
 			}
 			relOut, _ := filepath.Rel(deps.Root, full)
-			return &readFileOut{Path: filepath.ToSlash(relOut), Content: string(b)}, nil
+			pg := paginateRead(b, in.Offset, in.Limit)
+			return &readFileOut{
+				Path: filepath.ToSlash(relOut), Content: pg.Content,
+				StartLine: pg.StartLine, Lines: pg.Lines, TotalLines: pg.TotalLines, Truncated: pg.Truncated,
+			}, nil
+		})
+}
+
+// ---- edit_file（REQ-629-178f/M437①：字面精确编辑原语） ----
+
+type editFileIn struct {
+	Path       string `json:"path" jsonschema:"required"`
+	OldString  string `json:"old_string" jsonschema:"required"`
+	NewString  string `json:"new_string" jsonschema:"required"`
+	ReplaceAll bool   `json:"replace_all,omitempty"`
+}
+
+type editFileOut struct {
+	Error    string   `json:"error,omitempty"` // 业务错误回执（未命中/多命中/越界/IO——文本回喂模型，不炸 run）
+	Path     string   `json:"path,omitempty"`
+	Replaced int      `json:"replaced,omitempty"`
+	LineHint []string `json:"line_hint,omitempty"` // 多命中时的命中行号列表（最多 10 条）
+}
+
+// NewEditFileTool 编辑文件：字面精确替换，默认要求唯一匹配（多命中回执命中行号且零写入；
+// replace_all=true 全部替换）。治「无编辑工具只能整文件 write_file 重写」（123 号 §1.1）。
+func NewEditFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
+	return utils.InferTool("edit_file",
+		"在授权目录内精确编辑既有文本文件：old_string 字面精确匹配，默认必须唯一（多处命中会报错并列出命中行号，可用 replace_all=true 全部替换）。路径为目录内相对路径。适合小步修改；新建文件用 write_file。",
+		func(_ context.Context, in editFileIn) (*editFileOut, error) {
+			rel := strings.TrimSpace(in.Path)
+			if rel == "" || strings.Contains(rel, "..") {
+				return &editFileOut{Error: fmt.Sprintf("path 不合法: %q", in.Path)}, nil
+			}
+			if in.OldString == "" {
+				return &editFileOut{Error: "old_string 不能为空（清空内容请用 write_file 覆写）"}, nil
+			}
+			if in.OldString == in.NewString {
+				return &editFileOut{Error: "old_string 与 new_string 相同，无需编辑"}, nil
+			}
+			full, err := fsutil.SafeJoin(deps.Root, filepath.FromSlash(rel))
+			if err != nil {
+				return &editFileOut{Error: fmt.Sprintf("路径越界: %v", err)}, nil
+			}
+			b, rerr := os.ReadFile(full)
+			if rerr != nil {
+				if os.IsNotExist(rerr) {
+					return &editFileOut{Error: "文件不存在——edit_file 只修改既有文件，新建请用 write_file"}, nil
+				}
+				return &editFileOut{Error: rerr.Error()}, nil
+			}
+			if len(b) > grepMaxFileLen {
+				return &editFileOut{Error: fmt.Sprintf("文件过大（>%d 字节），edit_file 不支持；请用 write_file 分段处理", grepMaxFileLen)}, nil
+			}
+			content := string(b)
+			count := strings.Count(content, in.OldString)
+			if count == 0 {
+				return &editFileOut{Error: "old_string 未命中——请先 read_file 确认精确内容（含空白/缩进/换行）后重试"}, nil
+			}
+			if count > 1 && !in.ReplaceAll {
+				var hint []string
+				off := 0
+				for i := 0; i < count && len(hint) < 10; i++ {
+					idx := strings.Index(content[off:], in.OldString)
+					if idx < 0 {
+						break
+					}
+					abs := off + idx
+					hint = append(hint, fmt.Sprintf("第 %d 行", 1+strings.Count(content[:abs], "\n")))
+					off = abs + len(in.OldString)
+				}
+				return &editFileOut{
+					Error:    fmt.Sprintf("old_string 命中 %d 处（未写入）——缩小上下文保证唯一，或传 replace_all=true 全部替换", count),
+					LineHint: hint,
+				}, nil
+			}
+			n := count
+			if !in.ReplaceAll {
+				n = 1
+			}
+			updated := strings.Replace(content, in.OldString, in.NewString, func() int {
+				if in.ReplaceAll {
+					return -1
+				}
+				return 1
+			}())
+			if len([]rune(updated)) > writeFileMaxLen {
+				return &editFileOut{Error: "编辑后内容超过 1MB 上限，未写入"}, nil
+			}
+			writePath, werr := safeWritePath(deps.Root, rel) // 已存在文件：目录必在，SafeJoin 语义等价
+			if werr != nil {
+				return &editFileOut{Error: fmt.Sprintf("路径越界: %v", werr)}, nil
+			}
+			if werr := os.WriteFile(writePath, []byte(updated), 0o644); werr != nil {
+				return &editFileOut{Error: werr.Error()}, nil
+			}
+			relOut, _ := filepath.Rel(deps.Root, writePath)
+			return &editFileOut{Path: filepath.ToSlash(relOut), Replaced: n}, nil
 		})
 }
 

@@ -105,7 +105,7 @@ func TestHarnessHookedDualToolStillRequiresApproval(t *testing.T) {
 	if err := asm.stepApprovalWrap(context.Background(), ag, assembleScope{}, tb); err != nil {
 		t.Fatal(err)
 	}
-	asm.stepNormalizeAndGate(context.Background(), ag, tb)
+	asm.stepNormalizeAndGate(context.Background(), ag, assembleScope{}, tb)
 	_, err := tb.Tools[0].(einotool.InvokableTool).InvokableRun(context.Background(), "{}")
 	if err == nil || !strings.Contains(err.Error(), "interrupt") || probe.calls.Load() != 0 {
 		t.Fatalf("missing approval: calls=%d err=%v", probe.calls.Load(), err)

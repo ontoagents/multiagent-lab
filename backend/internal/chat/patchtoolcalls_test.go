@@ -28,7 +28,7 @@ func TestPatchedUnknownToolResult_Req454(t *testing.T) {
 
 func TestNewChatModelAgent_WithPatchMiddleware_Req454(t *testing.T) {
 	fake := &fakeInner{}
-	inst, err := newChatModelAgent(context.Background(), "t", "d", "inst", 3, fake, nil, nil)
+	inst, err := newChatModelAgent(context.Background(), "t", "d", "inst", 3, fake, nil, nil, 0)
 	if err != nil {
 		t.Fatalf("挂 patchtoolcalls 中间件后装配失败: %v", err)
 	}

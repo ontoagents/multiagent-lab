@@ -97,24 +97,24 @@ export default function DelegatePanel({ conversationId, open, onClose }: {
             const meta = STATUS_META[d.status] ?? STATUS_META.running
             return (
               // REQ-488：委派卡去框改分隔线；状态灰字（仅失败留色）；操作钮灰图标 hover；字号统一 13/12 两档
-              <div key={d.id} data-testid="delegate-item" style={{ padding: '10px 2px', borderBottom: '1px solid var(--c-line, #e6e8f0)' }}>
+              <div key={d.id} data-testid="delegate-item" style={{ padding: '10px 2px', borderBottom: '1px solid var(--oa-line)' }}>
                 <Space size={6} wrap style={{ marginBottom: 4 }}>
                   {meta.color ? (
                     <Tag color={meta.color} style={{ margin: 0 }}>{meta.label}</Tag>
                   ) : (
-                    <Typography.Text type="secondary" style={{ margin: 0, fontSize: 12 }}>{meta.label}</Typography.Text>
+                    <Typography.Text type="secondary" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{meta.label}</Typography.Text>
                   )}
-                  <Typography.Text strong style={{ fontSize: 13 }}>{d.member_name || d.member_agent_id}</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{new Date(d.created_at).toLocaleString()}</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{d.member_name || d.member_agent_id}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{new Date(d.created_at).toLocaleString()}</Typography.Text>
                 </Space>
-                <Typography.Paragraph style={{ margin: 0, fontSize: 13 }} ellipsis={{ rows: 2, expandable: true, symbol: '展开' }}>
+                <Typography.Paragraph style={{ margin: 0, fontSize: 'var(--oa-fs-body)' }} ellipsis={{ rows: 2, expandable: true, symbol: '展开' }}>
                   {d.task}
                 </Typography.Paragraph>
                 {d.steer_note && (
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>插话：{d.steer_note}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>插话：{d.steer_note}</Typography.Text>
                 )}
                 {d.status === 'failed' && d.error && (
-                  <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>{d.error}</Typography.Text>
+                  <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>{d.error}</Typography.Text>
                 )}
                 <Space size={2} style={{ marginTop: 6 }}>
                   {d.status === 'running' && (
@@ -136,7 +136,7 @@ export default function DelegatePanel({ conversationId, open, onClose }: {
                   )}
                   {d.child_conversation_id && (
                     <Tooltip title={`子会话 ${d.child_conversation_id.slice(0, 8)}…（历史持久化，可冷恢复）`}>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>子会话在档</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>子会话在档</Typography.Text>
                     </Tooltip>
                   )}
                 </Space>
@@ -153,7 +153,7 @@ export default function DelegatePanel({ conversationId, open, onClose }: {
         okText="提交插话"
         okButtonProps={{ loading: busy }}
       >
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
           插话落入子会话并标记；子智能体当前轮结束后自动续跑一轮消费插话（轮界接续，非 token 级中断注入）。
         </Typography.Text>
         <Input.TextArea
@@ -170,8 +170,8 @@ export default function DelegatePanel({ conversationId, open, onClose }: {
         footer={<Button type="primary" onClick={() => setResult(null)}>关闭</Button>}
         width={560}
       >
-        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12.5, maxHeight: 420, overflow: 'auto' }}>{result?.text}</pre>
-        <Typography.Text type="secondary" style={{ fontSize: 11 }}>摘要 ≤2000 字符；全文在子会话（历史持久化）。</Typography.Text>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 'var(--oa-fs-caption)', maxHeight: 420, overflow: 'auto' }}>{result?.text}</pre>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>摘要 ≤2000 字符；全文在子会话（历史持久化）。</Typography.Text>
       </Modal>
     </Drawer>
   )

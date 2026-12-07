@@ -10,6 +10,7 @@ import {
   FileOutlined,
   FolderOpenOutlined,
   FolderOutlined,
+  InfoCircleOutlined,
   LeftOutlined,
   ReloadOutlined,
   SettingOutlined,
@@ -20,7 +21,7 @@ import { projectFullPayload } from '../api/payload' // REQ-400①③：单源载
 import CollabTopology from './CollabTopology'
 import AIOptimizeButton from './AIOptimizeButton'
 import SaveToNotebookModal from './SaveToNotebookModal'
-import type { Agent, DirValidation, GitBranch, GitCommit, GitFileChange, GitWorkingFile, Project, ProjectDirEntry, Workspace } from '../api/types'
+import type { Agent, DirValidation, GitBranch, GitCommit, GitFileChange, GitWorkingFile, Project, ProjectDirEntry, Engineering } from '../api/types'
 import DirCheckResult from './DirCheckResult'
 import RelationConsequenceBlock from './RelationConsequenceBlock'
 import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句单源——转发源区落点）
@@ -28,11 +29,16 @@ import { useUI } from '../store/ui'
 
 export type PanelView = 'files' | 'git' | 'config' | 'collab'
 
-/** 侧边栏小节标题（左对齐小标题；窄面板收紧边距） */
-function Section({ children, first }: { children: ReactNode; first?: boolean }) {
+/** 侧边栏小节标题（左对齐小标题；窄面板收紧边距；REQ-622-9268/M432-9268：hint 说明语收悬停 Tooltip 图标） */
+function Section({ children, first, hint }: { children: ReactNode; first?: boolean; hint?: string }) {
   return (
     <Divider titlePlacement="left" plain style={{ margin: first ? '0 0 12px' : '4px 0 12px' }}>
       {children}
+      {hint != null && (
+        <Tooltip title={hint}>
+          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }} />
+        </Tooltip>
+      )}
     </Divider>
   )
 }
@@ -99,7 +105,7 @@ function gitStatusTag(s?: string | null) {
       {hit.text}
     </Tag>
   ) : (
-    <span style={{ fontSize: 11, color: 'var(--c-ink-3)' }}>{hit.text}</span>
+    <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>{hit.text}</span>
   )
 }
 
@@ -332,7 +338,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
             <span>
               未绑定本地目录
               <br />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 绑定后，对话生成的文档（save_file）将写入此目录并在此可见。
               </Typography.Text>
             </span>
@@ -375,7 +381,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
 
       {err ? (
         // REQ-489：Alert 盒降盒——错误一行警示文（REQ-483 视觉语言）
-        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>目录读取失败：{err}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', padding: '6px 0' }}>目录读取失败：{err}</Typography.Text>
       ) : previewLoading ? (
         <Spin size="small" />
       ) : previewErr ? (
@@ -385,7 +391,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
               返回
             </Button>
           </div>
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>无法预览：{previewErr}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', padding: '6px 0' }}>无法预览：{previewErr}</Typography.Text>
         </>
       ) : preview ? (
         <>
@@ -416,13 +422,13 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
                 </span>
                 {gitStatusTag(e.git_status)}
                 {!e.is_dir && <span className="proj-entry-size">{fmtSize(e.size)}</span>}
-                {/* REQ-495②段尾项：「存笔记本」去向动作（灰字静音口径；归属工作区+绑定笔记本后写入 note_page） */}
+                {/* REQ-495②段尾项：「存笔记本」去向动作（灰字静音口径；归属工程+绑定笔记本后写入 note_page） */}
                 {!e.is_dir && (
-                  <Tooltip title="保存到笔记本（写入当前项目归属工作区绑定的笔记本）" placement="top">
+                  <Tooltip title="保存到笔记本（写入当前项目归属工程绑定的笔记本）" placement="top">
                     <Button
                       size="small"
                       type="text"
-                      style={{ marginLeft: 2, color: 'var(--c-ink-3)', fontSize: 11 }}
+                      style={{ marginLeft: 2, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }}
                       aria-label={`存笔记本 ${e.name}`}
                       data-testid={`save-notebook-${e.name}`}
                       onClick={(ev) => {
@@ -445,7 +451,7 @@ function FilesView({ project, onOpenConfig }: { project: Project; onOpenConfig: 
 }
 
 // ---------------------------------------------------------------------------
-// Git 视图（REQ-102 深度版：分支切换 + 提交历史时间线 + 每提交变更明细/patch + 工作区变更）
+// Git 视图（REQ-102 深度版：分支切换 + 提交历史时间线 + 每提交变更明细/patch + 工程变更）
 // ---------------------------------------------------------------------------
 
 /** git iso-strict 日期 → 同年 "MM-DD HH:mm"，跨年 "YY-MM-DD HH:mm" */
@@ -470,7 +476,7 @@ function gitCodeTag(code: string) {
   }
   const hit = map[code] ?? { color: 'default', text: code || '—' }
   return (
-    <Tag color={hit.color} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+    <Tag color={hit.color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
       {hit.text}
     </Tag>
   )
@@ -580,7 +586,7 @@ function GitView({ project }: { project: Project }) {
     return (
       <div className="proj-view-body">
         {/* REQ-489：Alert 盒降盒——错误一行警示文 */}
-        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>Git 信息读取失败：{err}</Typography.Text>
+        <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', padding: '6px 0' }}>Git 信息读取失败：{err}</Typography.Text>
       </div>
     )
   }
@@ -611,7 +617,7 @@ function GitView({ project }: { project: Project }) {
             {patch?.path || '提交完整 diff'}
           </span>
         </div>
-        {patchLoading ? <Spin size="small" /> : patchErr ? <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', padding: '6px 0' }}>无法查看 diff：{patchErr}</Typography.Text> : <pre className="proj-preview">{patch?.text || '（空 diff）'}</pre>}
+        {patchLoading ? <Spin size="small" /> : patchErr ? <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', padding: '6px 0' }}>无法查看 diff：{patchErr}</Typography.Text> : <pre className="proj-preview">{patch?.text || '（空 diff）'}</pre>}
       </div>
     )
   }
@@ -672,7 +678,7 @@ function GitView({ project }: { project: Project }) {
                 {(c.refs ?? []).length > 0 && (
                   <span className="git-refs">
                     {(c.refs ?? []).map((rf) => (
-                      <Tag key={rf} color={rf === 'HEAD' ? 'gold' : 'blue'} style={{ marginInlineStart: 4, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                      <Tag key={rf} color={rf === 'HEAD' ? 'gold' : 'blue'} style={{ marginInlineStart: 4, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                         {rf}
                       </Tag>
                     ))}
@@ -728,18 +734,18 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
   const [dirCheck, setDirCheck] = useState<DirValidation | null>(null)
   const [checking, setChecking] = useState(false)
 
-  // REQ-550/M357：归属工作区下拉数据源 + 即时保存（解除归属低风险不设确认）
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
+  // REQ-550/M357：归属工程下拉数据源 + 即时保存（解除归属低风险不设确认）
+  const [workspaces, setEngineerings] = useState<Engineering[]>([])
   const [wsLoading, setWsLoading] = useState(false)
   useEffect(() => {
     setWsLoading(true)
-    api.listWorkspaces().then(setWorkspaces).catch(() => setWorkspaces([])).finally(() => setWsLoading(false))
+    api.listEngineerings().then(setEngineerings).catch(() => setEngineerings([])).finally(() => setWsLoading(false))
   }, [])
   const { showToast: showWsToast, bumpData: wsBump } = useUI()
-  const changeWorkspace = async (wsId: string) => {
+  const changeEngineering = async (wsId: string) => {
     try {
-      await api.setProjectWorkspace(project.id, wsId)
-      showWsToast(wsId ? '已归属工作区（新会话起继承默认值）' : '已解除归属：已建会话的库/方案默认值保持不变；跨会话记忆自下轮起不再注入') // REQ-581/M396
+      await api.setProjectEngineering(project.id, wsId)
+      showWsToast(wsId ? '已归属工程（新会话起继承默认值）' : '已解除归属：已建会话的库/方案默认值保持不变；跨会话记忆自下轮起不再注入') // REQ-581/M396
       wsBump()
       onChanged?.()
     } catch (e: any) {
@@ -840,15 +846,12 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} />
         </Form.Item>
 
+        {/* REQ-622-9268/M432-9268：绑定授权警示收悬停 Tooltip（并入字段 tooltip；正文不占版面） */}
         <Section>本地目录（可选）</Section>
-        {/* REQ-489：Alert 盒降盒——字段下灰字一行 */}
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-          绑定即授权：绑定后项目智能体获得该目录内文件读写权限（越界强制防护、调用可审计）——请仅绑定可信目录。
-        </Typography.Text>
         <Form.Item
           label="本地目录"
           className="item-inline"
-          tooltip="支持 Windows 盘符与 POSIX 路径"
+          tooltip="绑定即授权：绑定后项目智能体获得该目录内文件读写权限（越界强制防护、调用可审计）——请仅绑定可信目录。支持 Windows 盘符与 POSIX 路径。"
         >
           <Space.Compact style={{ width: '100%' }}>
             <Form.Item name="local_dir" noStyle>
@@ -878,35 +881,34 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} />
         </Form.Item>
 
-        {/* REQ-550/M357：可选归属工作区（M2——归属是显式动作走专属端点即时保存，
-            不并入整行 PUT；UpdateProject SQL 不写 workspace_id 列防整行保存误清归属）。
-            REQ-616-aa64/M424-aa64 C3（121 号 R3）：区块标题「默认值转发源（归属工作区）」+
-            已归属工作区名 chip 点击跳工作区模块（跨模块互链）+说明句补解除归属后果（REQ-581 口径） */}
-        <Section>默认值转发源（归属工作区）</Section>
-        {/* REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句四点之一——转发源区先见全站唯一关系句） */}
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
-          {RELATION_SENTENCE}
-        </Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-          归属后项目新建会话自动继承工作区默认知识库与本体方案（写时复制）；解除归属后已建会话的库/方案默认值保持不变，跨会话记忆自下轮起不再注入。
-        </Typography.Text>
-        {project.workspace_id && (
+        {/* REQ-550/M357：可选归属工程（M2——归属是显式动作走专属端点即时保存，
+            不并入整行 PUT；UpdateProject SQL 不写 engineering_id 列防整行保存误清归属）。
+            REQ-616-aa64/M424-aa64 C3（121 号 R3）：区块标题「默认值转发源（归属工程）」+
+            已归属工程名 chip 点击跳工程模块（跨模块互链）+说明句补解除归属后果（REQ-581 口径） */}
+        {/* REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句四点之一——转发源区先见全站唯一关系句）。
+            REQ-622-9268/M432-9268：关系句+继承/解除后果说明收悬停 Tooltip（Section hint；句单源不变，呈现点收窄） */}
+        <Section
+          hint={`${RELATION_SENTENCE}归属后项目新建会话自动继承工程默认知识库与本体方案（写时复制）；解除归属后已建会话的库/方案默认值保持不变，跨会话记忆自下轮起不再注入。`}
+        >
+          默认值转发源（归属工程）
+        </Section>
+        {project.engineering_id && (
           <div style={{ marginBottom: 8 }}>
             <button
               type="button"
               className="proj-ws-chip"
-              style={{ fontSize: 12, lineHeight: '22px', padding: '0 10px' }}
+              style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: '22px', padding: '0 10px' }}
               data-testid="proj-ws-forward-chip"
-              title={`默认值转发源：工作区「${workspaces.find((w) => w.id === project.workspace_id)?.name ?? project.workspace_id}」——点击到工作区模块查看`}
+              title={`默认值转发源：工程「${workspaces.find((w) => w.id === project.engineering_id)?.name ?? project.engineering_id}」——点击到工程模块查看`}
               onClick={() => {
                 try {
-                  sessionStorage.setItem('eino.focus.workspace', project.workspace_id!)
+                  sessionStorage.setItem('eino.focus.engineering', project.engineering_id!)
                 } catch { /* 配额满静默 */ }
-                useUI.getState().setPage('workspaces')
-                window.dispatchEvent(new CustomEvent('eino:goto.workspace'))
+                useUI.getState().setPage('engineerings')
+                window.dispatchEvent(new CustomEvent('eino:goto.engineering'))
               }}
             >
-              ▦ 工作区《{workspaces.find((w) => w.id === project.workspace_id)?.name ?? project.workspace_id}》
+              ▦ 工程《{workspaces.find((w) => w.id === project.engineering_id)?.name ?? project.engineering_id}》
             </button>
           </div>
         )}
@@ -914,12 +916,12 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
           size="small"
           allowClear
           placeholder="未归属——项目独立运行"
-          value={project.workspace_id || undefined}
+          value={project.engineering_id || undefined}
           loading={wsLoading}
           style={{ width: '100%' }}
           data-testid="proj-workspace-select"
           options={workspaces.map((w) => ({ value: w.id, label: w.name }))}
-          onChange={(v) => changeWorkspace(v ?? '')}
+          onChange={(v) => changeEngineering(v ?? '')}
         />
       </Form>
 
@@ -930,7 +932,7 @@ function ConfigView({ project, onChanged }: { project: Project; onChanged?: () =
         <Popconfirm
           title={`删除项目「${project.name}」？`}
           // REQ-615-721e/M423-721e C6（121 号 §4.2-C6/§4.4）：description 换「关系与后果」对照块——
-          // 删项目=内容级联硬删，与删工作区（容器脱钩）并置对照（文案单源=共享组件）
+          // 删项目=内容级联硬删，与删工程（容器脱钩）并置对照（文案单源=共享组件）
           description={<RelationConsequenceBlock kind="project" />}
           okText="删除"
           okButtonProps={{ danger: true }}
@@ -995,37 +997,34 @@ function CollabView({ project, agents, onChanged }: { project: Project; agents: 
           memberIds: Object.entries(selected).filter(([, r]) => r === 'member').map(([id]) => id),
         }}
       />
-      <Section>协作模式</Section>
-      {/* REQ-251：智能体侧板 Graph 占位说明并入此处（编排配置的真正归属地） */}
-      <div className="member-hint" style={{ marginBottom: 8 }}>
-        项目会话由主智能体调度（M4 生效）：成员经 agent_as_tool（委派为工具）或 transfer（路由移交）并入运行；工作流模式控制成员执行拓扑。
-      </div>
+      {/* REQ-622-9268/M432-9268：调度说明收悬停 Tooltip（Section hint；REQ-251 编排配置归属地不变） */}
+      <Section hint="项目会话由主智能体调度：成员经 agent_as_tool（委派为工具）或 transfer（路由移交）并入运行；工作流模式控制成员执行拓扑。">协作模式</Section>
       <Form layout="vertical" requiredMark={false} size="small">
         <Form.Item label="协作模式" className="item-inline">
           <Select value={collabMode} options={COLLAB_OPTIONS} onChange={setCollabMode} />
         </Form.Item>
         {collabMode === 'transfer' && (
-          // REQ-489：Alert 盒降盒——警示一行文（保留警示色）
-          <Typography.Text type="warning" style={{ fontSize: 12, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+          // REQ-489：Alert 盒降盒——警示一行文（保留警示色；REQ-622：选择后果属即时反馈不收 tooltip）
+          <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
             transfer 为官方 NOT RECOMMENDED 路线（REQ-208 定案保留对照）：控制权转移后协调者失去编排权，委派韧性（错误降级/超时/可继续）仅 agent_as_tool 承载——新项目建议 agent_as_tool。
           </Typography.Text>
         )}
-        <Form.Item label="工作流模式" className="item-inline">
+        {/* REQ-622-9268/M432-9268：工作流模式说明收悬停 Tooltip（随选中模式动态给出确定性拓扑口径） */}
+        <Form.Item
+          label="工作流模式"
+          className="item-inline"
+          tooltip={
+            workflowMode && workflowMode !== 'free'
+              ? `${{ sequential: '顺序', parallel: '并行', loop: '循环', plan_execute: '计划执行', dag: 'DAG 计划' }[workflowMode] ?? workflowMode}工作流（REQ-205/M40，Eino ADK 工作流原语）：成员即节点（主智能体首个，余按名称序）、确定性拓扑无 LLM 路由；loop 迭代上限固定 3。推荐默认仍为 free + agent_as_tool。`
+              : 'free=无确定性拓扑（LLM 自主路由，默认）；选顺序/并行/循环等值后切换为确定性工作流拓扑（成员即节点）。'
+          }
+        >
           <Select value={workflowMode} options={WORKFLOW_OPTIONS} onChange={setWorkflowMode} />
         </Form.Item>
-        {workflowMode && workflowMode !== 'free' && (
-          // REQ-489：Alert 盒降盒——说明灰字一行
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
-            {`${{ sequential: '顺序', parallel: '并行', loop: '循环', plan_execute: '计划执行' }[workflowMode] ?? workflowMode}工作流已兑现（REQ-205/M40，Eino ADK 工作流原语）：成员即节点（主智能体首个，余按名称序）、确定性拓扑无 LLM 路由；官方注记 NOT RECOMMENDED（transfer 全上下文共享，经验上未证优于 AgentTool 组合）——推荐默认仍为 free + agent_as_tool。loop 迭代上限固定 3。`}
-          </Typography.Text>
-        )}
       </Form>
-      <div className="member-hint" style={{ marginBottom: 8 }}>
-        成员单次被委派的执行超时（delegate_timeout_seconds）在各成员智能体「Loop」页配置（REQ-319 A2）——项目侧不重复提供，避免两处配置漂移。
-      </div>
-      <Section>成员智能体</Section>
+      {/* REQ-622-9268/M432-9268：委派超时指路与勾选说明合并收悬停 Tooltip（Section hint） */}
+      <Section hint="勾选参与项目的成员并指定主智能体。成员单次被委派的执行超时（delegate_timeout_seconds）在各成员智能体「Loop」页配置（REQ-319 A2）——项目侧不重复提供，避免两处配置漂移。">成员智能体</Section>
       <div className="member-block">
-        <div className="member-hint">勾选参与项目的成员并指定主智能体。</div>
         {agents.length === 0 && <div className="empty-hint">还没有智能体，请先到「智能体」页创建</div>}
         {agents.map((a) => (
           <div key={a.id} className="member-row">

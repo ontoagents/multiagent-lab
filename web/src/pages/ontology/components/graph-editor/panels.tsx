@@ -56,7 +56,7 @@ export function NodePanel({
           options={others.map((c) => ({ value: c.name, label: c.label || c.name }))}
         />
         <Input size="small" addonBefore="同义词" value={synonyms} onChange={(e) => setSynonyms(e.target.value)} placeholder="顿号/逗号分隔，如 客户、甲方（REQ-419）" />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           实例 {instCount} 个（v1 在此处只读；增删走 Spec 编辑或 CSV 灌装）
         </Typography.Text>
         <Space size={6}>
@@ -157,9 +157,9 @@ export function InstancePanel({
           height="96px"
           placeholder='属性 JSON，如 {"year": 2024}'
         />
-        {attrsErr && <Typography.Text type="danger" style={{ fontSize: 12 }}>属性不合法：{attrsErr}</Typography.Text>}
+        {attrsErr && <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>属性不合法：{attrsErr}</Typography.Text>}
         {(instance.relations?.length ?? 0) > 0 && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             实例关系：{instance.relations!.map((r) => `—${r.rel}→ ${r.target}`).join('，')}（画布点连线删除）
           </Typography.Text>
         )}
@@ -173,7 +173,7 @@ export function InstancePanel({
             </Button>
           </Popconfirm>
         </Space>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           实例改名不进画布（name 是引用键）；如需改名请到 Spec 编辑。
         </Typography.Text>
       </div>

@@ -61,7 +61,7 @@ export default function LifecyclePane({ open, onClose }: { open: boolean; onClos
       width: 160,
       render: (v, r) => (
         <Tooltip title={r.profile_id}>
-          <Typography.Text strong style={{ fontSize: 12.5 }}>{v}</Typography.Text>
+          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text>
         </Tooltip>
       ),
     },
@@ -80,19 +80,19 @@ export default function LifecyclePane({ open, onClose }: { open: boolean; onClos
       title: '本体（当前版本 / 加载快照）',
       render: (_, r) => (
         <Space size={4} wrap>
-          {r.ontologies.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>未配置本体</Typography.Text>}
+          {r.ontologies.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未配置本体</Typography.Text>}
           {r.ontologies.map((oid) => {
             const drifted = (r.drifted ?? []).includes(oid)
             const loaded = r.loaded[oid]
             const cur = r.current[oid]
             return (
-              <Tag key={oid} color={drifted ? 'orange' : 'default'} style={{ margin: 0, fontSize: 11 }}>
+              <Tag key={oid} color={drifted ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>
                 {oid.slice(0, 10)}… {cur ?? '?'}/{loaded ?? '—'}
                 {drifted ? ' ⚠' : ''}
               </Tag>
             )
           })}
-          {r.unknown_drift && <Tag color="default" style={{ margin: 0, fontSize: 11 }}>无加载基线</Tag>}
+          {r.unknown_drift && <Tag color="default" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>无加载基线</Tag>}
         </Space>
       ),
     },
@@ -106,7 +106,7 @@ export default function LifecyclePane({ open, onClose }: { open: boolean; onClos
       {...drawerSizeProps('lifecycle', DRAWER_SIZES.large)}
       title={
         <Space>
-          <ThunderboltOutlined style={{ color: 'var(--c-brand)' }} />
+          <ThunderboltOutlined style={{ color: 'var(--oa-accent)' }} />
           方案生命周期（REQ-155 · plan / apply）
         </Space>
       }
@@ -149,9 +149,9 @@ export default function LifecyclePane({ open, onClose }: { open: boolean; onClos
           />
           {plan.actions.length > 0 && (
             <Card size="small" style={{ marginTop: 12 }}>
-              <Typography.Paragraph strong style={{ fontSize: 12.5, marginBottom: 6 }}>动作清单</Typography.Paragraph>
+              <Typography.Paragraph strong style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6 }}>动作清单</Typography.Paragraph>
               {plan.actions.map((a, i) => (
-                <div key={i} style={{ fontSize: 12, marginBottom: 4 }}>
+                <div key={i} style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 4 }}>
                   <Tag color={a.action === 'start' ? 'green' : 'orange'} style={{ margin: 0 }}>
                     {a.action === 'start' ? <PlayCircleOutlined /> : <ReloadOutlined />} {a.action}
                   </Tag>
@@ -164,7 +164,7 @@ export default function LifecyclePane({ open, onClose }: { open: boolean; onClos
             </Card>
           )}
           {plan.actions.length === 0 && plan.profiles.length > 0 && (
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               漂移检测说明：方案启动/重载成功时会记录各本体加载版本快照；本体保存新版本后此处将出现 reload 计划。stop 不入计划——摘除方案 = 删除其配置。
             </Typography.Text>
           )}

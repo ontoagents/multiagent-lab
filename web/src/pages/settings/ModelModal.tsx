@@ -7,7 +7,7 @@
  * - 协议联动（REQ-172）：anthropic 仅 chat（Anthropic 无官方向量接口）。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Form, Input, Modal, Select, Space, Switch } from 'antd'
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch } from 'antd'
 import { api } from '../../api/client'
 import type { ModelConnection } from '../../api/types'
 import { useUI } from '../../store/ui'
@@ -45,6 +45,7 @@ export function ModelModal({ conn, groups, conns, initialProvider, onClose, onSa
         model_name: editConn.model_name,
         conn_type: editConn.conn_type,
         is_default: editConn.is_default,
+        context_window_tokens: editConn.context_window_tokens,
       })
       loadedProvider.current = key
     } else {
@@ -160,6 +161,7 @@ export function ModelModal({ conn, groups, conns, initialProvider, onClose, onSa
           model_name: v.model_name,
           conn_type: anthropic ? 'chat' : v.conn_type,
           is_default: v.is_default,
+          context_window_tokens: v.context_window_tokens ?? null, // REQ-631：清空即回落预设
         })
         if (v.is_default) await api.setDefaultConnection(editConn.id)
       } else if (inlineNew) {
@@ -287,6 +289,14 @@ export function ModelModal({ conn, groups, conns, initialProvider, onClose, onSa
         <div style={{ display: 'flex', gap: 12 }}>
           <Form.Item name="model_name" label="模型名" rules={[{ required: true, message: '模型名必填' }]} style={{ flex: 1, marginBottom: 12 }}>
             <Input placeholder={anthropic ? 'claude-sonnet-4-5' : 'deepseek-chat'} />
+          </Form.Item>
+          {/* REQ-631-2cea/M439：上下文窗口声明（选填）——standard 档预算随其计算；空=预设/128k 回落 */}
+          <Form.Item
+            name="context_window_tokens"
+            label={<span>上下文窗口 <HintIcon text="选填（tokens）。声明后「标准」上下文预算按 窗口×80% 自动计算（下限 24k）；留空按模型名预设回落（claude 200k/gemini 1M），未知默认 128k。" /></span>}
+            style={{ width: 170, marginBottom: 12 }}
+          >
+            <InputNumber min={1000} step={1000} style={{ width: '100%' }} placeholder="128k（默认）" />
           </Form.Item>
           <Form.Item name="is_default" label={<span>类型默认 <HintIcon text="chat / embedding 各至多一条默认连接，供智能体「跟随全局默认」引用" /></span>} valuePropName="checked" style={{ width: 190, marginBottom: 12 }}>
             <Switch checkedChildren="默认" unCheckedChildren="否" />

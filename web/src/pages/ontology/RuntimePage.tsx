@@ -265,7 +265,7 @@ export default function RuntimePage() {
             <Typography.Title level={4} style={{ margin: 0 }}>
               本体运行
             </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>按运行方式分组</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>按运行方式分组</Typography.Text>
           </div>
           <p className="work-head-desc">
             运行方案是仓库内容的「部署视图」：同一本体可被多套方案加载；方案停止/删除不影响仓库资产；本体更新后需在方案上显式重载。
@@ -316,7 +316,7 @@ export default function RuntimePage() {
                   <Tooltip title={<div>{tip.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}>
                     <Tag
                       color={installingNow ? 'orange' : 'red'}
-                      style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px', cursor: 'help' }}
+                      style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px', cursor: 'help' }}
                       data-testid={`engine-state-${e.key}`}
                     >
                       {installingNow ? '安装中' : '未安装'}
@@ -324,7 +324,7 @@ export default function RuntimePage() {
                   </Tooltip>
                 ) : (
                   STATE_TAG[e.key].map((t) => (
-                    <Typography.Text key={t.text} type="secondary" style={{ margin: 0, fontSize: 11, lineHeight: '16px' }}>
+                    <Typography.Text key={t.text} type="secondary" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px' }}>
                       {t.text}
                     </Typography.Text>
                   ))
@@ -570,12 +570,12 @@ function EngineProfilesPage({
           description={
             // REQ-468：错误文案三要素（发生了什么/可能原因/下一步，17 号 §9 口径）——
             // 技术变量名撤出主文案，收进「运维排查」悬停
-            <div style={{ fontSize: 12 }}>
+            <div style={{ fontSize: 'var(--oa-fs-caption)' }}>
               <div>发生了什么：运行平面服务未响应，方案列表与状态读取失败（下方「暂无方案」类提示在此状态下不可信）。</div>
               <div>可能原因：runtime-manager 未启动、正在启动中，或网络/端口未就绪。</div>
               <div>
                 下一步：确认运行平面已启动后点击「重试」；恢复前请勿依据空列表做删除类操作。
-                <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 6 }}>
                   <Tooltip title="RUNTIME_MGR_URL（默认 :8090，runtime-manager 服务地址）——本机开发栈随 run-dev.sh 启动">
                     运维排查 ⓘ
                   </Tooltip>
@@ -654,14 +654,14 @@ function EngineProfilesPage({
                 <span>引擎 {p.engine ?? '—'}</span>
                 {engineMissing && (
                   <Tooltip title="引擎未安装，启动将失败——请在上方引擎卡片点「安装」一键安装（REQ-471）">
-                    <Tag color="red" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px', cursor: 'help' }}>
+                    <Tag color="red" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px', cursor: 'help' }}>
                       引擎缺失
                     </Tag>
                   </Tooltip>
                 )}
                 {qualityWarn(p) && (
                   <Tooltip title={qualityWarn(p)!.tip}>
-                    <Tag color="orange" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                    <Tag color="orange" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                       {qualityWarn(p)!.label}
                     </Tag>
                   </Tooltip>
@@ -669,7 +669,7 @@ function EngineProfilesPage({
                 {/* REQ-239/M65：draft 装载警示（发布态语义——方案装载了未发布本体；仅警示不阻断） */}
                 {draftWarn(p) && (
                   <Tooltip title={draftWarn(p)!.tip}>
-                    <Tag color="gold" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                    <Tag color="gold" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>
                       {draftWarn(p)!.label}
                     </Tag>
                   </Tooltip>
@@ -686,9 +686,9 @@ function EngineProfilesPage({
               <div className="onto-profile-ontos">
                 {/* REQ-490：已载本体 Tag 顿号灰字 */}
                 {(p.ontology_ids ?? []).length === 0 ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>未加载本体</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未加载本体</Typography.Text>
                 ) : (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                     {(p.ontology_ids ?? []).map((oid) => ontoName(oid)).join('、')}
                   </Typography.Text>
                 )}
@@ -875,7 +875,7 @@ function ProfileEdit({
       {profile && (
         <Space direction="vertical" style={{ width: '100%' }} size={10}>
           {/* REQ-490：info Alert 降灰字一行 */}
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
             {`引擎 ${profile.engine ?? '—'} 与端口 ${profile.port ? profile.port : '自动分配'} 不可修改（引擎换型=删建方案；端口影响挂载稳定性）。保存后下次启动按新本体集合装载。`}
           </Typography.Text>
           <div className="onto-csv-field">
@@ -1003,10 +1003,10 @@ function ProfileWizard({
       {step === 0 && (
         <Space direction="vertical" style={{ width: '100%' }} size={8}>
           {/* REQ-490：info Alert 降灰字一行 */}
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>{`本分组内固定为 ${engine}（Oxigraph 轻量无推理；Fuseki 支持 RDFS/OWL 推理开关）。`}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>{`本分组内固定为 ${engine}（Oxigraph 轻量无推理；Fuseki 支持 RDFS/OWL 推理开关）。`}</Typography.Text>
           <div className="onto-wizard-engine">
             <Tag color="green" style={{ margin: 0 }}>{engine}</Tag>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               {ENGINES.find((e) => e.key === engine)?.desc}
             </Typography.Text>
           </div>
@@ -1014,7 +1014,7 @@ function ProfileWizard({
       )}
       {step === 1 && (
         <>
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
             勾选要加载的本体集合（来自构建平面仓库；自建本体需先在「本体资产 → TTL 导出」确认可导出）。
           </Typography.Text>
           <Select
@@ -1046,7 +1046,7 @@ function ProfileWizard({
             </div>
           )}
           {/* REQ-490：info Alert 降灰字一行 */}
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>配置变更后需重启方案生效；SPARQL 端点经平台反代访问（浏览器不直连引擎端口）。</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block' }}>配置变更后需重启方案生效；SPARQL 端点经平台反代访问（浏览器不直连引擎端口）。</Typography.Text>
         </Space>
       )}
     </Modal>
@@ -1065,9 +1065,9 @@ const ONTO_TOOLS = [
   { name: 'onto_sparql_query', desc: '自定义只读 SPARQL SELECT（开放问题查询面；禁变更操作，行数上限 200）', args: 'ontology_id, query, limit?（可选）' },
 ]
 const TOOL_COLUMNS: ColumnsType<(typeof ONTO_TOOLS)[number]> = [
-  { title: '工具', dataIndex: 'name', width: 220, render: (v: string) => <Typography.Text code style={{ fontSize: 12 }}>{v}</Typography.Text> },
+  { title: '工具', dataIndex: 'name', width: 220, render: (v: string) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
   { title: '说明', dataIndex: 'desc' },
-  { title: '必填入参', dataIndex: 'args', width: 240, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 12 }}>{v}</Typography.Text> },
+  { title: '必填入参', dataIndex: 'args', width: 240, render: (v: string) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text> },
 ]
 
 function ProfileDetail({
@@ -1133,7 +1133,7 @@ function ProfileDetail({
                   <InferenceComparePane profile={profile} profiles={profiles} onChanged={onChanged} />
                 ) : (
                   // REQ-490：info Alert 降灰字一行
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', lineHeight: 1.7 }}>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', lineHeight: 1.7 }}>
                     启动方案后可执行推理对照——对两个运行中方案并行执行同一查询并 diff 结果；需第二个对照方案（建议同本体集合、推理一开一关）。
                   </Typography.Text>
                 ),
@@ -1154,7 +1154,7 @@ function OverviewPane({ profile }: { profile: RuntimeProfile }) {
   return (
     <>
       <Descriptions size="small" column={2} bordered>
-        <Descriptions.Item label="方案 ID"><Typography.Text copyable style={{ fontSize: 12 }}>{profile.id}</Typography.Text></Descriptions.Item>
+        <Descriptions.Item label="方案 ID"><Typography.Text copyable style={{ fontSize: 'var(--oa-fs-caption)' }}>{profile.id}</Typography.Text></Descriptions.Item>
         <Descriptions.Item label="状态"><StatusBadge p={profile} /></Descriptions.Item>
         <Descriptions.Item label="引擎">{profile.engine ?? '—'}</Descriptions.Item>
         <Descriptions.Item label="端口">{profile.port ?? '—'}</Descriptions.Item>
@@ -1167,10 +1167,10 @@ function OverviewPane({ profile }: { profile: RuntimeProfile }) {
         <Descriptions.Item label="更新时间">{profile.updated_at ?? '—'}</Descriptions.Item>
         {profile.last_error && (
           <Descriptions.Item label="最近错误" span={2}>
-            <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               {profile.last_error}
               {profile.last_error_at && (
-                <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 6 }}>
                   （{relTime(profile.last_error_at)}）
                 </Typography.Text>
               )}
@@ -1179,7 +1179,7 @@ function OverviewPane({ profile }: { profile: RuntimeProfile }) {
         )}
       </Descriptions>
       {/* REQ-490：info Alert 降灰字一行 */}
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 12, lineHeight: 1.7 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 12, lineHeight: 1.7 }}>
         显式重载语义：本体在仓库更新版本后，需在此方案执行「重载」才按新版本返回查询结果；页面不静默生效。
       </Typography.Text>
     </>
@@ -1219,14 +1219,14 @@ function LogsPane({ profileId }: { profileId: string }) {
           max={2000}
           value={tail}
           onChange={(v) => setTail(typeof v === 'number' ? v : null)}
-          prefix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>tail</Typography.Text>}
+          prefix={<Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>tail</Typography.Text>}
           style={{ width: 130 }}
         />
         <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={load}>
           刷新
         </Button>
         <span className="hit-spacer" />
-        {err && <Typography.Text type="danger" style={{ fontSize: 12 }}>{err}</Typography.Text>}
+        {err && <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>{err}</Typography.Text>}
       </div>
       <pre className="onto-log-pre">{lines && lines.length ? lines.join('\n') : loading ? '加载中…' : err ? '（日志不可用）' : '（暂无日志）'}</pre>
     </>
@@ -1274,7 +1274,7 @@ function QueryMountPane({ profile, profilesErr }: { profile: RuntimeProfile; pro
   useEffect(() => {
     let alive = true
     api
-      .listConversations()
+      .listConversations({ include_task_bound: true }) // REQ-638-cf06/D11：运行诊断需全量会话
       .then((cs) => {
         if (alive) setConvs(cs.filter((c) => c.runtime_profile_id === profile.id))
       })
@@ -1292,7 +1292,7 @@ function QueryMountPane({ profile, profilesErr }: { profile: RuntimeProfile; pro
   return (
     <>
       {/* REQ-490：info Alert 降灰字一行 */}
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 12, lineHeight: 1.7 }}>
         {`对话经「运行方案」挂载本体：在对话输入框的「本体增强」chip 中选择运行中方案「${profile.name}」；装配期注入 guide，单次失败即降级（事件卡提示），配置保留，下一条消息自动恢复。`}
       </Typography.Text>
       <ConsumptionActions profile={profile} />
@@ -1301,8 +1301,8 @@ function QueryMountPane({ profile, profilesErr }: { profile: RuntimeProfile; pro
           <div className="onto-sec" style={{ marginTop: 4 }}>
             <span className="onto-sec-title">SPARQL 工作台（REQ-92）</span>
             <span className="hit-spacer" />
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              端点 <Typography.Text code style={{ fontSize: 12 }}>{api.sparqlEndpointUrl(profile.id)}</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
+              端点 <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{api.sparqlEndpointUrl(profile.id)}</Typography.Text>
             </Typography.Text>
           </div>
           <SparqlWorkbench profileId={profile.id} persistenceId={`onto-detail-${profile.id}`} ontologyId={profile.ontology_ids?.[0]} />

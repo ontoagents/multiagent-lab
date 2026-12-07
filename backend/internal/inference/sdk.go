@@ -259,6 +259,9 @@ func (t *sdkEventTranslator) onSessionEvent(params json.RawMessage, emit func(Ev
 			t.mu.Unlock()
 		}
 		data := map[string]any{"name": d.Name, "source": "inference"}
+		if d.CallID != "" {
+			data["tool_call_id"] = d.CallID // REQ-627-2881/M435：调用 id 透传（有则带）
+		}
 		if strings.TrimSpace(d.Arguments) != "" {
 			var args map[string]any
 			if json.Unmarshal([]byte(d.Arguments), &args) == nil {
@@ -298,6 +301,9 @@ func (t *sdkEventTranslator) onSessionEvent(params json.RawMessage, emit func(Ev
 			t.mu.Unlock()
 		}
 		data := map[string]any{"name": name, "source": "inference"}
+		if id := d.Message.Source.CallID; id != "" {
+			data["tool_call_id"] = id // REQ-627-2881/M435：调用 id 透传（有则带）
+		}
 		if isErr {
 			data["error"] = true
 		}

@@ -55,16 +55,16 @@ export function ClusterConfirmCard({
     <Card size="small" style={{ marginTop: 10 }} title="CQ 主题聚类（人工确认后应用）">
       {merged.length > 0 && (
         <div style={{ marginBottom: 8 }} data-testid="cq-merge-detail">
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>去重明细（语义等价合并，保留最清晰表述）：</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>去重明细（语义等价合并，保留最清晰表述）：</Typography.Text>
           {merged.map((g, i) => (
-            <div key={i} style={{ fontSize: 12, marginInlineStart: 12 }}>
+            <div key={i} style={{ fontSize: 'var(--oa-fs-caption)', marginInlineStart: 12 }}>
               保留「{g.keep}」← 合并 {g.duplicates.join('、')}
             </div>
           ))}
         </div>
       )}
       {dedupSkipped && (
-        <Typography.Paragraph type="warning" style={{ fontSize: 12, marginBottom: 8 }}>
+        <Typography.Paragraph type="warning" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>
           去重步降级（输出不合法）——本结果只聚类未去重，可人工在下方勾选中剔除重复项。
         </Typography.Paragraph>
       )}
@@ -86,7 +86,7 @@ export function ClusterConfirmCard({
                   )
                 }
               />
-              <Typography.Text style={{ fontSize: 13, flex: 1 }}>{row.text}</Typography.Text>
+              <Typography.Text style={{ fontSize: 'var(--oa-fs-body)', flex: 1 }}>{row.text}</Typography.Text>
             </div>
           )),
         }))}
@@ -99,7 +99,7 @@ export function ClusterConfirmCard({
           放弃
         </Button>
       </Space>
-      <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginTop: 6, marginBottom: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
         诚实边界：聚类仅供参考分组、不能单独支撑完整分析——写回后生成草稿仍以全部勾选问题为能力问题依据（spec.CQ 可追溯）。
       </Typography.Paragraph>
     </Card>
@@ -131,12 +131,12 @@ export function CqCandidateCard({
     <Card size="small" style={{ marginTop: 10 }} title={`能力问题候选确认（勾选 ${pickedCount}/${cqDraft.length}）`}>
       {purification && (
         <div style={{ marginBottom: 8 }} data-testid="cq-purify-stats">
-          <Tag color="geekblue" style={{ fontSize: 11 }}>净化：复合 {purification.compound_found} 条→拆出 {purification.split_out} 条</Tag>
-          <Tag color="cyan" style={{ fontSize: 11 }}>含专名 {purification.named_found} 条→抽象 {purification.abstracted} 条</Tag>
+          <Tag color="geekblue" style={{ fontSize: 'var(--oa-fs-caption)' }}>净化：复合 {purification.compound_found} 条→拆出 {purification.split_out} 条</Tag>
+          <Tag color="cyan" style={{ fontSize: 'var(--oa-fs-caption)' }}>含专名 {purification.named_found} 条→抽象 {purification.abstracted} 条</Tag>
         </div>
       )}
       {purifyDegraded && (
-        <Typography.Paragraph type="warning" style={{ fontSize: 12, marginBottom: 8 }}>
+        <Typography.Paragraph type="warning" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>
           净化步降级（输出不合法）——本清单为抽取原稿未净化，可手动编辑后再确认。
         </Typography.Paragraph>
       )}
@@ -149,7 +149,7 @@ export function CqCandidateCard({
             onChange={(e) => onChange(cqDraft.map((r2, j2) => (j2 === i ? { ...r2, text: e.target.value } : r2)))}
             style={{ flex: 1 }}
           />
-          {row.origin && <Tag style={{ margin: 0, fontSize: 11 }}>{row.origin}</Tag>}
+          {row.origin && <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{row.origin}</Tag>}
           <Button size="small" type="text" icon={<DeleteOutlined />} aria-label="删除候选" onClick={() => onChange(cqDraft.filter((_, j2) => j2 !== i))} />
         </div>
       ))}
@@ -166,7 +166,7 @@ export function CqCandidateCard({
           </Button>
         )}
       </Space>
-      <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginTop: 6, marginBottom: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 6, marginBottom: 0 }}>
         确认后生成草稿将据此补充建模，并回写 spec.CQ 入本体资产（可追溯）。
       </Typography.Paragraph>
     </Card>

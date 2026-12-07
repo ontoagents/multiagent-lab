@@ -78,7 +78,7 @@ export default function NameSuggestInput({
       vocabCard: undefined as VocabPick | undefined,
       label: (
         <span>
-          {n} <Typography.Text type="secondary" style={{ fontSize: 10 }}>本地已声明</Typography.Text>
+          {n} <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>本地已声明</Typography.Text>
         </span>
       ),
     }))
@@ -90,7 +90,7 @@ export default function NameSuggestInput({
       label: (
         <span>
           {c.title} <TagMiniVocab prefix={c.prefix} />
-          {c.description && <Typography.Text type="secondary" style={{ fontSize: 10 }}> {c.description.slice(0, 40)}</Typography.Text>}
+          {c.description && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}> {c.description.slice(0, 40)}</Typography.Text>}
         </span>
       ),
     }))
@@ -112,7 +112,7 @@ export default function NameSuggestInput({
         backfill={false}
       />
       {offline && (
-        <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 2 }} data-testid="name-suggest-offline">
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 2 }} data-testid="name-suggest-offline">
           离线模式，仅本地建议（词表服务不可达）
         </Typography.Text>
       )}
@@ -127,11 +127,11 @@ function TagMiniVocab({ prefix }: { prefix: string }) {
         display: 'inline-block',
         margin: '0 0 0 4px',
         padding: '0 5px',
-        fontSize: 10,
+        fontSize: 'var(--oa-fs-caption)',
         lineHeight: '16px',
         borderRadius: 4,
-        background: 'var(--c-bg-soft, #f6f7fb)',
-        color: 'var(--c-ink-3)',
+        background: 'var(--oa-bg-subtle)',
+        color: 'var(--oa-fg-3)',
       }}
     >
       LOV · {prefix}

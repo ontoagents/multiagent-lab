@@ -112,6 +112,23 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 
 	// 5) 组装提示并执行（事件经转译回调流出并落库）
 	req := &inference.RunRequest{UserInput: input, Debug: debug, SessionID: conv.ID}
+	// REQ-633-3e1c/M441①：外部运行时文件系统访问（agent.external_fs_access 默认关）——
+	// 开则把解析后的绑定目录作 Cwd 传入（外部运行时以 workspace-write 预设在目录内工作，
+	// 越权动作经 request_permission 回平台审批〔下方 Permission 回调〕）；关=存量无 cwd。
+	// **不是沙箱**：受信控制器定位不变，界面与事件双标注。
+	if agent.ExternalFSAcccess && s.Assembler != nil {
+		pid := ""
+		if conv.ProjectID != nil {
+			pid = *conv.ProjectID
+		}
+		// REQ-637-6740：任务会话的任务工作目录居首（TaskWorkDirOf 自带非任务短路），项目目录次之。
+		if root := s.Assembler.resolveWorkRoot(assembleScope{ProjectID: pid, TaskWorkDir: s.Assembler.TaskWorkDirOf(conv)}, agent); root != "" {
+			req.Cwd = root
+			s.emitAndRecord(runCtx, conv, runID, newEvent("run.warning", runID, map[string]any{
+				"message": "外部运行时文件访问已开启（external_fs_access）——可读写绑定目录 " + root + "（非沙箱，越权动作转平台审批）",
+			}), emit)
+		}
+	}
 	if caps.Resume {
 		// REQ-206/M41 S2 会话延续：有前轮消息先试 session/resume 复用 dsh 持久化会话；
 		// resumed=true 时历史去重（dsh 会话内已有前轮），false（首轮或回退）拼全量历史。
@@ -156,6 +173,10 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 				buf.WriteString(d)
 			}
 		}
+		// REQ-627-2881/M435：外部工具事件键名规范化单点（name/args → tool_name/arguments，
+		// 与进程内事件同形）——前端 ToolPhase/runApply 与 agenteval 读规范键，此前外部后端
+		// 工具调用在轨迹面板渲染为空行且评测器计零（T1「零工具调用」假象的根因之一）。
+		ev.Data = NormalizeExternalToolEvent(ev.Type, ev.Data)
 		s.emitAndRecord(runCtx, conv, runID, newEvent(ev.Type, runID, ev.Data), emit)
 	}
 	err = b.Run(runCtx, req, adaptEmit)
@@ -176,13 +197,16 @@ func (s *Service) runExternal(ctx context.Context, conv *store.Conversation, age
 			res.AssistantMessageID = m.ID
 		}
 	}
-	finish := "stop"
+	finish, reason := "stop", "completed" // finish_reason 沿模型停止词；reason 与进程内 run.finished 同词表
 	if res.Stopped {
-		finish = "stopped"
+		finish, reason = "stopped", "stopped"
 	}
+	// REQ-637-6740：载荷补 reason（此前只有 finish_reason）——运行生命周期钩子按 reason 回执任务终态，
+	// 外部后端路径与进程内同词表；finish_reason 原样保留。
 	s.emitAndRecord(runCtx, conv, runID, newEvent("run.finished", runID, map[string]any{
 		"elapsed_ms":    time.Since(start).Milliseconds(),
 		"finish_reason": finish,
+		"reason":        reason,
 	}), emit)
 	return res, nil
 }
@@ -308,6 +332,19 @@ func (s *Service) externalMCPRefs(ctx context.Context, conv *store.Conversation,
 			continue
 		}
 		refs = append(refs, inference.MCPServerRef{Name: c.Name, URL: target, Headers: headers})
+	}
+	// REQ-633-3e1c/M441②：平台自身 /mcp 端点注入（agent.McpServe.Enabled 且有 Token）——
+	// 本体 onto_*／知识库等平台工具以 MCP 形态进外部运行时（受信控制器，REQ-206 口径）；
+	// 本引用为**有意的自引用**（受信注入），不走连接器自环防线（防线只拦连接器配置）。
+	// 端点不可达时 dsh 侧引用失效——工具调用时诚实报错（不回滚会话）。
+	if agent.McpServe.Enabled && agent.McpServe.Token != "" {
+		refs = append(refs, inference.MCPServerRef{
+			Name: "platform-self",
+			URL:  "http://127.0.0.1:" + ownPlatformPort() + "/mcp",
+			Headers: map[string]string{
+				"Authorization": "Bearer " + agent.McpServe.Token,
+			},
+		})
 	}
 	return refs
 }

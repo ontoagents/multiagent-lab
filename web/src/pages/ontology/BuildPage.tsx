@@ -36,7 +36,7 @@ function KgRedirect() {
   }, [])
   return (
     <div className="work-main">
-      <Typography.Text type="secondary" style={{ fontSize: 12.5 }} data-testid="kg-redirect-note">
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid="kg-redirect-note">
         正在前往「消费与审计」栏——KG 图谱浏览 / GraphRAG 试查 / 决策审计由该栏承载…
       </Typography.Text>
     </div>
@@ -118,7 +118,7 @@ export default function BuildPage() {
         <PathShell path="kb" onBack={() => navigate('home')}>
           <KbBuildFlow />
           {/* REQ-600：结构化映射已拆独立路径页 #/onto/build/structured——页底一行灰字指路 */}
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 16 }} data-testid="kb-structured-pointer">
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 16 }} data-testid="kb-structured-pointer">
             有 CSV / JSON 表格数据（非知识库语料）？<a onClick={() => navigate('structured')}>前往「CSV / JSON 表格映射」路径页</a>——表格直接映射本体骨架。
           </Typography.Text>
         </PathShell>

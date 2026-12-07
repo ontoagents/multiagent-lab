@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/cloudwego/eino/adk"
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 
@@ -30,17 +31,25 @@ import (
 type Service struct {
 	// assembleOverride 单测钩子（REQ-558 暂停恢复测试直注 stub 模型；生产恒 nil 走 Assembler.Assemble）
 	assembleOverride func(ctx context.Context, agent *store.Agent, conv *store.Conversation) (*BuildResult, error)
-	Store            *store.Store
-	Assembler        *Assembler
-	KB               KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
-	Runtime          runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
-	Inference        *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
+	// WrapUpModel 迭代上限收尾模型缝（REQ-628-3f9a/M436②：单测注入桩；生产恒 nil 走 buildModel 同连接）
+	WrapUpModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
+	// SummarizeModel 跨 run 压缩摘要模型缝（REQ-631-2cea/M439：单测注入桩；生产恒 nil 走 buildModel）
+	SummarizeModel func(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error)
+	Store          *store.Store
+	Assembler      *Assembler
+	KB             KBSource            // M6：对话知识库召回（REQ-355 R1 接口反转；nil 时禁用，api 装配层适配 kb.Service）
+	Runtime        runtime.Backend     // M10：沙箱执行后端（nil=inprocess；agent.RuntimeBackend=docker 时转发）
+	Inference      *inference.Registry // M13：推理后端注册表（nil=仅 eino-adk；外部 CLI 后端走 runExternal）
 	// Companion REQ-170 P2「KG 检索源并入」：伴生图检索源（nil=未接入）。
 	// companion 包已依赖 chat，经接口反转注入避免包环（api 装配层接线）。
 	Companion CompanionSource
 	// Community KB-5③（M35）：全局问答社区摘要上下文源（kg.Summarizer 实现；kg 已依赖 chat，接口反转）。
 	// graphrag 库本地检索全空时兜底注入社区摘要上下文（nil=未接入，行为与历史一致）。
 	Community CommunitySource
+	// RunObservers REQ-637-6740/M445：运行生命周期观察钩子（nil/空=零行为变化）。任务状态联动挂
+	// 核心运行路径的接入点——分发在 emitAndRecord（生命周期事件唯一汇集处），见 runobserver.go。
+	// 构造期一次登记、运行期只读。
+	RunObservers []RunObserver
 
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc // conversationID -> cancel
@@ -365,25 +374,17 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 	}
 	// REQ-393/M189：会话级上下文预算档生效值透出（run.started——治「配了看不出」同 P-H2 语义）
 	startData["context_mode"] = map[string]any{"mode": ctxMode, "source": ctxModeSrc}
-	// REQ-550/M357：项目归属工作区时透出创建时继承来源（写时复制行内值已固化，来源=归属工作区；
+	// REQ-550/M357：项目归属工程时透出创建时继承来源（写时复制行内值已固化，来源=归属工程；
 	// 沿 effectiveApprovalPolicy 先例——仅归属项目的会话携带，对 audit 语义）
 	if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
-		if p, perr := s.Store.GetProject(*conv.ProjectID); perr == nil && p.WorkspaceID != "" {
-			wsData := map[string]any{"workspace_id": p.WorkspaceID}
-			if ws, werr := s.Store.GetWorkspace(p.WorkspaceID); werr == nil {
-				wsData["workspace_name"] = ws.Name
-			}
-			startData["workspace_defaults"] = wsData
+		if p, perr := s.Store.GetProject(*conv.ProjectID); perr == nil && p.EngineeringID != "" {
+			startData["engineering_defaults"] = engineeringDefaultsData(s.Store, p.EngineeringID)
 		}
 	}
-	// REQ-582/M397：直挂路径同发 workspace_defaults（workspace_id/name 同构——项目转发路径逐字节
+	// REQ-582/M397：直挂路径同发 engineering_defaults（键名随 REQ-638-cf06 T3 wire 键切换——项目转发路径逐字节
 	// 不变；审计面消「直挂会话创建时继承不可见」缺口，与 REQ-584 Trace chip 前端消费配对）
-	if wsID := conv.WorkspaceID; wsID != nil && *wsID != "" {
-		wsData := map[string]any{"workspace_id": *wsID}
-		if ws, werr := s.Store.GetWorkspace(*wsID); werr == nil {
-			wsData["workspace_name"] = ws.Name
-		}
-		startData["workspace_defaults"] = wsData
+	if engID := conv.EngineeringID; engID != nil && *engID != "" {
+		startData["engineering_defaults"] = engineeringDefaultsData(s.Store, *engID)
 	}
 	// REQ-291：运行配置审计——当轮生效的推理参数恒落（未设置不臆造数值，缺省=跟随后端协议默认，
 	// anthropic 通道温度钳 [0,1] 与 max_tokens 兜底见 modelbuild；协议级整形不在本键还原范围）
@@ -465,7 +466,8 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 			s.persistRecallInjections(runCtx, conv, runID, src, histMsgs[len(histMsgs)-n:], emit)
 		}
 	}
-	budgetTokens := ContextBudget(ctxMode)
+	// REQ-631-2cea/M439①：预算随模型窗口（standard=声明/预设/128k 公式；compact/full 沿存量）
+	budgetTokens, ctxWindow, ctxWindowSrc, ctxMaxOut := s.effectiveBudget(ctxMode, agent)
 	// REQ-531/M338（P12）：注入预算复检——历史裁剪在 buildRunContext（注入前），召回注入发生在
 	// 裁剪之后不受 context_mode 约束（compact 档 6k 配 graphrag+community+伴生可叠加数 k tokens
 	// 无治理）。复检：历史+注入总 tokens 超预算 → 按注入条目**尾部优先**（最早注入先删——保留
@@ -507,12 +509,16 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 		"budget_mode":        contextModeLabel(ctxMode),
 		"budget_mode_source": ctxModeSrc,
 		"budget_tokens":      budgetTokens,
-		"history_messages":   histCount,
-		"history_chars":      histChars,
-		"history_tokens":     estimateMessages(histMsgs[:min(histCount, len(histMsgs))]),
-		"pruned_count":       cr.PrunedCount,
-		"summarized":         cr.Summarized,
-		"injections":         injections,
+		// REQ-631-2cea/M439①：窗口与公式各项透出（declared/preset/fallback）
+		"context_window":      ctxWindow,
+		"context_window_src":  ctxWindowSrc,
+		"max_output_reserved": ctxMaxOut,
+		"history_messages":    histCount,
+		"history_chars":       histChars,
+		"history_tokens":      estimateMessages(histMsgs[:min(histCount, len(histMsgs))]),
+		"pruned_count":        cr.PrunedCount,
+		"summarized":          cr.Summarized,
+		"injections":          injections,
 		// REQ-531/M338：注入占比（per-section 归因最小兑现——54 号开放问题 2）
 		"injection_ratio": func() float64 {
 			if budgetTokens > 0 {
@@ -635,6 +641,22 @@ func (s *Service) runFinalize(ctx context.Context, rc *runConsumer, conv *store.
 	case rc.paused:
 		// REQ-558/M365：pause 安全点挂起（对称 interrupted；pause_state 已由 OnAgentEvents 落库）
 		s.emitAndRecord(ctx, conv, runID, newEvent("run.finished", runID, finishData("paused")), emit)
+	case rc.maxIterHit:
+		// REQ-628-3f9a/M436②：迭代上限优雅收尾——一次无工具收尾调用给出阶段结论
+		//（部分产物已由函数头部 rc.buf 落库；收尾文本独立成 assistant 消息可溯源）。
+		// 边界：该路径不走 verify_on_stop/不变量检查（degraded completion 非 completed 语义）；
+		// 收尾失败回落 run.error 原语义（不吞错）。
+		if !s.wrapUpAfterMaxIter(ctx, rc, conv, agent, runID, emit, finishData) {
+			limit := 0
+			if rc.rt != nil {
+				limit = rc.rt.MaxIteration
+			}
+			msg := fmt.Sprintf("已达最大迭代次数上限（%d），且收尾调用失败", limit)
+			s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{
+				"code": "run_failed", "message": msg, "elapsed_ms": time.Since(start).Milliseconds(),
+			}), emit)
+			res.Error = msg
+		}
 	default:
 		// REQ-202 ③ verify_on_stop 背压：验证命令失败不标记 completed（verify_failed + 事件透出输出）
 		if agent != nil && agent.VerifyCommand != "" {
@@ -644,7 +666,8 @@ func (s *Service) runFinalize(ctx context.Context, rc *runConsumer, conv *store.
 				if conv.ProjectID != nil {
 					pid = *conv.ProjectID
 				}
-				dir = a.resolveWorkRoot(assembleScope{ProjectID: pid}, agent)
+				// REQ-637-6740：任务会话在任务工作目录内验证（与装配期文件工具安全根同源）。
+				dir = a.resolveWorkRoot(assembleScope{ProjectID: pid, TaskWorkDir: a.TaskWorkDirOf(conv)}, agent)
 			}
 			if out, verr := RunVerification(ctx, agent.VerifyCommand, dir); verr != nil {
 				// REQ-224/M52（51 号 W1）：verify 升独立事件（失败；run.warning/run.finished reason 兼容保留）
@@ -1068,6 +1091,7 @@ type runConsumer struct {
 	curAgent      *agentRef                 // REQ-557：当前成员可变引用（tool 层事件 approval.*/hook.denied 归属注入——WithEventSink ctx 键同款模式）
 	lastAgent     string
 	paused        bool // REQ-558/M365：pause 安全点挂起（终态 run.finished reason=paused）
+	maxIterHit    bool // REQ-628-3f9a/M436②：迭代上限优雅收尾标记（runFinalize 发一次无工具收尾调用；终态 reason=max_iterations）
 }
 
 // newRunConsumer 构造事件消费者（Run 与 Resume 共用；闭包绑定自身状态）。
@@ -1179,6 +1203,9 @@ func (rc *runConsumer) consume(iter *adk.AsyncIterator[*adk.AgentEvent]) {
 			var ce *adk.CancelError
 			if errors.Is(ev.Err, context.Canceled) || errors.As(ev.Err, &ce) {
 				rc.stopped = true
+			} else if errors.Is(ev.Err, adk.ErrExceedMaxIterations) {
+				// REQ-628-3f9a/M436②：迭代上限→优雅收尾标记（runFinalize 发无工具收尾调用）
+				rc.maxIterHit = true
 			} else {
 				rc.runErr = humanizeRunErr(ev.Err.Error(), rc.lastFinish)
 			}
@@ -1215,6 +1242,9 @@ func (rc *runConsumer) consume(iter *adk.AsyncIterator[*adk.AgentEvent]) {
 				if err != nil {
 					if errors.Is(err, context.Canceled) {
 						rc.stopped = true
+					} else if errors.Is(err, adk.ErrExceedMaxIterations) {
+						// REQ-628-3f9a/M436②：迭代上限→优雅收尾标记（runFinalize 发无工具收尾调用）
+						rc.maxIterHit = true
 					} else {
 						rc.runErr = humanizeRunErr(err.Error(), rc.lastFinish)
 					}
@@ -1977,6 +2007,20 @@ func (s *Service) emitAndRecord(_ context.Context, conv *store.Conversation, run
 	if _, err := s.Store.InsertEvent(re); err != nil {
 		log.Printf("[chat] record run event: %v", err)
 	}
+	// REQ-637-6740：生命周期事件分发到观察器（事件先落库——时间线上 run 事件先于任务状态记录）
+	if len(s.RunObservers) > 0 {
+		s.dispatchLifecycle(conv, runID, ev)
+	}
+}
+
+// engineeringDefaultsData REQ-582/M397 继承来源事件数据（REQ-638-cf06 T3 wire 键切换：
+// engineering_defaults.engineering_id/engineering_name；旧 workspace_* 键随 T3 摘除）。
+func engineeringDefaultsData(st *store.Store, engID string) map[string]any {
+	data := map[string]any{"engineering_id": engID}
+	if eng, err := st.GetEngineering(engID); err == nil {
+		data["engineering_name"] = eng.Name
+	}
+	return data
 }
 
 // AssembleSummary 供 API 返回 agent 概要信息（模型标签）。
@@ -2001,12 +2045,12 @@ func (s *Service) Running(convID string) bool {
 type RecallProvider func(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID, input string, histMsgs []*schema.Message, emit EmitFn) []*schema.Message
 
 // recallChain REQ-201 A4：上下文准入链（替代 runOnce 内的硬编码追加顺序）。
-// REQ-551/M358：工作区记忆召回源并入（chat→memory 包环约束下经 store 直读 accepted 行）。
+// REQ-551/M358：工程记忆召回源并入（chat→memory 包环约束下经 store 直读 accepted 行）。
 func (s *Service) recallChain() []RecallProvider {
 	return []RecallProvider{s.recallKB, s.recallCompanion, s.recallMemory}
 }
 
-// recallMemory 工作区记忆召回源（REQ-551/M358）：会话有工作区归属（直挂 workspace_id 或项目
+// recallMemory 工程记忆召回源（REQ-551/M358）：会话有工程归属（直挂 engineering_id 或项目
 // 归属转发）且存在已入记忆时，注入为 System 消息（跨会话个人记忆——显式确认文本，非黑箱）。
 // 与伴生/KB 同口径：失败/空命中降级不阻断；retrieval 事件带 source=memory（过程可观测）。
 // 注入落库沿 REQ-516 persistRecallInjections（runOnce 链路对 chain 增量统一持久化）。
@@ -2014,31 +2058,32 @@ func (s *Service) recallMemory(ctx context.Context, conv *store.Conversation, ag
 	if conv == nil || s.Store == nil {
 		return histMsgs
 	}
-	wsID := ""
-	if conv.WorkspaceID != nil && *conv.WorkspaceID != "" {
-		wsID = *conv.WorkspaceID
+	engID := ""
+	if conv.EngineeringID != nil && *conv.EngineeringID != "" {
+		engID = *conv.EngineeringID
 	} else if conv.Scope == "project" && conv.ProjectID != nil && *conv.ProjectID != "" {
 		if p, err := s.Store.GetProject(*conv.ProjectID); err == nil {
-			wsID = p.WorkspaceID
+			engID = p.EngineeringID
 		}
 	}
-	if wsID == "" {
+	if engID == "" {
 		return histMsgs
 	}
-	mems, err := s.Store.AcceptedMemories(wsID)
+	mems, err := s.Store.AcceptedMemories(engID)
 	if err != nil {
-		s.emitAndRecord(ctx, conv, runID, newEvent("run.warning", runID, map[string]any{"message": "工作区记忆读取失败，本次未注入: " + err.Error()}), emit)
+		s.emitAndRecord(ctx, conv, runID, newEvent("run.warning", runID, map[string]any{"message": "工程记忆读取失败，本次未注入: " + err.Error()}), emit)
 		return histMsgs
 	}
 	if len(mems) == 0 {
 		return histMsgs
 	}
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("以下是该工作区此前确认的记忆（%d 条，跨会话有效——回答时作为长期背景参考）：\n", len(mems)))
+	// REQ-641-0c2d T6：注入句称谓随模块更名「工程」（原「该工作区此前确认的记忆」）
+	b.WriteString(fmt.Sprintf("以下是该工程此前确认的记忆（%d 条，跨会话有效——回答时作为长期背景参考）：\n", len(mems)))
 	for _, m := range mems {
 		b.WriteString("- " + m.Content + "\n")
 	}
-	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "workspace_id": wsID, "count": len(mems)}), emit)
+	s.emitAndRecord(ctx, conv, runID, newEvent("retrieval", runID, map[string]any{"source": "memory", "engineering_id": engID, "count": len(mems)}), emit)
 	return append(histMsgs, schema.SystemMessage(strings.TrimSpace(b.String())))
 }
 
@@ -2111,7 +2156,25 @@ func (s *Service) recallKB(ctx context.Context, conv *store.Conversation, agent 
 // 原样保留；Eino 首条非 system 为 user 边界不受影响——注入恒在 user 之后）。失败仅告警不阻断
 // （与召回降级同口径）。meta 记 recall_source 供审计溯源。
 func (s *Service) persistRecallInjections(ctx context.Context, conv *store.Conversation, runID, src string, msgs []*schema.Message, emit EmitFn) {
+	// REQ-631-2cea/M439⑤：召回注入去累积——同内容 system 注入已在近期历史（尾部 40 条）存在
+	// 时不重复落库（治「同一记忆每轮累积一份」；steer 轮全量重建仍可见最近一份，REQ-516 语义保持）
+	recent, lerr := s.Store.ListMessages(conv.ID)
+	seen := map[string]bool{}
+	if lerr == nil {
+		if start := len(recent) - 40; start > 0 {
+			recent = recent[start:]
+		}
+		for _, m := range recent {
+			if m.Role == "system" {
+				seen[m.Content] = true
+			}
+		}
+	}
 	for _, m := range msgs {
+		if seen[m.Content] {
+			continue
+		}
+		seen[m.Content] = true
 		if _, ierr := s.Store.InsertMessage(&store.Message{
 			ConversationID: conv.ID, Role: "system", Content: m.Content,
 			Meta: `{"recall_source":"` + src + `"}`,
@@ -2166,7 +2229,7 @@ func injectSourceLabelCN(src string) string {
 	case "project_dir":
 		return "项目本地目录"
 	case "memory":
-		return "工作区记忆"
+		return "工程记忆"
 	default:
 		return src
 	}

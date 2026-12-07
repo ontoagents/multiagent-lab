@@ -126,7 +126,7 @@ export function ConnectModal({
                 <Form.Item name="relName" label="新关系名（就地声明——连线即声明，域/值域取起止节点）" rules={[{ required: true, message: '请输入关系名' }]}>
                   <Input placeholder="如 下单人" data-testid="connect-inline-relname" />
                 </Form.Item>
-                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
                   域 = {connDraft?.source} · 值域 = {connDraft?.target}（同一 Spec.Validate 管线，保存时校验）
                 </Typography.Text>
                 {declaredRelations.length > 0 && (
@@ -157,13 +157,13 @@ export function ConnectModal({
           </>
         )}
         {connDraft?.kind === 'parent' && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             将为 {connDraft.target} 增加父概念 {connDraft.source}（若已存在则忽略）。
           </Typography.Text>
         )}
         {connDraft?.kind === 'instance-relation' && (
           <>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
               实例间关系（记录在 {instNameOf(connDraft.source)} 的 relations 上，指向 {instNameOf(connDraft.target)}）。
             </Typography.Text>
             {/* REQ-460/M260：实例关系断言关系名同样受控（枚举已声明关系类型） */}
@@ -214,7 +214,7 @@ function DeclaredPropItem({ dp }: { dp: SpecDataProperty }) {
     <span>
       {dp.name}
       {dp.label && dp.label !== dp.name && <Typography.Text type="secondary" style={{ fontWeight: 400 }}>（{dp.label}）</Typography.Text>}
-      <Tag style={{ margin: '0 0 0 6px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>{range}</Tag>
+      <Tag style={{ margin: '0 0 0 6px', fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }}>{range}</Tag>
     </span>
   )
   return (
@@ -287,7 +287,7 @@ export function AddInstanceModal({
         </Form.Item>
         {declared.length > 0 && (
           <>
-            <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 4 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>
               按概念声明生成的属性表单（{declared.length} 项{inherited > 0 ? `，其中 ${inherited} 项继承自父概念` : ''}）——留空跳过
             </Typography.Text>
             {declared.map((dp) => (
@@ -332,7 +332,7 @@ function NamingHint({ draft, form }: { draft: Spec; form: FormInstance }) {
   const deviates = camel >= snake ? !/[a-z][A-Z]/.test(name) && !/^[a-z0-9]+$/.test(name) : !name.includes('_') && !/^[A-Z][a-z0-9]+$/.test(name)
   if (!deviates) return null
   return (
-    <Typography.Text type="warning" style={{ fontSize: 11 }}>
+    <Typography.Text type="warning" style={{ fontSize: 'var(--oa-fs-caption)' }}>
       现有概念以{style}为主，当前命名可能风格不一致（质量卡将告警）
     </Typography.Text>
   )

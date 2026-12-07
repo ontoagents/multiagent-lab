@@ -110,6 +110,9 @@ const maxReadFileSize = 1 << 20
 
 type readFileIn struct {
 	Path string `json:"path" jsonschema_description:"项目目录内相对路径（指向文件）"`
+	// REQ-629-178f/M437：分页——offset 起始行〔1 基，0/缺省=从头〕，limit 行数〔缺省/上限 2000〕。
+	Offset int `json:"offset,omitempty" jsonschema_description:"起始行（1 基；缺省从头）"`
+	Limit  int `json:"limit,omitempty" jsonschema_description:"本次读取行数（缺省/上限 2000）"`
 }
 
 type readFileOut struct {
@@ -117,16 +120,22 @@ type readFileOut struct {
 	Path    string `json:"path"`
 	Size    int64  `json:"size"`
 	Content string `json:"content"`
+	// REQ-629-178f/M437：分页账（大文件单次 ≤2000 行/50KB，Content 尾部附续读提示）
+	StartLine  int  `json:"start_line,omitempty"`
+	Lines      int  `json:"lines,omitempty"`
+	TotalLines int  `json:"total_lines,omitempty"`
+	Truncated  bool `json:"truncated,omitempty"`
 }
 
 // NewReadFileTool 构造会话级 read_file 工具：读取项目目录内文本文件（≤1MB）。
+// REQ-629-178f/M437：支持 offset/limit 行分页（单次 ≤2000 行且 ≤51200 字节+续读提示）。
 func NewReadFileTool(deps ProjectDirDeps) (einotool.BaseTool, error) {
 	root, err := ProjectDirRoot(deps)
 	if err != nil {
 		return nil, err
 	}
 	return utils.InferTool("read_file",
-		"读取项目目录内文本文件的内容（≤1MB）。需要查看对话产物、代码或数据文件时调用；path 为项目目录内相对路径。",
+		"读取项目目录内文本文件的内容（≤1MB）。大文件自动分页：单次最多 2000 行/50KB，尾部提示用 offset 续读；path 为项目目录内相对路径。",
 		func(_ context.Context, in readFileIn) (*readFileOut, error) {
 			rel := strings.TrimSpace(in.Path)
 			if rel == "" {
@@ -153,6 +162,10 @@ func NewReadFileTool(deps ProjectDirDeps) (einotool.BaseTool, error) {
 			if !utf8.Valid(b) {
 				return nil, fmt.Errorf("%q 不是 UTF-8 文本（疑似二进制文件），不支持读取", rel)
 			}
-			return &readFileOut{Path: filepath.ToSlash(filepath.Clean(rel)), Size: fi.Size(), Content: string(b)}, nil
+			pg := paginateRead(b, in.Offset, in.Limit)
+			return &readFileOut{
+				Path: filepath.ToSlash(filepath.Clean(rel)), Size: fi.Size(), Content: pg.Content,
+				StartLine: pg.StartLine, Lines: pg.Lines, TotalLines: pg.TotalLines, Truncated: pg.Truncated,
+			}, nil
 		})
 }

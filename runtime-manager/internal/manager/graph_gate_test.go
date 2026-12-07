@@ -9,12 +9,17 @@ package manager
 // 沿 gate_test/reconcile_test 先例：httptest 假构建平面/假引擎+临时 sqlite，零外部依赖。
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -264,5 +269,61 @@ func TestStartDockerUnavailableDegradesNative(t *testing.T) {
 	got, _ := f.m.Store.Get(p.ID)
 	if got.Status != "running" {
 		t.Fatalf("期望 running，得到 %s（%s）", got.Status, got.LastError)
+	}
+}
+
+// TestStartDockerImageUnpullableDegradesNative REQ-626-6059/M434-6059：执行方式 docker、
+// daemon 可达（info 探测通过）但 oxigraph 镜像本地缺失且拉取失败（镜像源 403/离线）→
+// 启动期降级进程内 native——REQ-236④ 降级只探 daemon 可达性，镜像不可拉原实现拖到装载步
+// 才炸 exit 125 原始 docker 串（用户机实录：docker.m.daocloud.io manifest HEAD 403）。
+func TestStartDockerImageUnpullableDegradesNative(t *testing.T) {
+	dir := t.TempDir()
+	var bin string
+	if runtime.GOOS == "windows" {
+		// .cmd 批处理 CRLF 必须；info 成功（DockerAvailable 探测）/image inspect+pull 失败
+		script := strings.Join([]string{
+			"@echo off",
+			"if /i \"%~1\"==\"image\" exit /b 1",
+			"if /i \"%~1\"==\"pull\" echo 403 Forbidden 1>&2",
+			"if /i \"%~1\"==\"pull\" exit /b 1",
+			"echo v27.0.0",
+			"exit /b 0",
+		}, "\r\n") + "\r\n"
+		bin = filepath.Join(dir, "docker.cmd")
+		if err := os.WriteFile(bin, []byte(script), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		script := "#!/bin/sh\n" +
+			"if [ \"$1\" = \"image\" ]; then exit 1; fi\n" +
+			"if [ \"$1\" = \"pull\" ]; then echo \"403 Forbidden\" >&2; exit 1; fi\n" +
+			"echo v27.0.0\nexit 0\n"
+		bin = filepath.Join(dir, "docker")
+		if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("DOCKER_BIN", bin)
+	f := startFixtureSetup(t, map[string]int{"ont_a": 4})
+	// 恢复迁移默认 docker（startFixtureSetup 为走 GraphIsolation 路由显式切了 native）
+	if err := f.m.Store.SetConfig(store.RuntimeConfig{ExecutionMethod: "docker"}); err != nil {
+		t.Fatal(err)
+	}
+	p := &store.Profile{ID: "rt_img", Name: "镜像降级方案", Engine: "oxigraph", OntologyIDs: []string{"ont_a"}, Config: "{}"}
+	if err := f.m.Store.Create(p); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	if err := f.m.Start(context.Background(), p.ID); err != nil {
+		t.Fatalf("镜像不可拉应降级 native 启动: %v", err)
+	}
+	got, _ := f.m.Store.Get(p.ID)
+	if got.Status != "running" {
+		t.Fatalf("期望降级 native 后 running，得到 %s（%s）", got.Status, got.LastError)
+	}
+	if line := buf.String(); !strings.Contains(line, "docker 镜像不可用") || !strings.Contains(line, "降级进程内 native") {
+		t.Fatalf("期望镜像降级日志行，实际 %q", line)
 	}
 }

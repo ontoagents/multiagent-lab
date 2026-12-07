@@ -1,0 +1,653 @@
+import { useEffect, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
+import { Button, Divider, Form, Input, Popconfirm, Segmented, Select, Tooltip, Typography, Modal, Space } from 'antd'
+import {
+  DoubleLeftOutlined,
+  DoubleRightOutlined,
+  HistoryOutlined,
+  InfoCircleOutlined,
+  SettingOutlined,
+} from '@ant-design/icons'
+import { api } from '../api/client'
+import type { Agent, KnowledgeBase, MemoryRec, Notebook, RuntimeProfile, Engineering } from '../api/types'
+import { useUI } from '../store/ui'
+import RelationConsequenceBlock from './RelationConsequenceBlock'
+import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句单源——ws-anchor 落点）
+
+// REQ-638-cf06/M446-cf06：projects 视图退役（归属的设置与解除归项目模块——124 号 §4.7 解耦收口）
+export type EngineeringPanelView = 'config' | 'memory'
+
+/** 侧边栏小节标题（与 ProjectSidePanel 同语言；REQ-622-9268/M432-9268：hint 说明语收悬停 Tooltip 图标——正文不占版面；projects 视图已随 REQ-638-cf06 退役） */
+function Section({ children, first, hint }: { children: React.ReactNode; first?: boolean; hint?: string }) {
+  return (
+    <Divider titlePlacement="left" plain style={{ margin: first ? '0 0 12px' : '4px 0 12px' }}>
+      {children}
+      {hint != null && (
+        <Tooltip title={hint}>
+          <InfoCircleOutlined style={{ marginLeft: 4, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }} />
+        </Tooltip>
+      )}
+    </Divider>
+  )
+}
+
+// 拖拽宽度记忆（与 ProjectSidePanel REQ-21803 对称；独立 key 防两面板互踩）
+const ENG_PANEL_WIDTH_KEY = 'eino.engpanel.width' // REQ-638-cf06：键随模块更名（旧 eino.wspanel.width 不迁移，回落默认宽）
+const WS_PANEL_DEFAULT = 364
+const WS_PANEL_MIN = 320
+const WS_PANEL_MAX = 720
+// activity bar 竖条态宽度（默认收缩为一竖行按钮常驻右侧，REQ-217⑤ 范式）
+const PANEL_BAR_WIDTH = 44
+
+/**
+ * 工作区右侧侧边栏（REQ-549/M356 M1b；activity bar 范式沿 ProjectSidePanel）：
+ * config 视图（名称/描述/默认知识库/默认本体方案/默认智能体/笔记本绑定）；
+ * REQ-495②段尾项：笔记本绑定自只读占位转正为绑定/换绑/解绑交互（PUT /api/notebooks 全量语义，
+ * 解绑空串后端归一 NULL）——「存笔记本」产物去向动作（ProjectSidePanel FilesView）按此绑定解析目标。
+ * 目录绑定与 Git 视图刻意不做——那是项目（执行容器）职责（106 号 §四 IA 边界）。
+ * M2 projects 视图已交付（REQ-550/M357 归属项目管理）。
+ */
+let wsMemoryRefreshBound = false
+
+export default function EngineeringSidePanel({
+  engineering,
+  agents,
+  open,
+  view,
+  onViewChange,
+  onOpenChange,
+  onChanged,
+}: {
+  engineering: Engineering
+  agents: Agent[]
+  /** 展开态（true=内容面板，false=竖条）；面板常驻挂载 */
+  open: boolean
+  view: EngineeringPanelView
+  onViewChange: (v: EngineeringPanelView) => void
+  onOpenChange?: (open: boolean) => void
+  onChanged?: () => void
+}) {
+  const [panelWidth, setPanelWidth] = useState(() => {
+    const saved = Number(localStorage.getItem(ENG_PANEL_WIDTH_KEY))
+    return saved >= WS_PANEL_MIN && saved <= WS_PANEL_MAX ? saved : WS_PANEL_DEFAULT
+  })
+  const startResize = (e: ReactMouseEvent) => {
+    e.preventDefault()
+    const startX = e.clientX
+    const startW = panelWidth
+    const onMove = (ev: MouseEvent) => {
+      const w = Math.min(WS_PANEL_MAX, Math.max(WS_PANEL_MIN, startW + (startX - ev.clientX)))
+      setPanelWidth(w)
+    }
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+      setPanelWidth((w) => {
+        localStorage.setItem(ENG_PANEL_WIDTH_KEY, String(w))
+        return w
+      })
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+    // REQ-579/M394：记忆候选数行动信号（run.finished 后经 ws-memory-refresh 事件触发拉取；采纳后消减）
+  const [memCandidates, setMemCandidates] = useState(0)
+  const refreshMemCandidates = () => {
+    api.listMemories(engineering.id, 'candidate').then((r) => setMemCandidates((r ?? []).length)).catch(() => {})
+  }
+  useEffect(() => {
+    refreshMemCandidates()
+    if (!wsMemoryRefreshBound) {
+      wsMemoryRefreshBound = true
+      window.addEventListener('eng-memory-refresh', refreshMemCandidates as EventListener)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineering.id])
+  const [collapsed, setCollapsed] = useState(true)
+  useEffect(() => {
+    setCollapsed(!open)
+  }, [open])
+  const switchView = (v: EngineeringPanelView) => {
+    if (v === view && !collapsed) {
+      setCollapsed(true)
+      onOpenChange?.(false)
+      return
+    }
+    onViewChange(v)
+    if (collapsed) onOpenChange?.(true)
+    setCollapsed(false)
+  }
+  return (
+    <aside className="proj-panel" style={{ width: collapsed ? PANEL_BAR_WIDTH : panelWidth }}>
+      {!collapsed && (
+        <div
+          className="proj-panel-resizer"
+          role="separator"
+          aria-label="拖拽调整侧边栏宽度"
+          aria-orientation="vertical"
+          onMouseDown={(e) => startResize(e)}
+          onDoubleClick={() => { setPanelWidth(WS_PANEL_DEFAULT); localStorage.setItem(ENG_PANEL_WIDTH_KEY, String(WS_PANEL_DEFAULT)) }}
+        />
+      )}
+      <div className="proj-panel-bar" role="tablist" aria-label="工程侧边栏视图">
+        <Tooltip title="配置" placement="left">
+          <button
+            type="button"
+            className={`proj-bar-btn${view === 'config' && !collapsed ? ' active' : ''}`}
+            aria-label="配置"
+            aria-selected={view === 'config' && !collapsed}
+            role="tab"
+            onClick={() => switchView('config')}
+          >
+            <SettingOutlined />
+          </button>
+        </Tooltip>
+        {/* REQ-551/M358：记忆候选确认（三桶列表沿伴生范式；可审计口径） */}
+        <Tooltip title={`记忆${memCandidates > 0 ? `（${memCandidates} 条候选待确认）` : ''}`} placement="left">
+          <button
+            type="button"
+            className={`proj-bar-btn${view === 'memory' && !collapsed ? ' active' : ''}`}
+            aria-label={`记忆${memCandidates > 0 ? `（${memCandidates} 条候选待确认）` : ''}`}
+            aria-selected={view === 'memory' && !collapsed}
+            role="tab"
+            onClick={() => switchView('memory')}
+            style={{ position: 'relative' }}
+            data-testid="eng-memory-btn"
+          >
+            <HistoryOutlined />
+            {/* REQ-579/M394：候选数行动信号（run.finished 后拉取 REST 计数，不依赖实时事件；采纳后消减） */}
+            {memCandidates > 0 && (
+              <span
+                style={{ position: 'absolute', top: 2, right: 2, minWidth: 14, height: 14, borderRadius: 7, background: 'var(--oa-warn)', color: '#fff', fontSize: 'var(--oa-fs-caption)', lineHeight: '14px', textAlign: 'center', padding: '0 3px' }}
+                data-testid="eng-memory-badge"
+              >
+                {memCandidates > 99 ? '99+' : memCandidates}
+              </span>
+            )}
+          </button>
+        </Tooltip>
+        <span className="proj-bar-spacer" />
+        <Tooltip title={collapsed ? '展开侧边栏' : '收起为竖条'} placement="left">
+          <button
+            type="button"
+            className="proj-bar-btn"
+            aria-label={collapsed ? '展开侧边栏' : '收起为竖条'}
+            onClick={() => {
+              if (collapsed) {
+                onOpenChange?.(true)
+                setCollapsed(false)
+              } else {
+                switchView(view)
+              }
+            }}
+          >
+            {collapsed ? <DoubleLeftOutlined /> : <DoubleRightOutlined />}
+          </button>
+        </Tooltip>
+      </div>
+
+      {!collapsed && (
+        <div className="proj-panel-view">
+          {view === 'config' && <ConfigView engineering={engineering} agents={agents} onChanged={onChanged} />}
+          {view === 'memory' && <MemoryView engineering={engineering} />}
+        </div>
+      )}
+    </aside>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 配置视图（REQ-549/M356）：名称/描述/默认知识库/默认本体方案/默认智能体 + 笔记本绑定
+// （REQ-495②段尾项转正：绑定/换绑/解绑交互并持久化）
+// ---------------------------------------------------------------------------
+
+function ConfigView({ engineering, agents, onChanged }: { engineering: Engineering; agents: Agent[]; onChanged?: () => void }) {
+  const { showToast, bumpData, setPage } = useUI()
+  const [form] = Form.useForm()
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [kbs, setKbs] = useState<KnowledgeBase[]>([])
+  const [profiles, setProfiles] = useState<RuntimeProfile[]>([])
+  const [notebooks, setNotebooks] = useState<Notebook[]>([])
+  const [refsLoading, setRefsLoading] = useState(false)
+  const [bindSel, setBindSel] = useState('') // 待绑定笔记本选择
+
+  useEffect(() => {
+    form.setFieldsValue({
+      name: engineering.name,
+      description: engineering.description,
+      default_kb_id: engineering.default_kb_id || undefined,
+      default_profile_id: engineering.default_profile_id || undefined,
+      default_agent_id: engineering.default_agent_id || undefined,
+    })
+  }, [engineering.id, form])
+
+  // 笔记本清单独立可重载（绑定/解绑后刷新本区块；REQ-495②段尾项）
+  const loadNotebooks = () => {
+    api.listNotebooks().then(setNotebooks).catch(() => setNotebooks([]))
+  }
+
+  useEffect(() => {
+    setRefsLoading(true)
+    Promise.all([api.listKBs(), api.listRuntimeProfiles(), api.listNotebooks()])
+      .then(([ks, ps, ns]) => {
+        setKbs(ks)
+        setProfiles(ps)
+        setNotebooks(ns)
+      })
+      .catch(() => {
+        setKbs([])
+        setProfiles([])
+        setNotebooks([])
+      })
+      .finally(() => setRefsLoading(false))
+  }, [])
+
+  const save = async () => {
+    let v: any
+    try {
+      v = await form.validateFields()
+    } catch {
+      return
+    }
+    setSaving(true)
+    try {
+      await api.updateEngineering(engineering.id, {
+        name: v.name,
+        description: v.description ?? '',
+        default_kb_id: v.default_kb_id ?? '',
+        default_profile_id: v.default_profile_id ?? '',
+        default_agent_id: v.default_agent_id ?? '',
+      })
+      bumpData()
+      onChanged?.()
+      // REQ-583/M398：作用范围提示+显式追赶（「改默认不自动追溯已建会话」拍板不反转——追赶为用户显式点击）
+      try {
+        const { total, stale } = await api.engineeringDirectDefaultsCount(engineering.id)
+        if (stale > 0) {
+          Modal.confirm({
+            title: `区内 ${total} 个会话中 ${stale} 个仍为创建时默认值`,
+            content: '把当前默认知识库/本体方案应用到这些会话？（只填充仍为空的项——显式关闭/改选过的会话不被触碰；任务会话不在此列）',
+            okText: `应用到 ${stale} 个会话`,
+            cancelText: '暂不',
+            onOk: async () => {
+              const r = await api.applyEngineeringDefaultsDirect(engineering.id)
+              showToast(`已应用 ${r.updated} 个会话`)
+              bumpData()
+            },
+          })
+        } else {
+          showToast('已保存（区内会话均已继承或显式设置，无需追赶）')
+        }
+      } catch {
+        showToast('已保存')
+      }
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // REQ-584/M399：删除前实时枚举名下资产（直挂对话/已确认记忆/候选/归属项目/笔记本绑定——五项 count）；
+  // 删除完成 toast 升级「查看回落对话」直达（eino.focus.conv+eino:goto.agents——AgentsPage 选中回落会话）
+  const [delModalOpen, setDelModalOpen] = useState(false)
+  const [delStats, setDelStats] = useState<{ openTasks: number; closedTasks: number; accepted: number; candidates: number; projects: number; notebooks: number } | null>(null)
+  const [delStatsLoading, setDelStatsLoading] = useState(false)
+  const [fallbackConvId, setFallbackConvId] = useState('')
+
+  const openDeleteModal = async () => {
+    setDelModalOpen(true)
+    setDelStatsLoading(true)
+    try {
+      const convs = await api.listConversations({ engineering_id: engineering.id }).catch(() => [])
+      const mems = await api.listMemories(engineering.id).catch(() => [])
+      const projects = await api.listProjects({ engineering_id: engineering.id }).catch(() => [])
+      const nbs = await api.listNotebooks(engineering.id).catch(() => [])
+      const tasks = await api.listTasks({ engineering_id: engineering.id, top: false }).catch(() => [])
+      const openTasks = tasks.filter((t) => ['todo', 'in_progress', 'waiting'].includes(t.status)).length
+      const closedTasks = tasks.length - openTasks
+      setFallbackConvId(convs[0]?.id ?? '')
+      setDelStats({
+        openTasks,
+        closedTasks,
+        accepted: mems.filter((m) => m.status === 'accepted').length,
+        candidates: mems.filter((m) => m.status === 'candidate').length,
+        projects: projects.length,
+        notebooks: nbs.length,
+      })
+    } catch {
+      setDelStats(null)
+    } finally {
+      setDelStatsLoading(false)
+    }
+  }
+
+  const remove = async () => {
+    setDeleting(true)
+    try {
+      await api.deleteEngineering(engineering.id)
+      // REQ-581/M396：结果 toast 补记忆面后果（CASCADE 语义如实透出）+REQ-584「查看回落对话」直达
+      showToast('已删除（工程删除前校验未完结任务；其记忆与候选条目已一并删除）')
+      bumpData()
+      onChanged?.()
+      setDelModalOpen(false)
+      if (fallbackConvId) {
+        // 直达：置 focus.conv 并切导航到智能体页（AgentsPage 挂载后 convs 载入 effect 选中回落会话；
+        // 事件派发在跨页场景收不到——AgentsPage 此刻未挂载）
+        try {
+          sessionStorage.setItem('eino.focus.conv', fallbackConvId)
+          setPage('agents')
+        } catch { /* 静默 */ }
+      }
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  // 106 号 §四：默认方案只列 running 状态（与本体 chip 同口径）
+  const runningProfiles = profiles.filter((p) => p.status === 'running')
+  // REQ-495②段尾项：绑定/换绑/解绑交互（一对多宿主端=workspace 实体，Q-24 拍板②；
+  // 写链=PUT /api/notebooks/{id} 全量语义，解绑空串由后端归一 NULL）
+  const boundNotebooks = notebooks.filter((n) => n.engineering_id === engineering.id)
+  const availableNotebooks = notebooks.filter((n) => (n.engineering_id ?? '') !== engineering.id)
+
+  const bindNotebook = async (nbId: string) => {
+    const nb = notebooks.find((x) => x.id === nbId)
+    if (!nb) return
+    try {
+      await api.updateNotebook(nbId, { name: nb.name, description: nb.description, engineering_id: engineering.id })
+      showToast(`笔记本「${nb.name}」已绑定本工程——项目会话产物面板的「存笔记本」动作将写入这里`)
+      setBindSel('')
+      loadNotebooks()
+      onChanged?.()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    }
+  }
+  const unbindNotebook = async (nb: Notebook) => {
+    try {
+      await api.updateNotebook(nb.id, { name: nb.name, description: nb.description, engineering_id: '' })
+      showToast(`笔记本「${nb.name}」已解除绑定（页面保留，回落个人资产）`)
+      loadNotebooks()
+      onChanged?.()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    }
+  }
+
+  return (
+    <div className="proj-view-body">
+      {/* REQ-578/M393：实物锚+白话区别句（配置视图顶部——「工作区 vs 项目」一句话）。
+          REQ-617-87d8/M425-87d8 R4（121 号 §4.4/§5.3-REQ-578）：区别句升正式关系句（单源 lib/relations——
+          分层句+归属可选句一步到位，原「互不替代」表述被关系句末句承接）。
+          REQ-622-9268/M432-9268：关系句收悬停 Tooltip 图标（正文只留锚名；句单源不变，呈现点收窄）。 */}
+      <div style={{ marginBottom: 10 }} data-testid="eng-anchor">
+        <div style={{ fontSize: 'var(--oa-fs-body)', fontWeight: 600 }}>
+          ▦ 工程《{engineering.name}》
+          <Tooltip title={RELATION_SENTENCE}>
+            <InfoCircleOutlined style={{ marginLeft: 6, color: 'var(--oa-fg-3)', fontSize: 'var(--oa-fs-caption)' }} />
+          </Tooltip>
+        </div>
+      </div>
+      <Form form={form} layout="vertical" requiredMark={false} size="small">
+        <Section first>基本信息</Section>
+        <Form.Item name="name" label="名称" className="item-inline" rules={[{ required: true, message: '名称必填' }]}>
+          <Input />
+        </Form.Item>
+        <Form.Item name="description" label="描述">
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} />
+        </Form.Item>
+
+        {/* REQ-622-9268/M432-9268：继承说明收悬停 Tooltip（Section hint），正文不占版面 */}
+        <Section hint="新建的任务会话自动继承以下默认值；会话内仍可随手切换，关闭后不被本工程复活。">会话默认值（创建时继承，写时复制）</Section>
+        <Form.Item name="default_kb_id" label="默认知识库" className="item-inline">
+          <Select
+            allowClear
+            placeholder="未设置——新对话不启用知识召回"
+            loading={refsLoading}
+            options={kbs.map((k) => ({ value: k.id, label: k.name }))}
+          />
+        </Form.Item>
+        <Form.Item
+          name="default_profile_id"
+          label="默认本体方案"
+          className="item-inline"
+          tooltip="仅列出 running 状态的方案（与本体 chip 同口径）；方案失效时新对话静默回落零值"
+        >
+          <Select
+            allowClear
+            placeholder="未设置——新对话不启用本体指引"
+            loading={refsLoading}
+            options={runningProfiles.map((p) => ({ value: p.id, label: p.name }))}
+          />
+        </Form.Item>
+        <Form.Item
+          name="default_agent_id"
+          label="默认智能体"
+          className="item-inline"
+          tooltip="工程任务会话的运行目标（建任务未指定负责人时也取此默认）；未设置时回落平台助手（内置）"
+        >
+          <Select
+            allowClear
+            placeholder="未设置——回落平台助手"
+            options={agents.map((a) => ({ value: a.id, label: a.is_builtin ? `${a.name}（内置）` : a.name }))}
+          />
+        </Form.Item>
+
+        {/* REQ-622-9268/M432-9268：绑定说明收悬停 Tooltip（Section hint） */}
+        <Section hint="项目会话产物面板的「存笔记本」动作写入这里绑定的笔记本（一对多；自产成果资产层 REQ-495；直挂对话产物承接=REQ-586）。">笔记本绑定</Section>
+        {boundNotebooks.length === 0 ? (
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block' }} data-testid="eng-bind-empty">
+            暂无绑定——从下方选择笔记本绑定，或先到「知识库」模块笔记本页签创建。
+          </Typography.Text>
+        ) : (
+          <ul className="proj-entries" style={{ margin: 0 }} data-testid="eng-bound-notebooks">
+            {boundNotebooks.map((n) => (
+              <li key={n.id} className="proj-entry">
+                <span className="proj-entry-name" title={n.name}>{n.name}</span>
+                <Button size="small" type="text" aria-label={`解绑 ${n.name}`} data-testid={`eng-unbind-${n.name}`} onClick={() => unbindNotebook(n)}>
+                  解绑
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }} data-testid="eng-bind-row">
+          <Select
+            size="small"
+            style={{ flex: 1 }}
+            allowClear
+            placeholder={availableNotebooks.length === 0 ? '暂无可绑定的笔记本' : '选择要绑定的笔记本…'}
+            loading={refsLoading}
+            value={bindSel || undefined}
+            onChange={(v) => setBindSel(v ?? '')}
+            options={availableNotebooks.map((n) => ({ value: n.id, label: n.engineering_id ? `${n.name}（已绑其他工程）` : n.name }))}
+            data-testid="eng-bind-select"
+          />
+          <Button
+            size="small"
+            type="primary"
+            disabled={!bindSel}
+            aria-label="绑定笔记本"
+            data-testid="eng-bind-btn"
+            onClick={() => bindNotebook(bindSel)}
+          >
+            绑定
+          </Button>
+        </div>
+      </Form>
+
+      <div className="proj-view-actions">
+        <Button type="primary" size="small" loading={saving} onClick={save}>
+          保存
+        </Button>
+        {/* REQ-584/M399：删除前实时枚举名下资产 Modal（沿 REQ-507 两段流先例；CASCADE/SET NULL 语义零改动仅枚举不拦截） */}
+        <Button danger size="small" loading={deleting} onClick={openDeleteModal} data-testid="eng-del-open">
+          删除工程
+        </Button>
+        <Modal
+          open={delModalOpen}
+          onCancel={() => setDelModalOpen(false)}
+          title={`删除工程「${engineering.name}」？`}
+          okText="删除"
+          okButtonProps={{ danger: true, loading: deleting, disabled: delStatsLoading }}
+          cancelText="取消"
+          width={460}
+        >
+          {/* REQ-615-721e/M423-721e C6（121 号 §4.2-C6/§4.4）：顶部「关系与后果」对照块——
+              删工作区=容器脱钩唯记忆 CASCADE，与删项目（内容级联硬删）并置对照（文案单源=共享组件） */}
+          <RelationConsequenceBlock kind="engineering" />
+          {delStatsLoading || !delStats ? (
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>正在统计名下资产…</Typography.Text>
+          ) : (
+            <div data-testid="ws-del-stats">
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8, lineHeight: 1.7 }}>
+                名下有未完结任务（待开始/进行中/等你）的工程不能删除——先取消或完结；删除后归属项目解除归属（SET NULL）、
+                该工程的记忆与候选条目一并删除（CASCADE）、已完结任务级联删除。名下资产：
+              </Typography.Text>
+              <ul style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: 2, margin: '0 0 8px', paddingLeft: 18 }} data-testid="eng-del-stats">
+                <li>未完结任务：{delStats.openTasks} 个{delStats.openTasks > 0 ? '（须先取消或完结）' : ''}</li>
+                <li>已完结任务：{delStats.closedTasks} 个（随工程级联删除）</li>
+                <li>归属项目：{delStats.projects} 个（解除归属保留）</li>
+                <li>已确认记忆：{delStats.accepted} 条（一并删除）</li>
+                <li>记忆候选：{delStats.candidates} 条（一并删除）</li>
+                <li>笔记本绑定：{delStats.notebooks} 个（随笔记本保留、解绑）</li>
+              </ul>
+              <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button size="small" onClick={() => setDelModalOpen(false)}>取消</Button>
+                <Button danger size="small" loading={deleting} onClick={remove} disabled={delStatsLoading || delStats.openTasks > 0}>
+                  {delStats.openTasks > 0 ? `有 ${delStats.openTasks} 个未完结任务——先取消或完结` : delStats.closedTasks + delStats.accepted + delStats.candidates + delStats.projects + delStats.notebooks > 0 ? '确认删除' : '确认删除（空工程）'}
+                </Button>
+              </Space>
+            </div>
+          )}
+        </Modal>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 记忆视图（REQ-551/M358）：候选/已入/已否三桶（沿伴生三桶列表范式）+手工录入。
+// 可审计口径：每条带来源会话/消息行级溯源（手工=无溯源标注）；无自动入记忆（黑箱记忆不做）。
+// ---------------------------------------------------------------------------
+
+const MEMORY_BUCKETS = [
+  { value: 'candidate', label: '候选' },
+  { value: 'accepted', label: '已入' },
+  { value: 'rejected', label: '已否' },
+]
+
+function MemoryView({ engineering }: { engineering: Engineering }) {
+  const { showToast } = useUI()
+  const [bucket, setBucket] = useState<'candidate' | 'accepted' | 'rejected'>('candidate')
+  const [items, setItems] = useState<MemoryRec[]>([])
+  const [loading, setLoading] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [adding, setAdding] = useState(false)
+
+  const load = () => {
+    setLoading(true)
+    api.listMemories(engineering.id).then(setItems).catch(() => setItems([])).finally(() => setLoading(false))
+  }
+  useEffect(() => {
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineering.id])
+
+  const rows = items.filter((m) => m.status === bucket)
+  const decide = async (m: MemoryRec, accept: boolean) => {
+    try {
+      await api.decideMemory(m.id, accept)
+      load()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    }
+  }
+  const remove = async (m: MemoryRec) => {
+    try {
+      await api.deleteMemory(m.id)
+      load()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    }
+  }
+  const add = async () => {
+    const content = draft.trim()
+    if (!content) return
+    setAdding(true)
+    try {
+      await api.createMemory(engineering.id, content)
+      setDraft('')
+      showToast('已记入（手工录入即显式确认）')
+      load()
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return (
+    <div className="proj-view-body">
+      <Section first>工程记忆（跨会话，显式确认）</Section>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
+        任务会话收尾自动生成候选，采纳后跨会话注入本工程的任务会话；全程可审计（黑箱记忆不做）。
+      </Typography.Text>
+      <Segmented
+        size="small"
+        value={bucket}
+        onChange={(v) => setBucket(v as typeof bucket)}
+        options={MEMORY_BUCKETS}
+        data-testid="eng-memory-buckets"
+      />
+      <div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
+        <Input
+          size="small"
+          placeholder="手工记一条（如：论文截止 3 月）"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onPressEnter={add}
+          data-testid="eng-memory-input"
+        />
+        <Button size="small" type="primary" loading={adding} onClick={add} data-testid="eng-memory-add">
+          记入
+        </Button>
+      </div>
+      {loading ? (
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>加载中…</Typography.Text>
+      ) : rows.length === 0 ? (
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block' }}>
+          {bucket === 'candidate' ? '暂无候选——对话收尾自动生成，或手工记入。' : bucket === 'accepted' ? '暂无已入记忆。' : '暂无已否记录。'}
+        </Typography.Text>
+      ) : (
+        <ul className="proj-entries" style={{ margin: 0, flexDirection: 'column' }}>
+          {rows.map((m) => (
+            <li key={m.id} className="proj-entry" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: 1.6 }}>{m.content}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%' }}>
+                <span style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)' }}>
+                  {m.source_conversation_id ? `溯源 · 会话 ${m.source_conversation_id.slice(0, 8)}` : '手工录入'}
+                </span>
+                <span style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>
+                  {m.status === 'candidate' && (
+                    <>
+                      <Button size="small" type="text" aria-label="采纳" onClick={() => decide(m, true)}>采纳</Button>
+                      <Button size="small" type="text" aria-label="拒绝" onClick={() => decide(m, false)}>拒绝</Button>
+                    </>
+                  )}
+                  <Popconfirm title="删除这条记忆？" okText="删除" okButtonProps={{ danger: true }} cancelText="取消" onConfirm={() => remove(m)}>
+                    <Button size="small" type="text" danger aria-label="删除">删除</Button>
+                  </Popconfirm>
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

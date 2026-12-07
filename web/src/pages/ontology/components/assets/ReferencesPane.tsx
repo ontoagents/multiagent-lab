@@ -57,7 +57,7 @@ function planStatusTag(p: OntologyPlanRef) {
 function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 20 }}>
-      <Typography.Text strong style={{ fontSize: 13 }}>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>
         {title} <Tag style={{ marginInlineStart: 6 }}>{count}</Tag>
       </Typography.Text>
       <div style={{ marginTop: 8 }}>{children}</div>
@@ -114,7 +114,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
 
       <Section title="运行方案挂载" count={refs.runtime_plans.length}>
         {refs.runtime_plans.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>未被任何运行方案挂载（方案启停与挂载在「本体运行」栏管理）</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未被任何运行方案挂载（方案启停与挂载在「本体运行」栏管理）</Typography.Text>
         ) : (
           <List
             size="small"
@@ -135,7 +135,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
 
       <Section title="KB 约束词表" count={refs.kb_vocabs.length}>
         {refs.kb_vocabs.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>未被知识库用作 KG 约束抽取词表（挂载点在知识库 GraphRAG 配置）</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未被知识库用作 KG 约束抽取词表（挂载点在知识库 GraphRAG 配置）</Typography.Text>
         ) : (
           <List
             size="small"
@@ -144,7 +144,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
               <List.Item style={{ padding: '6px 0' }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <Typography.Text ellipsis style={{ maxWidth: 360 }}>{k.name}</Typography.Text>
-                  <Typography.Text type="secondary" style={{ marginInlineStart: 8, fontSize: 11 }}>{k.id}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ marginInlineStart: 8, fontSize: 'var(--oa-fs-caption)' }}>{k.id}</Typography.Text>
                 </span>
                 {k.mode && <Tag color="blue" style={{ margin: 0 }}>{k.mode === 'graphrag' ? 'GraphRAG' : 'RAG'}</Tag>}
                 {jumpBtn(`前往知识库 ${k.name}`, () => gotoKB(k.id), k.id)}
@@ -156,7 +156,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
 
       <Section title="智能体伴生绑定" count={refs.companion_agents.length}>
         {refs.companion_agents.length === 0 ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>无智能体绑定该本体为伴生归属（绑定入口在智能体侧板「伴生本体」）</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>无智能体绑定该本体为伴生归属（绑定入口在智能体侧板「伴生本体」）</Typography.Text>
         ) : (
           <List
             size="small"
@@ -165,7 +165,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
               <List.Item style={{ padding: '6px 0' }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <Typography.Text ellipsis style={{ maxWidth: 360 }}>{a.name}</Typography.Text>
-                  <Typography.Text type="secondary" style={{ marginInlineStart: 8, fontSize: 11 }}>{a.id}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ marginInlineStart: 8, fontSize: 'var(--oa-fs-caption)' }}>{a.id}</Typography.Text>
                 </span>
                 <Tag color="geekblue" style={{ margin: 0 }}>伴生归属</Tag>
                 {jumpBtn(`前往智能体 ${a.name}`, () => gotoAgent(a.id), a.id)}
@@ -185,19 +185,19 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
                 key: 'tools',
                 label: (
                   <span>
-                    <ApiOutlined style={{ color: 'var(--c-brand)', marginInlineEnd: 6 }} />
+                    <ApiOutlined style={{ color: 'var(--oa-accent)', marginInlineEnd: 6 }} />
                     onto_* 工具清单（6，Q-14 契约）
                   </span>
                 ),
                 children: (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-testid="facade-tools">
                     {FACADE_TOOLS.map(([name, desc]) => (
-                      <Typography.Text key={name} style={{ fontSize: 12 }}>
+                      <Typography.Text key={name} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                         <Tag color="geekblue" style={{ margin: 0, fontFamily: 'monospace' }}>{name}</Tag>
                         <span style={{ marginInlineStart: 6 }}>{desc}</span>
                       </Typography.Text>
                     ))}
-                    <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       经运行方案 MCP facade（/mcp）暴露；所有工具入参 ontology_id 固定为本体。
                     </Typography.Text>
                   </div>
@@ -207,10 +207,10 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
                 key: 'guide',
                 label: 'guide 引导词预览（挂载方案注入智能体的本体画像）',
                 children: guideErr ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>guide 获取失败：{guideErr}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>guide 获取失败：{guideErr}</Typography.Text>
                 ) : (
                   <Typography.Paragraph
-                    style={{ fontSize: 12, whiteSpace: 'pre-wrap', marginBottom: 0, maxHeight: 220, overflowY: 'auto' }}
+                    style={{ fontSize: 'var(--oa-fs-caption)', whiteSpace: 'pre-wrap', marginBottom: 0, maxHeight: 220, overflowY: 'auto' }}
                     data-testid="guide-preview"
                   >
                     {guide ?? '加载中…'}
@@ -228,7 +228,7 @@ export default function ReferencesPane({ ontologyId }: { ontologyId: string }) {
             }}
           />
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             无运行中方案——本体的 AI 消费面（facade 工具+guide 引导词）随方案运行时生效（先到「本体运行」栏启动方案）。
           </Typography.Text>
         )}

@@ -93,16 +93,16 @@ export function KbDetailHead({
           <Typography.Title level={4} style={{ margin: 0 }}>
             {kb.name}
             {/* REQ-491：详情头 3 彩 Tag 灰字化（信息标注非状态色） */}
-            <Typography.Text type="secondary" style={{ fontSize: 13, fontWeight: 400, marginInlineStart: 8, verticalAlign: 'middle' }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-body)', fontWeight: 400, marginInlineStart: 8, verticalAlign: 'middle' }}>
               {MODE_TAG[modeOf(kb)].text}
             </Typography.Text>
             {kb.official && (
-              <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
                 官方·平台知识
               </Typography.Text>
             )}
             {kb.kb_vector && kb.kb_graph && (
-              <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
                 双路
               </Typography.Text>
             )}
@@ -155,8 +155,8 @@ export function KbListColumn({
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0,
-        borderRight: '1px solid var(--c-line)',
-        background: 'var(--c-bg-soft)',
+        borderRight: '1px solid var(--oa-line)',
+        background: 'var(--oa-bg-subtle)',
       }}
     >
       <div className="side-head">
@@ -245,10 +245,10 @@ export function useDocColumns(onReindex: (d: KBDoc) => void, onRemove: (d: KBDoc
         const withGr = d.graphrag && (
           <span style={{ marginInlineStart: 6 }}>
             {d.graphrag.degraded ? (
-              <Tag color="warning" style={{ margin: 0, fontSize: 11 }}>KG 降级</Tag>
+              <Tag color="warning" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>KG 降级</Tag>
             ) : (
               <Tooltip title={`KG 抽取完成（${d.graphrag.method ?? 'llm'}：实体 ${d.graphrag.entities ?? 0} / 关系 ${d.graphrag.relationships ?? 0}）`}>
-                <Tag color="purple" style={{ margin: 0, fontSize: 11 }}>KG ✓</Tag>
+                <Tag color="purple" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>KG ✓</Tag>
               </Tooltip>
             )}
           </span>
@@ -336,7 +336,7 @@ export function HitsList({ hits, kbId }: { hits: KBHit[] | null; kbId?: string }
                     <Tooltip title={`来源 chunk：${h.sources.map((s) => `${s.doc ?? '?'}#${s.seq}`).join('、')}${h.sources[0]?.doc_id && kbId ? '（点击下钻原文）' : ''}`}>
                       <Tag
                         color="default"
-                        style={{ margin: 0, fontSize: 11, ...(h.sources[0]?.doc_id && kbId ? { cursor: 'pointer' } : {}) }}
+                        style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', ...(h.sources[0]?.doc_id && kbId ? { cursor: 'pointer' } : {}) }}
                         onClick={() => {
                           const s0 = h.sources?.[0]
                           if (s0?.doc_id && kbId) setDocTarget({ kbId, docId: s0.doc_id, doc: s0.doc ?? h.doc, seq: s0.seq })
@@ -347,7 +347,7 @@ export function HitsList({ hits, kbId }: { hits: KBHit[] | null; kbId?: string }
                     </Tooltip>
                   )}
                   {/* REQ-491：score 分档彩 Tag→灰字数字（分档由命中卡左缘发丝条承载） */}
-                  <span className="hit-score" style={{ margin: 0, fontSize: 12, color: 'var(--c-ink-3)', fontFamily: 'monospace' }}>
+                  <span className="hit-score" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)', fontFamily: 'monospace' }}>
                     score {fmtScore(h.score)}
                   </span>
                 </div>

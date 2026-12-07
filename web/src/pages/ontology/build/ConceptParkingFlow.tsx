@@ -284,7 +284,7 @@ export default function ConceptParkingFlow({ onCreated }: { onCreated: (ontology
       />
       {stage === 'input' ? (
         <>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+          <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 8 }}>
             粘贴或上传一段学习材料（≤2MB / 3 万字），AI 铺出候选概念清单——逐条勾选、改名后一键生成本体骨架（AI 顺手补全层级与关系）并可同步创建知识库收录材料；清单仅为候选，最终以人工确认为准。
           </Typography.Paragraph>
           <Input.TextArea
@@ -303,7 +303,7 @@ export default function ConceptParkingFlow({ onCreated }: { onCreated: (ontology
               </Button>
             </Upload>
             {(busy || progress) && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }} data-testid="material-progress">
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid="material-progress">
                 {progress || '提交中…'}
               </Typography.Text>
             )}
@@ -316,11 +316,11 @@ export default function ConceptParkingFlow({ onCreated }: { onCreated: (ontology
         <>
           <Space style={{ marginBottom: 8, width: '100%' }} direction="vertical" size={4}>
             <Space size={8} wrap>
-              <Typography.Text style={{ fontSize: 12.5 }}>本体名称</Typography.Text>
+              <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>本体名称</Typography.Text>
               <Input size="small" style={{ width: 260 }} value={ontoName} onChange={(e) => setOntoName(e.target.value)} placeholder="材料起步本体" data-testid="material-onto-name" />
-              {truncated > 0 && <Tag style={{ fontSize: 11 }}>已去重/截断 {truncated} 条（上限 30）</Tag>}
+              {truncated > 0 && <Tag style={{ fontSize: 'var(--oa-fs-caption)' }}>已去重/截断 {truncated} 条（上限 30）</Tag>}
             </Space>
-            <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               勾选 {pickedCount}/{rows.length} 条 · 灰字为 AI 定义与材料原句引用（原句仅此呈现，不入骨架）· 创建时 AI 按勾选清单补全层级与关系（概念以人工勾选为准）· 勾选与改名已本地持久化，切路径/刷新不丢
             </Typography.Text>
           </Space>
@@ -331,7 +331,7 @@ export default function ConceptParkingFlow({ onCreated }: { onCreated: (ontology
                 <div style={{ flex: 1 }}>
                   <Input size="small" value={r.name} onChange={(e) => setRows(rows.map((r2, j) => (j === i ? { ...r2, name: e.target.value } : r2)))} placeholder="概念名" />
                   {(r.definition || r.origin) && (
-                    <Typography.Paragraph type="secondary" style={{ fontSize: 11, margin: '2px 0 0', lineHeight: 1.5 }}>
+                    <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', margin: '2px 0 0', lineHeight: 1.5 }}>
                       {r.definition}
                       {r.origin ? ` · 「${r.origin}」` : ''}
                     </Typography.Paragraph>

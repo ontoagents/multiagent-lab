@@ -38,11 +38,11 @@ export default function AxiomsRawPane({ ontologyId }: { ontologyId: string }) {
     return <Alert type="warning" showIcon title="透传公理读取失败" description={err} />
   }
   if (fragments === null) {
-    return <Typography.Text type="secondary" style={{ fontSize: 12 }}>加载中…</Typography.Text>
+    return <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>加载中…</Typography.Text>
   }
   if (fragments.length === 0) {
     return (
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
         本体导入时无未投影公理（全部构造已映射进 spec_json 建模面），或本体系平台内生成（无透传存档）。
       </Typography.Text>
     )
@@ -58,8 +58,8 @@ export default function AxiomsRawPane({ ontologyId }: { ontologyId: string }) {
       />
       <pre
         style={{
-          maxHeight: 420, overflow: 'auto', fontSize: 12, margin: 0, padding: 10,
-          background: 'var(--c-bg-soft)', borderRadius: 6, fontFamily: 'var(--mono)',
+          maxHeight: 420, overflow: 'auto', fontSize: 'var(--oa-fs-caption)', margin: 0, padding: 10,
+          background: 'var(--oa-bg-subtle)', borderRadius: 6, fontFamily: 'var(--mono)',
         }}
         data-testid="axioms-raw-list"
       >

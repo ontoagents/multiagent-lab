@@ -1,0 +1,8 @@
+// 用户服务接口定义
+func getUser(id int) (*User, error) {
+    return db.QueryUser(id)
+}
+
+func listUsers() ([]User, error) {
+    return db.QueryUsers()
+}

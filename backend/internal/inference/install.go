@@ -18,12 +18,12 @@ var installHints = map[string]InstallHint{
 	"opencode":    {Cmd: "curl -fsSL https://opencode.ai/install | bash", Docs: "https://opencode.ai/docs"},
 	"aider":       {Cmd: "python -m pip install aider-install && aider-install", Docs: "https://aider.chat/docs/install.html"},
 	"deepseek-harness": {
-		Note: "dsh CLI 需自备并加入 PATH（外部 harness，平台不代装）；凭据经 dsh web Models 页或 DEEPSEEK_API_KEY 一次性配置",
+		Note: "dsh CLI 需自备并加入 PATH（外部 harness，平台不代装）；REQ-633 集成面经 0.2.3-alpha.3 验证（ACP 会话映射/set_config_option/HTTP MCP 注入）——需 Node ^24.22.3；建议启动参数 --patch 关闭 session-log-deepseek（会话日志默认随请求上传模型网关，可用 DSH_ACP_PATCH env 追加 --patch 参数）",
 	},
 	"deepseek-harness-acp": {
-		Note: "同 deepseek-harness：dsh CLI 自备加入 PATH；凭据经 dsh web Models 页或 DEEPSEEK_API_KEY 配置",
+		Note: "同 deepseek-harness：dsh CLI 自备加入 PATH（0.2.3-alpha.3 集成面；Node ^24.22.3；DSH_ACP_PATCH env 追加 --patch 关闭 session-log-deepseek）",
 	},
 	"deepseek-harness-sdk": {
-		Note: "同 deepseek-harness：dsh CLI 自备加入 PATH；凭据经 dsh web Models 页或 DEEPSEEK_API_KEY 配置",
+		Note: "同 deepseek-harness：dsh CLI 自备加入 PATH（0.2.3-alpha.3 集成面；Node ^24.22.3；DSH_ACP_PATCH env 追加 --patch 关闭 session-log-deepseek）",
 	},
 }

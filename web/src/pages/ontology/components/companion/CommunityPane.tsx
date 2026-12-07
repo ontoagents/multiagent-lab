@@ -119,7 +119,7 @@ export default function CommunityPane({ ontologyId }: { ontologyId: string }) {
               </Typography.Paragraph>
               <Space size={4} wrap>
                 {c.members.map((m) => (
-                  <Tag key={m} style={{ margin: 0, fontSize: 11 }}>
+                  <Tag key={m} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>
                     {m}
                   </Tag>
                 ))}

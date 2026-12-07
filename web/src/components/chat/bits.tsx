@@ -50,7 +50,7 @@ export function paneBadgeSelect(opts: {
             onChange={(v) => onChange(v ?? '')}
             options={options}
           />
-          <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
             继承：{inheritText}
           </Typography.Text>
         </div>
@@ -92,7 +92,7 @@ export function ChatChip({ on, disabled, icon, label, title, onClick }: {
 export const BUBBLE_ROLES: BubbleListProps['role'] = {
   user: {
     placement: 'end',
-    styles: { content: { background: 'var(--c-brand)', color: '#fff', borderRadius: 12, borderBottomRightRadius: 4 } },
+    styles: { content: { background: 'var(--oa-accent)', color: '#fff', borderRadius: 12, borderBottomRightRadius: 4 } },
   },
   ai: {
     placement: 'start',

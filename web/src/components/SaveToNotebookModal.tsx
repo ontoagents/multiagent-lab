@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Input, Modal, Select, Typography } from 'antd'
 import { api } from '../api/client'
-import type { Notebook, Project, Workspace } from '../api/types'
+import type { Notebook, Project, Engineering } from '../api/types'
 import { useUI } from '../store/ui'
 
 /**
  * REQ-495②段尾项（01 §3.15②/18A REQ-495 诚实边界①收口）：「保存到笔记本」产物去向动作。
- * 目标解析链（沿 11 §2 REQ-495 三拍板②：工作区↔笔记本一对多，笔记本=自产成果资产层）：
- *   项目归属工作区（REQ-550）→ 该工作区绑定的笔记本 → 写入 note_page（manual 源）。
- * 未归属工作区 / 工作区未绑定笔记本 → 明确引导指向绑定入口（不静默失败）。
+ * 目标解析链（沿 11 §2 REQ-495 三拍板②：工程↔笔记本一对多，笔记本=自产成果资产层）：
+ *   项目归属工程（REQ-550）→ 该工程绑定的笔记本 → 写入 note_page（manual 源）。
+ * 未归属工程 / 工程未绑定笔记本 → 明确引导指向绑定入口（不静默失败）。
  * 视觉语言沿 REQ-488~494 静音批（灰字、无彩色 Tag）。
  * 边界：笔记本编辑器与容器/页面 CRUD 本身归 NotesPage（REQ-495 已交付），本组件只做去向写入。
  */
@@ -28,16 +28,16 @@ const isTextFile = (name: string) => {
   return TEXT_EXTS.has(ext) || ext === ''
 }
 
-/** 跨组件跳转绑定入口：切到「工作区」独立模块并聚焦指定工作区（REQ-614-9fb4 R1②：eino:goto.projtab
- *  退役改派 eino:goto.workspace——页签语义退役后宿主=工作区模块页，WorkspacePage 挂载消费+
- *  goto.workspace 响应式监听双入口；跨模块导航 setPage('workspaces') 由本函数承担） */
-export const gotoWorkspaceBinding = (workspaceId?: string) => {
+/** 跨组件跳转绑定入口：切到「工程」独立模块并聚焦指定工程（REQ-614-9fb4 R1②：eino:goto.projtab
+ *  退役改派 eino:goto.workspace——页签语义退役后宿主=工程模块页，EngineeringPage 挂载消费+
+ *  goto.workspace 响应式监听双入口；跨模块导航 setPage('engineerings') 由本函数承担） */
+export const gotoEngineeringBinding = (workspaceId?: string) => {
   try {
-    if (workspaceId) sessionStorage.setItem('eino.focus.workspace', workspaceId)
-    else sessionStorage.removeItem('eino.focus.workspace')
+    if (workspaceId) sessionStorage.setItem('eino.focus.engineering', workspaceId)
+    else sessionStorage.removeItem('eino.focus.engineering')
   } catch { /* 配额满静默（沿 REQ-509 口径） */ }
-  useUI.getState().setPage('workspaces')
-  window.dispatchEvent(new CustomEvent('eino:goto.workspace'))
+  useUI.getState().setPage('engineerings')
+  window.dispatchEvent(new CustomEvent('eino:goto.engineering'))
 }
 
 /** REQ-580/M395：项目侧深链协议（eino.focus.project）——聚焦指定项目的侧板配置视图（REQ-614-9fb4
@@ -56,26 +56,26 @@ export interface SaveTargetFile {
   name: string
   path?: string
   size?: number
-  /** REQ-586/M401：产物 file_id（artifact.saved 聚合携带——工作区直挂模式 content 反查链） */
+  /** REQ-586/M401：产物 file_id（artifact.saved 聚合携带——工程直挂模式 content 反查链） */
   file_id?: string
 }
 
 export default function SaveToNotebookModal({
   project,
-  workspace,
+  engineering,
   file,
   onClose,
 }: {
-  /** REQ-495②：项目会话模式（归属工作区解析绑定） */
+  /** REQ-495②：项目会话模式（归属工程解析绑定） */
   project?: Project
-  /** REQ-586/M401：工作区直挂模式（workspace_id 直解绑定——跳过归属步骤） */
-  workspace?: Workspace
+  /** REQ-586/M401：工程直挂模式（engineering_id 直解绑定——跳过归属步骤） */
+  engineering?: Engineering
   file: SaveTargetFile
   onClose: () => void
 }) {
   const { showToast, bumpData } = useUI()
   const [phase, setPhase] = useState<'resolving' | 'guide' | 'form'>('resolving')
-  const [guide, setGuide] = useState<{ title: string; body: string; focusWorkspace?: string; focusProject?: string; steps?: string[] } | null>(null)
+  const [guide, setGuide] = useState<{ title: string; body: string; focusEngineering?: string; focusProject?: string; steps?: string[] } | null>(null)
   const [bound, setBound] = useState<Notebook[]>([])
   const [nbId, setNbId] = useState('')
   const [title, setTitle] = useState(file.name)
@@ -88,15 +88,15 @@ export default function SaveToNotebookModal({
   useEffect(() => {
     let alive = true
     ;(async () => {
-      // REQ-586/M401：工作区直挂模式——workspace_id 直解（跳过归属步骤）
-      if (workspace) {
-        const nbs = await api.listNotebooks(workspace.id).catch(() => [])
+      // REQ-586/M401：工程直挂模式——engineering_id 直解（跳过归属步骤）
+      if (engineering) {
+        const nbs = await api.listNotebooks(engineering.id).catch(() => [])
         if (!alive) return
         if (nbs.length === 0) {
           setGuide({
-            title: '当前工作区尚未绑定笔记本',
-            body: '产物保存到笔记本由工作区的笔记本绑定决定：请在右侧侧板「配置」视图的「笔记本绑定」区块绑定后重试。',
-            focusWorkspace: workspace.id,
+            title: '当前工程尚未绑定笔记本',
+            body: '产物保存到笔记本由工程的笔记本绑定决定：请在右侧侧板「配置」视图的「笔记本绑定」区块绑定后重试。',
+            focusEngineering: engineering.id,
           })
           setPhase('guide')
           return
@@ -106,26 +106,26 @@ export default function SaveToNotebookModal({
         setPhase('form')
         return
       }
-      // ① 解析工作区：项目归属（REQ-550）优先；未归属 → 引导先归属（两模式互斥下 project 必在）
+      // ① 解析工程：项目归属（REQ-550）优先；未归属 → 引导先归属（两模式互斥下 project 必在）
       if (!project) {
-        if (alive) setFatal('缺少保存目标上下文（无项目/工作区）')
+        if (alive) setFatal('缺少保存目标上下文（无项目/工程）')
         return
       }
-      const wsId = project.workspace_id ?? ''
+      const wsId = project.engineering_id ?? ''
       if (!wsId) {
         if (!alive) return
         setGuide({
-          title: '先归属工作区，再保存到笔记本',
-          body: `项目「${project?.name ?? ''}」尚未归属工作区。笔记本按工作区绑定解析保存目标：
-第一步：把本项目归属到一个工作区（下方按钮直达本项目侧板「配置」视图的归属设置）；
-第二步：到「工作区」模块选中该工作区，在右侧侧板「配置」视图绑定笔记本（完成后重试保存）。`,
+          title: '先归属工程，再保存到笔记本',
+          body: `项目「${project?.name ?? ''}」尚未归属工程。笔记本按工程绑定解析保存目标：
+第一步：把本项目归属到一个工程（下方按钮直达本项目侧板「配置」视图的归属设置）；
+第二步：到「工程」模块选中该工程，在右侧侧板「配置」视图绑定笔记本（完成后重试保存）。`,
           focusProject: project?.id,
           steps: ['去项目设置归属', '绑定后重试'],
         })
         setPhase('guide')
         return
       }
-      // ② 工作区绑定清单：空 → 引导绑定入口
+      // ② 工程绑定清单：空 → 引导绑定入口
       let nbs: Notebook[] = []
       try {
         nbs = await api.listNotebooks(wsId)
@@ -138,9 +138,9 @@ export default function SaveToNotebookModal({
       if (!alive) return
       if (nbs.length === 0) {
         setGuide({
-          title: '当前工作区尚未绑定笔记本',
-          body: `产物保存到笔记本由工作区的笔记本绑定决定：请到「工作区」模块选中目标工作区，在右侧侧板「配置」视图的「笔记本绑定」区块绑定后重试。`,
-          focusWorkspace: wsId,
+          title: '当前工程尚未绑定笔记本',
+          body: `产物保存到笔记本由工程的笔记本绑定决定：请到「工程」模块选中目标工程，在右侧侧板「配置」视图的「笔记本绑定」区块绑定后重试。`,
+          focusEngineering: wsId,
         })
         setPhase('guide')
         return
@@ -152,10 +152,10 @@ export default function SaveToNotebookModal({
     return () => {
       alive = false
     }
-  }, [project?.id, project?.workspace_id, project?.name])
+  }, [project?.id, project?.engineering_id, project?.name])
 
   const save = async () => {
-    if (!workspace && !project) return // 两模式互斥兜底（TS 收窄）
+    if (!engineering && !project) return // 两模式互斥兜底（TS 收窄）
     const nb = bound.find((x) => x.id === nbId)
     if (!nb) return
     const t = title.trim()
@@ -165,9 +165,9 @@ export default function SaveToNotebookModal({
     }
     setSaving(true)
     try {
-      // REQ-586/M401：工作区直挂模式——file_id 反查 project_id 后经项目 dir-file 读盘（content 链）
+      // REQ-586/M401：工程直挂模式——file_id 反查 project_id 后经项目 dir-file 读盘（content 链）
       let content: string
-      if (workspace) {
+      if (engineering) {
         if (!file.path) {
           showToast('产物无路径信息，无法读取内容', 'err')
           setSaving(false)
@@ -233,7 +233,7 @@ export default function SaveToNotebookModal({
                     type="primary"
                     data-testid="goto-bind-btn"
                     onClick={() => {
-                      gotoWorkspaceBinding(guide.focusWorkspace)
+                      gotoEngineeringBinding(guide.focusEngineering)
                       onClose()
                     }}
                   >
@@ -246,18 +246,18 @@ export default function SaveToNotebookModal({
       }
     >
       {phase === 'resolving' && (
-        <Typography.Text type="secondary" style={{ fontSize: 12.5 }} data-testid="save-resolving">
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid="save-resolving">
           正在解析保存目标…
         </Typography.Text>
       )}
       {phase === 'guide' && guide && (
         <div data-testid="save-notebook-guide">
-          <Typography.Text style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>{guide.title}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12.5, display: 'block', lineHeight: 1.7 }}>
+          <Typography.Text style={{ fontSize: 'var(--oa-fs-body)', display: 'block', marginBottom: 8 }}>{guide.title}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', lineHeight: 1.7 }}>
             {guide.body}
           </Typography.Text>
           {fatal && (
-            <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+            <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>
               {fatal}
             </Typography.Text>
           )}
@@ -265,11 +265,11 @@ export default function SaveToNotebookModal({
       )}
       {phase === 'form' && (
         <div data-testid="save-notebook-form">
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 10 }}>
             文件「{file.name}」{file.path !== file.name ? `（${file.path}）` : ''} 将作为新页面写入所选笔记本（manual 源，保存后可自由编辑）。
           </Typography.Text>
           <div style={{ marginBottom: 10 }}>
-            <Typography.Text style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>目标笔记本</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>目标笔记本</Typography.Text>
             <Select
               size="small"
               style={{ width: '100%' }}
@@ -280,7 +280,7 @@ export default function SaveToNotebookModal({
             />
           </div>
           <div>
-            <Typography.Text style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>页面标题</Typography.Text>
+            <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>页面标题</Typography.Text>
             <Input
               size="small"
               value={title}
@@ -290,7 +290,7 @@ export default function SaveToNotebookModal({
             />
           </div>
           {(tooBig || notText) && (
-            <Typography.Text type="danger" style={{ fontSize: 12, display: 'block', marginTop: 10 }} data-testid="save-notebook-guard">
+            <Typography.Text type="danger" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 10 }} data-testid="save-notebook-guard">
               {tooBig
                 ? `文件超过 1MB（${Math.ceil((file.size ?? 0) / 1024)} KB），暂不支持存入笔记本（与文件预览同口径）。`
                 : '二进制类文件暂不支持存入笔记本（正文会乱码）——请走下载通道。'}

@@ -62,6 +62,14 @@ export interface Agent {
   /** REQ-366/M164：本体操作工具能力开关（false=关 | true=开启）——开启时挂载本体的会话
    *  装配自动并入 facade 13 件扩展工具（spec CRUD/校验/CQ 基准）；写类入 danger 档审批 */
   onto_ops?: boolean
+  /** REQ-630-041f/M438：主机命令执行显式开关（false=关〔默认，存量零变化〕| true=进程内装配
+   *  run_command/job_* 四工具）——**非沙箱**：仅开关+绑定目录+审批 danger/all 三前置+cmdGuard 兜底 */
+  host_exec?: boolean
+  /** REQ-632-98e1/M440：平台基础 harness 提示词开关（缺省开——系统提示词前置平台内置四段；false=回归存量） */
+  use_base_prompt?: boolean
+  /** REQ-633-3e1c/M441：外部运行时文件系统访问开关（默认关——开则外部 ACP 后端以绑定目录为 cwd，
+   *  workspace-write 预设+越权经 request_permission 回平台审批；**非沙箱**受信控制器定位） */
+  external_fs_access?: boolean
   created_at: string
   updated_at: string
 }
@@ -155,8 +163,8 @@ export interface Project {
   coordinator: string
   /** REQ-101：绑定的本地目录（绝对路径；空串 = 未绑定） */
   local_dir: string
-  /** REQ-550/M357 可选归属工作区（空 = 未归属；新会话经项目层转发工作区默认值） */
-  workspace_id?: string | null
+  /** REQ-550/M357 可选归属工程（空 = 未归属；新会话经项目层转发工程默认值；wire 键随 T3 切换） */
+  engineering_id?: string | null
   /** REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①，项目会话数）——工作区总览名下项目卡数据源 */
   conv_count?: number
   created_at: string
@@ -257,8 +265,11 @@ export interface Conversation {
   scope: 'agent' | 'project'
   agent_id: string | null
   project_id: string | null
-  /** REQ-548/M355 工作区归属（NULL=无归属存量行为不变；删工作区 SET NULL 回落智能体页） */
-  workspace_id?: string | null
+  /** REQ-548/M355 工程归属（REQ-638-cf06 T3 wire 键自 workspace_id 切换；NULL=无归属；删工程 SET NULL）。
+   *  非空且 scope=agent = 任务绑定会话（智能体页隐藏，D11） */
+  engineering_id?: string | null
+  /** 任务反向指针（REQ-636/637；非空=任务绑定会话——运行联动与项目页任务徽标依据） */
+  task_id?: string | null
   title: string
   kb_id: string | null
   enable_kb: boolean
@@ -311,6 +322,8 @@ export interface ModelConnection {
   provider_group_id?: string
   /** REQ-148 组别名快照（List/Get 联查返回，展示层用；仅显示不改真名） */
   provider_alias?: string
+  /** REQ-631-2cea/M439：上下文窗口声明（tokens；空=按模型名预设回落，未知 128k） */
+  context_window_tokens?: number
   created_at: string
   updated_at: string
 }
@@ -785,8 +798,8 @@ export interface ImportReport {
 
 /** AI 草案结果（POST /api/ontologies/ai-draft） */
 export interface ExtractedCQ { cq: string; origin?: string }
-/** REQ-548/M355 工作区领域容器（Q-24 实体反转——前端绑定选择器消费） */
-export interface Workspace {
+/** REQ-548/M355 工程领域容器（REQ-636-0ed0 起 workspace 更名 engineering；wire 键随 REQ-638-cf06 T3 切换） */
+export interface Engineering {
   id: string
   name: string
   description: string
@@ -795,16 +808,150 @@ export interface Workspace {
   default_agent_id: string
   created_at: string
   updated_at: string
-  /** REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①，仅 GET /api/workspaces 列表行携带）：
-   *  树徽标「N 项目 · M 对话」与工作区总览数据源；conv_count=直挂 ∪ 归属项目会话 */
+  /** REQ-636-0ed0/M444-0ed0 任务计数尾列（顶层任务口径；树徽标「N 进行中 · M 等你」与侧栏等你总数数据源） */
+  task_active_count?: number
+  task_waiting_count?: number
+  /** 过渡计数键（前端 T3 已不消费，REQ-641 随后端过渡列一并摘除） */
   project_count?: number
   conv_count?: number
+}
+
+// ---- REQ-637-6740/M445-6740 任务实体与 REQ-638-cf06/M446-cf06 任务板前端 ----
+
+export type TaskStatus = 'todo' | 'in_progress' | 'waiting' | 'done' | 'cancelled'
+export type TaskWaitingKind = '' | 'question' | 'approval' | 'decision' | 'deliverable' | 'failed'
+
+/** 任务（一件事；124 号 §4.1） */
+export interface Task {
+  id: string
+  engineering_id: string
+  title: string
+  description: string
+  acceptance: string[]
+  status: TaskStatus
+  waiting_kind: TaskWaitingKind
+  assignee_type: 'agent' | 'project'
+  assignee_id: string
+  confirm_mode: 'manual' | 'auto'
+  work_dir: string
+  conversation_id: string
+  deliverable?: TaskDeliverable
+  wake_count: number
+  /** 分层任务（REQ-642-c3b2/M450-c3b2，124 号 §4.8）：父任务 id（空=顶层）/所属阶段号 */
+  parent_id?: string
+  stage_no: number
+  kind?: string
+  plan?: StagePlan
+  /** 任务级手动指定的工作流技能（REQ-643-034b T8；空=编排器按技能描述自行匹配） */
+  skill_id?: string
+  position: number
+  created_at: string
+  updated_at: string
+  done_at?: string
+  cancelled_at?: string
+}
+
+/** 分层路线图（编排器结构化输出，task.plan）：阶段名＋门＋（轮到时填实的）子任务清单 */
+export interface StagePlan {
+  complexity: string
+  split: boolean
+  skill_id?: string
+  stages: StageGate[]
+}
+export interface StageGate {
+  name: string
+  gate: 'confirm' | 'auto'
+  subtasks?: StageSubtaskSpec[]
+}
+export interface StageSubtaskSpec {
+  title: string
+  kind?: string
+  assignee_type?: string
+  assignee_id?: string
+  goal: string
+  acceptance: string[]
+  parallel?: boolean
+}
+
+/** 子任务按阶段分组（GET /api/tasks/{id}/children，T7 阶段视图数据面） */
+export interface TaskStageGroup {
+  stage_no: number
+  gate?: string
+  name?: string
+  tasks: Task[]
+}
+
+/** 沉淀出的工作流技能草稿（POST /api/tasks/{id}/distill，T8——入库走 POST /api/skills 由用户确认） */
+export interface SkillDraft {
+  name: string
+  description: string
+  instruction: string
+}
+
+/** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：task.deliverable 单槽=最近一次 */
+export interface TaskDeliverable {
+  run_id: string
+  summary: string
+  artifacts: { file_id?: string; name: string; path?: string }[]
+  unfinished: string[]
+  unverified: string[]
+  structured: boolean
+  mark?: 'verify_failed' | 'max_iterations'
+}
+
+/** 任务详情（GET /api/tasks/{id}）：任务字段＋绑定会话＋上下文回执 */
+export interface TaskDetailResp extends Task {
+  conversation: Conversation | null
+  context: {
+    engineering: Engineering | null
+    memory_scope: string
+    work_dir: string
+    work_dir_effective: string
+  }
+}
+
+/** 任务评论 / 状态记录 / 时间线条目 */
+export interface TaskComment {
+  id: string
+  task_id: string
+  content: string
+  run_id?: string
+  created_at: string
+}
+export interface TaskStatusLog {
+  id: string
+  task_id: string
+  from_status: string
+  to_status: string
+  waiting_kind: TaskWaitingKind
+  reason: string
+  run_id?: string
+  actor: string
+  created_at: string
+}
+export interface TaskTimelineItem {
+  kind: 'status' | 'comment' | 'run' | 'deliverable'
+  id: string
+  created_at: string
+  run_id?: string
+  status?: TaskStatusLog
+  comment?: TaskComment
+  /** 运行卡（REQ-639：run.started→终态聚合；REQ-640：members=团队委派链成员分工） */
+  run?: {
+    started_at: string
+    finished_at?: string
+    reason?: string
+    elapsed_ms?: number
+    total_tokens?: number
+    members?: { agent: string; total_tokens: number }[]
+  }
+  deliverable?: TaskDeliverable
 }
 
 /** REQ-551/M358 工作区记忆（Q-23 衍生②转正载体——候选/已入/已否三态，行级溯源可审计） */
 export interface MemoryRec {
   id: string
-  workspace_id: string
+  engineering_id: string
   content: string
   source_conversation_id: string
   source_message_id: string
@@ -813,12 +960,12 @@ export interface MemoryRec {
   updated_at: string
 }
 
-/** REQ-495/M304 笔记本（自产成果文档资产层；workspace_id 绑定 REQ-548 workspace 实体一对多） */
+/** REQ-495/M304 笔记本（自产成果文档资产层；engineering_id 绑定工程实体一对多；wire 键随 T3 切换） */
 export interface Notebook {
   id: string
   name: string
   description: string
-  workspace_id?: string
+  engineering_id?: string
   created_at: string
   updated_at: string
 }

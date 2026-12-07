@@ -29,7 +29,8 @@ export default function ScheduleList() {
 
   const load = () => {
     setLoading(true)
-    Promise.all([api.listSchedules(), api.listConversations()])
+    // REQ-638-cf06/D11：任务会话默认剔除，续跑清单需全量
+    Promise.all([api.listSchedules(), api.listConversations({ include_task_bound: true })])
       .then(([ss, cs]) => {
         setRows(ss)
         const m: Record<string, Conversation> = {}
@@ -83,7 +84,7 @@ export default function ScheduleList() {
         ]}
       />
       {rows.length === 0 && !loading && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           暂无定时任务——会话设置（头部 ⋮）可配置定时续跑。
         </Typography.Text>
       )}

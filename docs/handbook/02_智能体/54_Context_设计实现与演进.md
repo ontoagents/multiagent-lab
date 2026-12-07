@@ -33,6 +33,7 @@ synced: 2026-11-01
 | Context 页签（五层视角） | REQ-219 | M50 | ✅ | headless 16/16 |
 | 提示词装配透镜（instructionSegments 四段切分+debug≥1 恒含 instruction+装配卡分段视图） | REQ-311 A2 | M115 | ✅ | API 真机分段 chars 断言+UI 16/16 smoke/req311/ |
 | 上下文账单（context.stats 事件：预算/历史/裁剪压缩结构化/注入明细+压缩 warning 带 compression 字段+侧板生效口径注） | REQ-311 A6 | M115 | ✅ | API 真机字段断言+账单卡明细 smoke/req311/ |
+| 预算随模型窗口+摘要重合并+run 内压缩+通用结果封顶+召回去累积（迁移 092 连接 context_window_tokens 声明→预设 claude 200k/gemini 1M→128k 回落；standard 预算=min(0.8W, W−out−64k) 下限 24000+stats 窗口三键；移除 !stateApplied 守卫——已有摘要+再超预算→旧摘要 user 角色并入摘要器+游标推进；eino summarization 中间件 standard 公式阈值〔摘要模型=本模型，两层独立如实〕；capToolIfNeeded 通用封顶 12500 tokens〔skip 14 自封顶类+落盘 .ontoagents/caps〕；persistRecallInjections 尾部 40 条同内容去重） | REQ-631-2cea | M439-2cea | ✅（2026-12-01 A/B/C 批第五件） | chat 单测 5 组（公式/窗口三源/重合并/封顶/去重）+REQ-201 验收场景校准回归 |
 
 ## 三、开放问题与诚实边界
 

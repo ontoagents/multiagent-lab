@@ -70,8 +70,8 @@ export default function RelationTypesPane({ spec, ontologyId, onSaved }: { spec:
   const columns: ColumnsType<RelRow> = [
     { title: '关系名', dataIndex: 'name', width: 200, render: (v: string, r) => (
       <span>
-        <Typography.Text strong style={{ fontSize: 12.5 }}>{v}</Typography.Text>
-        {r.label && <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>{r.label}</Typography.Text>}
+        <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{v}</Typography.Text>
+        {r.label && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 6 }}>{r.label}</Typography.Text>}
       </span>
     ) },
     { title: '定义域（from）', dataIndex: 'from', width: 150, render: (v: string) => <Tag style={{ margin: 0 }}>{v}</Tag> },
@@ -86,7 +86,7 @@ export default function RelationTypesPane({ spec, ontologyId, onSaved }: { spec:
             <Tag key={c} color={CH_META[c]?.color ?? 'default'} style={{ margin: 0 }}>{CH_META[c]?.text ?? c}</Tag>
           ))}
           {r.inverseOf && <Tooltip title={`owl:inverseOf → ${r.inverseOf}`}><Tag color="blue" style={{ margin: 0 }}>逆:{r.inverseOf}</Tag></Tooltip>}
-          {r.characteristics.length === 0 && !r.inverseOf && <Typography.Text type="secondary" style={{ fontSize: 12 }}>—</Typography.Text>}
+          {r.characteristics.length === 0 && !r.inverseOf && <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>—</Typography.Text>}
         </Space>
       ),
     },
@@ -147,7 +147,7 @@ export default function RelationTypesPane({ spec, ontologyId, onSaved }: { spec:
             <Tag color="purple" style={{ margin: 0 }}>{refs.length} 处</Tag>
           </Tooltip>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>未使用</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>未使用</Typography.Text>
         ),
     },
   ]
@@ -254,7 +254,7 @@ export default function RelationTypesPane({ spec, ontologyId, onSaved }: { spec:
             options={(spec?.relations ?? []).filter((x) => x.name !== editing?.name).map((x) => ({ value: x.name, label: x.label || x.name }))}
           />
         </Form.Item>
-        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           语义提示：函数=每主体至多一个值（门禁对实例多值断言 warning）；传递/对称影响推理语义；逆属性两关系互为反向。
         </Typography.Text>
       </Form>
@@ -277,7 +277,7 @@ export default function RelationTypesPane({ spec, ontologyId, onSaved }: { spec:
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
         <Typography.Text strong>关系类型（{rows.length}）</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           定义集中管理：定义域 → 值域与实例引用计数（57 号 V2；数据属性一等公民建模与 REQ-235 同轮定模型）
         </Typography.Text>
         <span style={{ flex: 1 }} />

@@ -22,6 +22,10 @@ export function describeEvent(type: string, d: any): { text: string; err?: boole
       if (d?.reason === 'verify_failed') {
         return { text: `⚠ 运行结束但验证未通过（verify_failed）${typeof d?.elapsed_ms === 'number' ? ` · ${(d.elapsed_ms / 1000).toFixed(1)}s` : ''}——未标记完成，可检查 verify 命令后重试`, warn: true }
       }
+      // REQ-628-3f9a/M436：迭代上限优雅收尾（无工具收尾调用已给出阶段结论）
+      if (d?.reason === 'max_iterations') {
+        return { text: `◈ 已达最大步数上限 · 已收尾${typeof d?.elapsed_ms === 'number' ? ` · ${(d.elapsed_ms / 1000).toFixed(1)}s` : ''}——发送「继续」可沿上下文续跑`, warn: true }
+      }
       return d?.reason === 'stopped' ? { text: '⏹ 已停止' } : d?.reason === 'interrupted' ? { text: '⏸ 已挂起 · 等待答复' } : { text: finishSummary(d) }
     // M11 收尾 + REQ-14 审批：中断恢复（ask_human 答复 / 工具审批）
     case 'run.interrupted':
@@ -130,7 +134,7 @@ export function describeEvent(type: string, d: any): { text: string; err?: boole
       }
       // REQ-576/M391：工作区记忆来源单列（runner 发 count 非 hits——读错字段曾显「知识召回 · 0 条」假象）
       if (d?.source === 'memory') {
-        return { text: `🧠 工作区记忆 · ${typeof d?.count === 'number' ? d.count : 0} 条` }
+        return { text: `🧠 工程记忆 · ${typeof d?.count === 'number' ? d.count : 0} 条` }
       }
       const n = Array.isArray(d?.hits) ? d.hits.length : 0
       return { text: `📚 知识召回 · ${n} 条` }
@@ -226,7 +230,7 @@ export function injectSourceLabel(src?: string): string {
     case 'companion': return '伴生本体召回'
     case 'ontology_guide': return '本体方案指引'
     case 'project_dir': return '项目本地目录'
-    case 'memory': return '工作区记忆' // REQ-576：消英文裸词「memory」
+    case 'memory': return '工程记忆' // REQ-576 消裸词＋REQ-641 随模块更名「工程」
     default: return src || '其他来源'
   }
 }

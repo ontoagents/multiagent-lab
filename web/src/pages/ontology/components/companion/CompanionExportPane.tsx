@@ -40,7 +40,7 @@ export default function CompanionExportPane({ ontologyId }: { ontologyId: string
   return (
     <Card size="small" styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' } }}>
       <Typography.Title level={5} style={{ margin: 0 }}>伴生子图导出（Turtle）</Typography.Title>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
         导出当前伴生子图全部三元组（概念/事件/关系与溯源标注，bot: 薄本体词表）为 .ttl 文件——
         可导入 Protégé、rdflib 等标准 RDF 工具查看与加工。数据为只读快照，不影响平台内伴生图。
       </Typography.Text>

@@ -7,11 +7,12 @@
  * Sidebar 虚拟分组监听刷新（同页常驻挂载场景无 props 变化也能更新）。
  */
 
-export type RecentKind = 'project' | 'workspace'
+export type RecentKind = 'project' | 'engineering'
 
 const KEYS: Record<RecentKind, string> = {
   project: 'eino.recent.projects',
-  workspace: 'eino.recent.workspaces',
+  // REQ-638-cf06/M446-cf06：键随模块更名（旧 eino.recent.workspaces 不清洗——恢复展示历史可回放）
+  engineering: 'eino.recent.engineerings',
 }
 const CAP = 5
 export const RECENT_EVENT = 'eino:recent'

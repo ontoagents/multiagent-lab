@@ -136,7 +136,7 @@ export default function InstanceEditPanel({
       >
         <Space direction="vertical" size={10} style={{ width: '100%' }}>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>所属概念（换类型）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>所属概念（换类型）</Typography.Text>
             <Select
               style={{ width: '100%' }}
               showSearch
@@ -149,16 +149,16 @@ export default function InstanceEditPanel({
           </div>
 
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>
               属性值（按声明 range 类型化{dps.length === 0 ? '——本概念无声明数据属性' : ''}；未声明键在下方高级区）
             </Typography.Text>
             {dps.length > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {dps.map((d) => (
                   <div key={d.name}>
-                    <Typography.Text style={{ fontSize: 12 }}>
+                    <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       {d.label || d.name}
-                      <Tag style={{ margin: '0 0 0 4px', fontSize: 10, lineHeight: '16px', padding: '0 4px' }} color="cyan">{d.range || 'string'}</Tag>
+                      <Tag style={{ margin: '0 0 0 4px', fontSize: 'var(--oa-fs-caption)', lineHeight: '16px', padding: '0 4px' }} color="cyan">{d.range || 'string'}</Tag>
                     </Typography.Text>
                     <TypedValueInput
                       range={d.range || 'string'}
@@ -169,13 +169,13 @@ export default function InstanceEditPanel({
                 ))}
               </div>
             )}
-            <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 6 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
               其他键值（JSON 编辑）：
             </Typography.Text>
             <Input.TextArea
               size="small"
               rows={2}
-              style={{ fontFamily: 'monospace', fontSize: 12 }}
+              style={{ fontFamily: 'monospace', fontSize: 'var(--oa-fs-caption)' }}
               value={JSON.stringify(Object.fromEntries(Object.entries(attrs).filter(([k]) => !dps.some((d) => d.name === k))), null, 0)}
               onChange={(e) => {
                 try {
@@ -191,7 +191,7 @@ export default function InstanceEditPanel({
           </div>
 
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>关系断言（关系类型 + 目标实例）</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 4 }}>关系断言（关系类型 + 目标实例）</Typography.Text>
             {rels.map((r, i) => (
               <Space key={i} size={4} style={{ display: 'flex', marginBottom: 6 }} align="center">
                 <Select
@@ -203,7 +203,7 @@ export default function InstanceEditPanel({
                   onChange={(v) => setRels((rs) => rs.map((x, j) => (j === i ? { ...x, rel: v } : x)))}
                   options={relNames.map((n) => ({ value: n, label: n }))}
                 />
-                <span style={{ color: 'var(--c-ink-3)' }}>→</span>
+                <span style={{ color: 'var(--oa-fg-3)' }}>→</span>
                 <Select
                   size="small"
                   style={{ width: 160 }}

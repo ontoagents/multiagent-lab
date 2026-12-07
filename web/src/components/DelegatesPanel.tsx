@@ -95,10 +95,10 @@ export default function DelegatesPanel({ conversationId }: { conversationId: str
 
   return (
     <div style={{ marginBottom: 10 }} data-testid="delegates-panel">
-      <Typography.Text strong style={{ fontSize: 12 }}>
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>
         后台委派（{rows.length}）
       </Typography.Text>
-      <Typography.Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 8 }}>
         可继续子 Agent（REQ-208）：插话引导 / 打断 / 冷恢复；子会话历史完整可随时接续
       </Typography.Text>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
@@ -107,7 +107,7 @@ export default function DelegatesPanel({ conversationId }: { conversationId: str
           return (
             <div
               key={d.id}
-              style={{ border: '1px solid var(--ant-color-border, #eee)', borderRadius: 6, padding: '6px 8px', fontSize: 12 }}
+              style={{ border: '1px solid var(--ant-color-border, #eee)', borderRadius: 6, padding: '6px 8px', fontSize: 'var(--oa-fs-caption)' }}
             >
               <Space size={6} wrap>
                 <Tag color={meta.color} style={{ margin: 0 }} data-testid={`delegate-status-${d.status}`}>
@@ -146,7 +146,7 @@ export default function DelegatesPanel({ conversationId }: { conversationId: str
                     恢复/续跑
                   </Button>
                 )}
-                <Typography.Text type="secondary" style={{ fontSize: 11 }} copyable={{ text: d.child_conversation_id }}>
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }} copyable={{ text: d.child_conversation_id }}>
                   子会话 {d.child_conversation_id.slice(0, 8)}
                 </Typography.Text>
               </Space>
@@ -167,7 +167,7 @@ export default function DelegatesPanel({ conversationId }: { conversationId: str
               )}
               {openResult === d.id && (
                 <Typography.Paragraph
-                  style={{ fontSize: 12, whiteSpace: 'pre-wrap', background: 'var(--ant-color-fill-quaternary, #fafafa)', padding: 6, borderRadius: 4, marginTop: 6, marginBottom: 0 }}
+                  style={{ fontSize: 'var(--oa-fs-caption)', whiteSpace: 'pre-wrap', background: 'var(--ant-color-fill-quaternary, #fafafa)', padding: 6, borderRadius: 4, marginTop: 6, marginBottom: 0 }}
                   data-testid="delegate-result"
                   ellipsis={{ rows: 12, expandable: true, symbol: '展开全文' }}
                 >

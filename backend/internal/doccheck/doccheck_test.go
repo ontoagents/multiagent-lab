@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const repoRoot = "../../../"
@@ -62,6 +63,8 @@ func TestRegistryREQReferences(t *testing.T) {
 	for _, src := range []string{
 		"docs/18_REQ编号注册表.md",
 		"docs/18A_REQ归档册.md", // REQ-499 拆册：完结注册行归档册与 18 号同为位号事实源
+		// 2026-12-05 治理轮切仓（纪律 10）：归档卷与主档同为位号事实源（冷档行引用校验同权）
+		"docs/research/99_账本归档/18A_归档册_卷1.md",
 		"docs/01_智能体_需求文档_PRD.md",
 		"docs/03_本体_需求文档.md",
 		"docs/11_知识库_需求文档.md", // KB 域 REQ 行（REQ-102/241 等在册处）
@@ -240,7 +243,9 @@ func TestAgentsWindowEntryBudget(t *testing.T) {
 // 本档是「待开发什么」的唯一查询单点（替代全库 📋 语义扫描——首次盘点实测 15 分钟/4M tokens）。
 func TestReqIndexOpenSet(t *testing.T) {
 	idx := readRepo(t, "docs/19_REQ状态索引.md")
-	reg := readRepo(t, "docs/18_REQ编号注册表.md") + readRepo(t, "docs/18A_REQ归档册.md") // REQ-499 拆册两册同权
+	// REQ-499 拆册两册同权；2026-12-05 切仓后归档卷同权（冷档行引用校验不落空）
+	reg := readRepo(t, "docs/18_REQ编号注册表.md") + readRepo(t, "docs/18A_REQ归档册.md") +
+		readRepo(t, "docs/research/99_账本归档/18A_归档册_卷1.md")
 	valid := map[string]bool{"📋": true, "🚧": true, "🔁": true, "🧊": true}
 	reReq := regexp.MustCompile(`REQ-\d+`)
 	rows := 0
@@ -378,10 +383,11 @@ func TestConflictMarkerResidue(t *testing.T) {
 
 // handbookDirs docs/handbook 七个子区（REQ-570 四区收敛，2026-11-01）。
 var handbookDirs = []string{
-	"01_整体设计", "02_智能体", "03_项目", "04_本体", "05_知识库", "06_技能", "07_设置",
+	"01_整体设计", "02_智能体", "03_工作方式类", "04_本体", "05_知识库", "06_技能", "07_设置",
 }
 
-// handbookCanonicalDocs 24 档现状档（清单权威=113 号 §5.1；批次 1 frontmatter 四字段基线）。
+// handbookCanonicalDocs 25 档现状档（113 号 §5.1 清单＋2026-12-03 工作方式类重组：03 区更名并
+// 建模块子目录、新增 00_工作方式类 区导读；批次 1 frontmatter 四字段基线）。
 var handbookCanonicalDocs = []string{
 	"01_整体设计/00_整体设计.md",
 	"01_整体设计/16_部署与运行.md",
@@ -394,8 +400,9 @@ var handbookCanonicalDocs = []string{
 	"02_智能体/54_Context_设计实现与演进.md",
 	"02_智能体/55_Loop_设计实现与演进.md",
 	"02_智能体/56_Graph_设计实现与演进.md",
-	"03_项目/00_项目模块.md",
-	"03_项目/01_工作区.md",
+	"03_工作方式类/00_工作方式类.md",
+	"03_工作方式类/01_项目/00_项目模块.md",
+	"03_工作方式类/02_工程/01_工程.md", // REQ-641 T6：原 02_工作区/01_工作区.md 随模块更名归档更名
 	"04_本体/00_本体模块.md",
 	"04_本体/01_学习中心.md",
 	"04_本体/02_构建.md",
@@ -411,9 +418,9 @@ var handbookCanonicalDocs = []string{
 
 // TestHandbookStructure ⑦（2026-11-01 四区收敛 REQ-570 批次 1.5）：docs/handbook 结构项——
 // **只查结构、不查内容一致性**（113 号 §3.7 口径收窄拍板）：①7 个子区目录与其 00 导读在位；
-// ②24 档现状档 frontmatter 四字段 module/topic/desc/synced 非空且 synced 为 YYYY-MM-DD
-// （README 豁免——handbook/README.md 不带 frontmatter）；③全档数下限 25（24 现状档+README，
-// 92 号/01_知识库 等新增档允许增长、不允许塌缩）。
+	// ②25 档现状档 frontmatter 四字段 module/topic/desc/synced 非空且 synced 为 YYYY-MM-DD
+	// （README 豁免——handbook/README.md 不带 frontmatter）；③全档数下限 25（现状档递归计数+README，
+	// 2026-12-03 起递归含模块子目录〔03_工作方式类/01_项目、02_工作区〕；新增档允许增长、不允许塌缩）。
 func TestHandbookStructure(t *testing.T) {
 	// ①七子区与 00 导读在位
 	for _, d := range handbookDirs {
@@ -445,29 +452,66 @@ func TestHandbookStructure(t *testing.T) {
 			t.Errorf("docs/handbook/%s synced 应为 YYYY-MM-DD：%q", rel, fields["synced"])
 		}
 	}
-	// ③全档数下限：README + 24 现状档（子区一层扁平结构，新增档只增不减）
+	// ③全档数下限：README + 现状档（2026-12-03 起递归计数含模块子目录；新增档只增不减）
 	readme, err := os.Stat(filepath.Join(repoRoot, "docs/handbook", "README.md"))
 	if err != nil || readme.IsDir() {
 		t.Errorf("docs/handbook/README.md 缺失（豁免 frontmatter 但档案必须在位）")
 	}
 	count := 1 // README.md
 	for _, d := range handbookDirs {
-		entries, err := os.ReadDir(filepath.Join(repoRoot, "docs/handbook", d))
-		if err != nil {
-			continue // ① 已 Fatal
-		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+		root := filepath.Join(repoRoot, "docs/handbook", d)
+		_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return nil // ① 已对目录在位做过 Fatal
+			}
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
 				count++
 			}
-		}
+			return nil
+		})
 	}
 	if count < 25 {
-		t.Errorf("docs/handbook 档数 %d 低于下限 25（24 现状档+README）——疑似现状档误删", count)
+		t.Errorf("docs/handbook 档数 %d 低于下限 25（现状档递归计数+README）——疑似现状档误删", count)
 	}
 }
 
 // parseFrontmatter 解析 md 文件头部 `---` 包围的 key: value 块（缺块返回空 map）。
+// TestLedgerRowBudget ⑩（2026-12-03 账本行预算——纪律 8/10「详录单源＋行预算」增补的机制化）：
+// ①01/02/18 迭代表行（`| v版本 | 日期 |…`）自 2026-12-04（生效日；存量与生效日前行豁免，不做一次性巨 diff）
+// 起长度 ≤200 rune——超出内容属详录（需求叙事=01 批节、验证=20 号、过程=commit message），账本行只放
+// 「一句话＋REQ/M＋指针」；②19 号任意单行 ≤2000 rune（统计链滚动保留近 10 条事件，更早沿革迁 18 号
+// 迭代表附录）。20 号为验证详录正源，不设行预算（体量按年切仓治理，docsize.sh 阈值提醒）。
+func TestLedgerRowBudget(t *testing.T) {
+	const cutoff = "2026-12-04"
+	const budget = 200
+	for _, doc := range []string{
+		"docs/01_智能体_需求文档_PRD.md",
+		"docs/02_智能体_技术方案设计.md",
+		"docs/18_REQ编号注册表.md",
+	} {
+		for i, line := range strings.Split(readRepo(t, doc), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "| v") {
+				continue
+			}
+			cells := strings.Split(trimmed, "|")
+			if len(cells) < 3 {
+				continue
+			}
+			date := strings.TrimSpace(cells[2])
+			if date >= cutoff && utf8.RuneCountInString(line) > budget {
+				t.Errorf("%s:%d 迭代表行 %d rune 超预算 %d（自 %s 生效）——详录写批节/20 号/commit，行内只留一句话＋REQ/M＋指针",
+					doc, i+1, utf8.RuneCountInString(line), budget, cutoff)
+			}
+		}
+	}
+	for i, line := range strings.Split(readRepo(t, "docs/19_REQ状态索引.md"), "\n") {
+		if n := utf8.RuneCountInString(line); n > 2000 {
+			t.Errorf("docs/19_REQ状态索引.md:%d 行 %d rune 超上限 2000——统计链滚动保留近 10 条，更早沿革迁 18 号迭代表附录", i+1, n)
+		}
+	}
+}
+
 func parseFrontmatter(text string) map[string]string {
 	fields := map[string]string{}
 	lines := strings.Split(text, "\n")

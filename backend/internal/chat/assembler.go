@@ -17,6 +17,7 @@ import (
 
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/adk/middlewares/patchtoolcalls"
+	"github.com/cloudwego/eino/adk/middlewares/summarization"
 	"github.com/cloudwego/eino/adk/prebuilt/planexecute"
 	"github.com/cloudwego/eino/components/model"
 	einotool "github.com/cloudwego/eino/components/tool"
@@ -62,6 +63,10 @@ type Assembler struct {
 	// KBRetriever REQ-430/M226：知识库检索闭包（外部成员上下文供给源之二；nil=KB 源不参与。
 	// 生产装配在 main.go 从 KBSource 适配器注入——经接口反转防包环，沿 REQ-355 R1 先例）。
 	KBRetriever func(ctx context.Context, kb *store.KnowledgeBase, query string, topK int, minScore float64) (string, error)
+	// OnSubtasksCreated REQ-642-c3b2/M450-c3b2 T7：分层编排器落实阶段子任务后的启动回调
+	// （api 接线：建绑定会话＋detached 启动——与 plan/confirm 端点落实第一阶段同语义；
+	// nil=只落任务不启动，单测/旧构造路径兼容）。
+	OnSubtasksCreated func(created []*store.Task)
 }
 
 // WorkflowMeta 工作流装配元数据（REQ-205/M40：workflow_mode 兑现——节点清单与模式，
@@ -94,18 +99,24 @@ type Runtime = BuildResult
 // Assemble 按会话归属装配 Runner：agent 直聊单 Agent；项目会话按 collab_mode 装配多 Agent（§6.4）。
 // assembleScope 装配期会话范围（M8 mount + M11 项目文件上下文）。
 type assembleScope struct {
-	Mount                string // 本体运行方案 profile id（空=未挂载；REQ-619 起多选场景为 Mounts[0] 语义等价位——新代码请用 Mounts）
+	Mount                string   // 本体运行方案 profile id（空=未挂载；REQ-619 起多选场景为 Mounts[0] 语义等价位——新代码请用 Mounts）
 	Mounts               []string // 本体运行方案集合（REQ-619/M427 多选；单值存量经 MountsOf 回落装 入）
-	ProjectID            string // 项目文件目录归属（M11；空=agent 会话）
-	ConversationID       string // 产物归属会话
-	SkillsDisabled       bool   // 会话级技能开关：enable_skills=false 时本次装配不注入技能
-	ToolApprovalOverride string // REQ-135②：对话级工具审批覆盖（''=跟随 Agent 级 | on | off）
+	ProjectID            string   // 项目文件目录归属（M11；空=agent 会话）
+	ConversationID       string   // 产物归属会话
+	SkillsDisabled       bool     // 会话级技能开关：enable_skills=false 时本次装配不注入技能
+	ToolApprovalOverride string   // REQ-135②：对话级工具审批覆盖（''=跟随 Agent 级 | on | off）
 	// ExtContext REQ-430/M226：外部成员委派上下文供给闭包（项目文件清单/知识库检索/本体概念
 	// 三源打包；nil=会话无可用源）。连接器 context_injection=auto 时成员委派按任务惰性取用。
 	ExtContext func(ctx context.Context, task string) string
 	// Mentions REQ-623/M433：@ 点名目标（ctx 注入——handler 在 runCtx 上 WithMentionTargets；
 	// mention 分散模式与既有模式 @ 直投增强共用；nil=无点名走原协作编排）。
 	Mentions []MentionTarget
+	// Task REQ-637-6740/M445：任务绑定会话的任务（nil=非任务会话）——系统提示词追加任务简报段
+	// （标题/目标/验收标准＋交付块协议，124 号 §4.3）。
+	Task *store.Task
+	// TaskWorkDir 任务工作目录（REQ-637；仅智能体任务会话取值）——文件工具安全根首位优先
+	// （resolveWorkRoot）；团队任务是项目会话，写项目绑定目录，任务目录对其不生效。
+	TaskWorkDir string
 }
 
 // resolveWorkRoot REQ-202 ①：文件原语工具的安全根解析——项目会话沿用项目文件根
@@ -113,7 +124,12 @@ type assembleScope struct {
 // agent.work_dir（~ 展开 + IsAbsDir 校验，非法值告警返回空——不放松安全边界）；
 // REQ-336：未设置 work_dir 时回落默认目录 AgentFilesRoot/{agent_id}（web=仓库 data/、
 // 客户端=数据目录内，与 dir-files 视图/对话附加文件上传同一解析）。
+// REQ-637-6740：任务绑定会话带任务工作目录时首位优先（任务目录是文件工具的授权根，信任级别
+// 与项目绑定目录相同——不做白名单；审批档/审计/cmdGuard 照常生效，124 号 §8）。
 func (a *Assembler) resolveWorkRoot(sc assembleScope, ag *store.Agent) string {
+	if sc.TaskWorkDir != "" {
+		return sc.TaskWorkDir
+	}
 	if sc.ProjectID != "" && a.FilesRoot != "" {
 		if root, err := tool.ProjectDirRoot(tool.ProjectDirDeps{Store: a.Store, ProjectID: sc.ProjectID, FilesRoot: a.FilesRoot}); err == nil {
 			return root
@@ -263,6 +279,13 @@ func (a *Assembler) Assemble(ctx context.Context, agent *store.Agent, conv *stor
 		}
 		if conv.ToolApproval != nil { // REQ-135②：对话级审批覆盖（合并顺序 = 对话级 > Agent 级）
 			sc.ToolApprovalOverride = *conv.ToolApproval
+		}
+		// REQ-637-6740/M445：任务绑定会话——任务简报段＋任务工作目录（团队任务是项目会话，不取任务目录）
+		if task := a.taskOf(conv); task != nil {
+			sc.Task = task
+			if conv.Scope != "project" {
+				sc.TaskWorkDir = taskWorkDir(task.WorkDir)
+			}
 		}
 	}
 	if conv == nil || conv.Scope != "project" {
@@ -658,7 +681,7 @@ func (a *Assembler) assembleAgentAsTool(ctx context.Context, coord *store.Agent,
 	}
 
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
-	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tools, a.buildModelFailover(ctx, coord))
+	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
 		return nil, err
 	}
@@ -1101,7 +1124,11 @@ func (a *Assembler) assemblePlanExecute(ctx context.Context, coord *store.Agent,
 	executor, err := planexecute.NewExecutor(ctx, &planexecute.ExecutorConfig{
 		Model: em,
 		ToolsConfig: adk.ToolsConfig{
-			ToolsNodeConfig:    compose.ToolsNodeConfig{Tools: etb.Tools},
+			ToolsNodeConfig: compose.ToolsNodeConfig{
+				Tools: etb.Tools,
+				// REQ-628-3f9a/M436①：未知工具名回执回喂（与 newChatModelAgent 同口径）
+				UnknownToolsHandler: unknownToolHandler(ctx, etb.Tools),
+			},
 			EmitInternalEvents: true,
 		},
 		MaxIterations: normalizeMaxIter(exec.MaxIteration),
@@ -1160,7 +1187,7 @@ func (a *Assembler) assembleTransfer(ctx context.Context, coord *store.Agent, su
 
 	entries := make([]map[string]any, 0, len(subs)+1)
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
-	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tbc.Tools, a.buildModelFailover(ctx, coord))
+	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tbc.Tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
 		return nil, err
 	}
@@ -1219,6 +1246,24 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 	}
 	// M8 §6.10-3：guide 注入——装配时取运行方案指引拼进 Agent 指引（失败并入降级；REQ-619 多选逐方案分段）
 	instruction := a.composeInstructionWithScope(ag, sc)
+	// REQ-642-c3b2/M450-c3b2：分层编排器——顶层任务（parent_id 空）的绑定会话挂编排器工具族
+	// （plan_propose/subtask_create/subtask_list/deliverable_read）＋编排简报（计划进度/当前阶段/
+	// 只编排不干活纪律）。子任务会话与普通会话不挂载。
+	if sc.Task != nil && sc.Task.ParentID == "" {
+		ot := orchestratorTools(OrchestratorToolDeps{Store: a.Store, TaskID: sc.Task.ID, ConvID: sc.ConversationID, OnSubtasksCreated: a.OnSubtasksCreated})
+		for _, t := range ot {
+			if ti, ierr := t.Info(ctx); ierr == nil && ti != nil && ti.Name != "" {
+				tb.SourceOf[ti.Name] = "builtin:orchestrator"
+			}
+			tb.Tools = append(tb.Tools, t)
+		}
+		if plan, _ := store.ParseStagePlan(sc.Task.Plan); plan != nil {
+			instruction += orchestratorBriefing(sc.Task, plan)
+		} else {
+			instruction += orchestratorProtocolBriefing(sc.Task)
+		}
+		tb.Warnings = append(tb.Warnings, "已装配分层编排器工具族（plan_propose/subtask_create/subtask_list/deliverable_read）——只编排不干活，路线图提交后收束")
+	}
 	if len(sc.Mounts) > 0 && a.Ontology != nil {
 		for _, m := range sc.Mounts {
 			guide, gerr := a.Ontology.FetchGuide(ctx, m, "")
@@ -1233,7 +1278,7 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 			}
 		}
 	}
-	inst, err := newChatModelAgent(ctx, ag.Name, ag.Description, instruction, ag.MaxIteration, cm, tb.Tools, a.buildModelFailover(ctx, ag))
+	inst, err := newChatModelAgent(ctx, ag.Name, ag.Description, instruction, ag.MaxIteration, cm, tb.Tools, a.buildModelFailover(ctx, ag), a.summarizeTriggerTokens(ctx, ag))
 	if err != nil {
 		return nil, err
 	}
@@ -1334,7 +1379,7 @@ func (a *Assembler) assembleTools(ctx context.Context, ag *store.Agent, sc assem
 	if err := a.stepApprovalWrap(ctx, ag, sc, tb); err != nil {
 		return nil, err
 	}
-	a.stepNormalizeAndGate(ctx, ag, tb)
+	a.stepNormalizeAndGate(ctx, ag, sc, tb)
 	return tb, nil
 }
 
@@ -1630,6 +1675,7 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 			{"grep", tool.NewGrepTool},
 			{"glob", tool.NewGlobTool},
 			{"write_file", tool.NewWriteFileTool},
+			{"edit_file", tool.NewEditFileTool}, // REQ-629-178f/M437：字面精确编辑（写类 danger 档）
 			{"read_file", tool.NewDirReadFileTool},
 		} {
 			if _, dup := tb.SourceOf[mk.name]; dup {
@@ -1644,15 +1690,19 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 			tb.SourceOf[mk.name] = "builtin"
 		}
 	}
-	// 5.55) run_command：三前置（沙箱世界/绑定目录/审批档）
-	if tool.SandboxExecWorld() {
-		execRoot := a.resolveWorkRoot(sc, ag)
-		execApproval := ag.ToolApproval
-		if sc.ToolApprovalOverride == "on" {
-			execApproval = "all"
-		} else if sc.ToolApprovalOverride == "off" {
-			execApproval = ""
-		}
+	// 5.55) run_command：三前置（沙箱世界/绑定目录/审批档）。
+	// REQ-630-041f/M438：沙箱世界口径完全不变；世界外新增主机形态——agent.host_exec 显式开关
+	// （默认关）+绑定目录+审批 danger/all 同样三前置；**主机形态不是沙箱**（开关+审批+cmdGuard
+	// 兜底，不宣称隔离），装配时 run.warning 诚实标注形态。
+	execRoot := a.resolveWorkRoot(sc, ag)
+	execApproval := ag.ToolApproval
+	if sc.ToolApprovalOverride == "on" {
+		execApproval = "all"
+	} else if sc.ToolApprovalOverride == "off" {
+		execApproval = ""
+	}
+	switch {
+	case tool.SandboxExecWorld():
 		switch {
 		case execRoot == "":
 			tb.Warnings = append(tb.Warnings, "run_command 未装配：work_dir 未配置（三前置之绑定目录缺失）")
@@ -1663,6 +1713,40 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 				if _, dup := tb.SourceOf["run_command"]; !dup {
 					tb.Tools = append(tb.Tools, bt)
 					tb.SourceOf["run_command"] = "builtin"
+				}
+			} else {
+				tb.Warnings = append(tb.Warnings, "run_command 工具实例化失败: "+rerr.Error())
+			}
+		}
+	case ag.HostExec: // 主机形态（REQ-630）
+		switch {
+		case execRoot == "":
+			tb.Warnings = append(tb.Warnings, "run_command 未装配：work_dir 未配置（主机执行需绑定目录）")
+		case execApproval != "danger" && execApproval != "all":
+			tb.Warnings = append(tb.Warnings, "run_command 未装配：审批档未启用（主机执行需 danger/all）")
+		default:
+			if bt, rerr := tool.NewRunCommandTool(tool.RunCommandDeps{WorkDir: execRoot, HostExec: true}); rerr == nil {
+				if _, dup := tb.SourceOf["run_command"]; !dup {
+					tb.Tools = append(tb.Tools, bt)
+					tb.SourceOf["run_command"] = "builtin"
+					tb.Warnings = append(tb.Warnings, "主机命令执行已启用（host_exec）——run_command 在宿主机直接执行（非沙箱），danger/all 档逐调用审批+cmdGuard 兜底")
+					for _, jt := range []struct {
+						name string
+						new  func() (einotool.BaseTool, error)
+					}{
+						{"job_output", tool.NewJobOutputTool},
+						{"job_status", tool.NewJobStatusTool},
+						{"job_kill", tool.NewJobKillTool},
+					} {
+						if jtbt, jerr := jt.new(); jerr == nil {
+							if _, jdup := tb.SourceOf[jt.name]; !jdup {
+								tb.Tools = append(tb.Tools, jtbt)
+								tb.SourceOf[jt.name] = "builtin"
+							}
+						} else {
+							tb.Warnings = append(tb.Warnings, jt.name+" 工具实例化失败: "+jerr.Error())
+						}
+					}
 				}
 			} else {
 				tb.Warnings = append(tb.Warnings, "run_command 工具实例化失败: "+rerr.Error())
@@ -1776,9 +1860,11 @@ func (a *Assembler) stepApprovalWrap(ctx context.Context, ag *store.Agent, sc as
 // 失败的统一收口）+ 工具容错包装（toolerrors.go：执行失败错误回喂不炸 run，中断/取消透传）。
 // step 8) REQ-213③ 装配期 gating：propose_assistant_config 为内置助手专属（apply 写内置行
 // 配置）——非 builtin 行即使勾选/技能携带/MCP 同名也剔除并告警（治理收口，透明如实）。
-func (a *Assembler) stepNormalizeAndGate(ctx context.Context, ag *store.Agent, tb *toolBundle) {
+func (a *Assembler) stepNormalizeAndGate(ctx context.Context, ag *store.Agent, sc assembleScope, tb *toolBundle) {
+	// REQ-631-2cea/M439④：通用结果封顶（自封顶类跳过）——spill 目录=授权根（空=不落盘仅标注）
+	spillDir := a.resolveWorkRoot(sc, ag)
 	for i, bt := range tb.Tools {
-		tb.Tools[i] = tolerantTool(normalizeEmptyArgsTool(bt))
+		tb.Tools[i] = capToolIfNeeded(tolerantTool(normalizeEmptyArgsTool(bt)), spillDir)
 	}
 	if ag.IsBuiltin {
 		return
@@ -1866,10 +1952,23 @@ func ontoOpsDiscipline(ag *store.Agent) string {
 // 并给出绑定目录的绝对路径（与工具根解析同一归一化规则）。
 func (a *Assembler) composeInstructionWithScope(ag *store.Agent, sc assembleScope) string {
 	inst := a.composeInstruction(ag)
+	// REQ-632-98e1/M440：基础 harness 提示词前置（agent.use_base_prompt 默认开）+ AGENTS.md 链
+	// （绑定目录内 AGENTS.md，65536 字节预算）——用户指令逐字保留其后
+	inst = applyBasePromptAndAgentsMD(ag, inst, a.resolveWorkRoot(sc, ag))
 	// REQ-360/M161：对话建本体能力开关 on 时注入内置纪律段（source=onchat，单 Agent/协调者/成员三路径共用）
 	inst += onchatDiscipline(ag)
 	// REQ-366/M164：本体操作能力开关 on 时注入内置纪律段（source=onto_ops，三路径共用）
 	inst += ontoOpsDiscipline(ag)
+	// REQ-637-6740/M445：任务简报段＋任务工作目录说明（任务绑定会话才有；透镜来源 task_brief/task_workdir）
+	if sc.Task != nil {
+		inst += taskBrief(sc.Task)
+	}
+	if sc.TaskWorkDir != "" {
+		inst += "\n\n# 任务工作目录\n" +
+			"本任务已指定工作目录：" + sc.TaskWorkDir + "\n" +
+			"- read_file / write_file / edit_file / grep / glob 的根目录即该目录；\n" +
+			"- 路径为该目录下的相对路径，不要访问该目录之外的文件。"
+	}
 	if sc.ProjectID == "" || a.FilesRoot == "" || a.Store == nil {
 		return inst
 	}
@@ -1927,7 +2026,7 @@ type agentMeta struct {
 // REQ-454/M250：全装配点统一挂 patchtoolcalls 中间件——恢复链路（interrupt resume/崩溃续跑
 // checkpoint）消息历史的悬空 ToolCalls 在下次模型调用前自动补合成结果（文案对齐 A1 unknownResultText），
 // 防部分 provider 拒收；健康运行零悬空调用零行为变更。
-func newChatModelAgent(ctx context.Context, name, description, instruction string, maxIter int, cm model.BaseChatModel, tools []einotool.BaseTool, mfc *adk.ModelFailoverConfig[*schema.Message]) (adk.Agent, error) {
+func newChatModelAgent(ctx context.Context, name, description, instruction string, maxIter int, cm model.BaseChatModel, tools []einotool.BaseTool, mfc *adk.ModelFailoverConfig[*schema.Message], summarizeTrigger int) (adk.Agent, error) {
 	patch, err := patchtoolcalls.New(ctx, &patchtoolcalls.Config{
 		PatchedToolResultGenerator: func(_ context.Context, toolName, toolCallID string, _ *schema.ToolArgument) (*patchtoolcalls.PatchedToolResult, error) {
 			return patchedUnknownToolResult(toolName, toolCallID), nil
@@ -1936,6 +2035,20 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 	if err != nil {
 		return nil, fmt.Errorf("create patchtoolcalls middleware: %w", err)
 	}
+	// REQ-454/M250：patchtoolcalls（悬空调用合成）；REQ-631-2cea/M439③：summarization（run 内
+	// 压缩——ContextTokens 触发，0=不挂）。摘要用本模型（REQ-396 低成本连接仅作用于跨 run
+	// 持久化层——两层独立，诚实边界）；中间件挂载失败诚实降级（跨 run 压缩仍由 buildRunContext 承载）。
+	handlers := []adk.ChatModelAgentMiddleware{patch}
+	if summarizeTrigger > 0 {
+		if sum, serr := summarization.New(ctx, &summarization.Config{
+			Model:   cm,
+			Trigger: &summarization.TriggerCondition{ContextTokens: summarizeTrigger},
+		}); serr == nil {
+			handlers = append(handlers, sum)
+		} else {
+			_ = fmt.Errorf("summarization middleware unavailable: %v", serr)
+		}
+	}
 	inst, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{
 		Name:          name,
 		Description:   description,
@@ -1943,18 +2056,36 @@ func newChatModelAgent(ctx context.Context, name, description, instruction strin
 		Model:         cm,
 		MaxIterations: normalizeMaxIter(maxIter),
 		ToolsConfig: adk.ToolsConfig{
-			ToolsNodeConfig: compose.ToolsNodeConfig{Tools: tools},
+			ToolsNodeConfig: compose.ToolsNodeConfig{
+				Tools: tools,
+				// REQ-628-3f9a/M436①：未知工具名回执回喂（幻觉工具名不再整 run 失败）
+				UnknownToolsHandler: unknownToolHandler(ctx, tools),
+			},
 			// agent_as_tool / transfer 模式下内层 Agent 事件流出（subagent 事件时间线，M4）
 			EmitInternalEvents: true,
 		},
 		ModelRetryConfig:    modelRetryConfig(),
 		ModelFailoverConfig: mfc,
-		Handlers:            []adk.ChatModelAgentMiddleware{patch}, // REQ-454/M250
+		Handlers:            handlers,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create adk agent %q: %w", name, err)
 	}
 	return inst, nil
+}
+
+// summarizeTriggerTokens REQ-631-2cea/M439③：run 内压缩触发阈值——standard 档公式同源
+// （0=compact/full 或窗口解析失败不挂中间件；full 档 run 内不压缩沿「不限量=存量行为」口径）。
+func (a *Assembler) summarizeTriggerTokens(ctx context.Context, ag *store.Agent) int {
+	if ag == nil || ag.ContextMode == ContextModeCompact || ag.ContextMode == ContextModeFull {
+		return 0
+	}
+	maxOut := 0
+	if ag.MaxTokens != nil && *ag.MaxTokens > 0 {
+		maxOut = *ag.MaxTokens
+	}
+	win, _ := resolveContextWindowFor(a.Store, ag)
+	return StandardBudgetTokens(win, maxOut)
 }
 
 // patchedUnknownToolResult REQ-454/M250：悬空 ToolCalls 的合成结果——文案对齐 A1
@@ -2189,8 +2320,12 @@ func instructionSegments(inst string) []map[string]any {
 	}
 	marks := make([]mark, 0, 5)
 	for _, h := range []struct{ source, head string }{
+		{"base_prompt", "\n# 平台执行约定（平台内置 " + basePromptVersion + "）"}, // REQ-632-98e1/M440
+		{"agentsmd", "\n# 项目指令（AGENTS.md）"},
 		{"skills", "\n# 启用技能（正文按需加载）"},
 		{"project_dir", "\n# 项目本地目录"},
+		{"task_brief", "\n# 当前任务"},     // REQ-637-6740：任务简报段
+		{"task_workdir", "\n# 任务工作目录"}, // REQ-637-6740：任务工作目录说明
 		{"ontology_guide", "\n# 本体运行方案指引"},
 		{"onchat", "\n# 对话建本体纪律（OntoChat）"},
 		{"onto_ops", "\n# 本体操作纪律（OntoOps）"},

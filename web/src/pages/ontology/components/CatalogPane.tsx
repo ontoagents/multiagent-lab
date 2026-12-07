@@ -81,7 +81,7 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
           style={{ width: 320 }}
           data-testid="catalog-search"
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
           {list.length} / {ONTOLOGY_CATALOG.length} 条（首批均经真机可达性验证）
         </Typography.Text>
       </Space>
@@ -91,7 +91,7 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
             key={e.id}
             size="small"
             style={{ flex: '1 1 300px', maxWidth: 460 }}
-            title={<span style={{ fontSize: 13 }}>{e.name}</span>}
+            title={<span style={{ fontSize: 'var(--oa-fs-body)' }}>{e.name}</span>}
             extra={
               <Button
                 size="small"
@@ -109,10 +109,10 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
               <Tag style={{ margin: 0 }}>{e.org}</Tag>
               <Tag color="gold" style={{ margin: 0 }}>{e.license}</Tag>
             </Space>
-            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 6 }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 6 }}>
               {e.description}
             </Typography.Paragraph>
-            <Typography.Link href={e.docUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+            <Typography.Link href={e.docUrl} target="_blank" rel="noreferrer" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               <LinkOutlined /> 规范文档（来源页面）
             </Typography.Link>
           </Card>
@@ -133,7 +133,7 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
             <Button type="primary" ghost loading={customBusy} onClick={doCustomImport} data-testid="catalog-custom-import">
               拉取并导入
             </Button>
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               经平台代理拉取（仅公网来源，≤8MB）后走既有导入审查管线；内网/环回地址不允许。
             </Typography.Text>
           </Space>
@@ -142,7 +142,7 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
       {lastReport && (
         <Card size="small" style={{ marginTop: 12 }} title={`最近引入：「${lastReport.name}」导入报告`}>
           <ImportReportView report={lastReport.report} />
-          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
             后续动线：到「本体资产」可直接挂运行方案运行（original TTL 零转换），或 Fork 为新本体拓展、经「导入合并」并入既有本体。
           </Typography.Text>
         </Card>
@@ -154,7 +154,7 @@ export default function CatalogPane({ onCreated }: { onCreated?: (id: string) =>
 /** 导入报告轻量渲染（lossy/warning 项如实呈现——REQ-235 口径） */
 function ImportReportView({ report }: { report: ImportReport }) {
   return (
-    <div style={{ fontSize: 12 }}>
+    <div style={{ fontSize: 'var(--oa-fs-caption)' }}>
       <Space size={6} wrap>
         <Tag style={{ margin: 0 }}>格式 {report.format}</Tag>
         {report.lossy ? <Tag color="orange" style={{ margin: 0 }}>有损导入</Tag> : <Tag color="green" style={{ margin: 0 }}>无损</Tag>}
@@ -162,7 +162,7 @@ function ImportReportView({ report }: { report: ImportReport }) {
       {(report.warnings?.length ?? 0) > 0 && (
         <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
           {report.warnings!.slice(0, 8).map((w, i) => (
-            <li key={i} style={{ color: 'var(--c-ink-2)' }}>{w}</li>
+            <li key={i} style={{ color: 'var(--oa-fg-2)' }}>{w}</li>
           ))}
           {report.warnings!.length > 8 && <li>…共 {report.warnings!.length} 条</li>}
         </ul>

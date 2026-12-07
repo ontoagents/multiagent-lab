@@ -70,7 +70,7 @@ func (s *Server) touchRemovePage(page *store.NotePage) {
 }
 
 func (s *Server) listNotebooks(w http.ResponseWriter, r *http.Request) {
-	ns, err := s.Store.ListNotebooks(r.URL.Query().Get("workspace_id"))
+	ns, err := s.Store.ListNotebooks(r.URL.Query().Get("engineering_id"))
 	if err != nil {
 		writeErr(w, err)
 		return

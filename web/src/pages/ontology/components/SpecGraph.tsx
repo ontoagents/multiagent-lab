@@ -383,8 +383,8 @@ function SpecGraphInner({ spec, focusName, onSelectEntity }: { spec: Spec | null
             }}
             className="onto-flow"
           >
-            <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="#c9cee0" />
-            <MiniMap position="top-right" pannable zoomable nodeColor="#c9cef3" maskColor="rgba(246, 247, 251, 0.72)" />
+            <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="var(--oa-line-strong)" />
+            <MiniMap position="top-right" pannable zoomable nodeColor="var(--oa-line-strong)" maskColor="rgba(246, 247, 251, 0.72)" />
             <Controls showInteractive={false} position="bottom-left" />
           </ReactFlow>
         </div>
@@ -421,7 +421,7 @@ function SpecGraphInner({ spec, focusName, onSelectEntity }: { spec: Spec | null
               {breadcrumbOf(selected.name).length > 1 && (
                 <div className="onto-flow-detail-row" data-testid="onto-breadcrumb">
                   <span className="onto-flow-detail-label">路径</span>
-                  <Typography.Text style={{ fontSize: 11.5 }}>{breadcrumbOf(selected.name).join(' → ')}</Typography.Text>
+                  <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{breadcrumbOf(selected.name).join(' → ')}</Typography.Text>
                 </div>
               )}
               <p className={`onto-flow-detail-def${selected.definition ? '' : ' muted'}`}>
@@ -436,12 +436,12 @@ function SpecGraphInner({ spec, focusName, onSelectEntity }: { spec: Spec | null
                     ))}
                   </Space>
                 ) : (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>—</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>—</Typography.Text>
                 )}
               </div>
               <div className="onto-flow-detail-row">
                 <span className="onto-flow-detail-label">实例</span>
-                <Typography.Text style={{ fontSize: 12 }}>{counts.get(selected.name) ?? 0} 个</Typography.Text>
+                <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{counts.get(selected.name) ?? 0} 个</Typography.Text>
               </div>
               {selectedInstances.length > 0 && (
                 <Space size={4} wrap style={{ marginTop: 6 }}>
@@ -449,7 +449,7 @@ function SpecGraphInner({ spec, focusName, onSelectEntity }: { spec: Spec | null
                     <Tag key={i.name} color="purple" style={{ margin: 0 }}>{i.name}</Tag>
                   ))}
                   {selectedInstances.length > 12 && (
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>等 {selectedInstances.length} 个</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>等 {selectedInstances.length} 个</Typography.Text>
                   )}
                 </Space>
               )}
@@ -461,7 +461,7 @@ function SpecGraphInner({ spec, focusName, onSelectEntity }: { spec: Spec | null
               {selectedInstance.attributes && Object.keys(selectedInstance.attributes).length > 0 && (
                 <div className="onto-flow-detail-row">
                   <span className="onto-flow-detail-label">属性</span>
-                  <Typography.Text style={{ fontSize: 12 }}>{Object.entries(selectedInstance.attributes).map(([k, v]) => `${k}=${String(v)}`).slice(0, 6).join('；')}</Typography.Text>
+                  <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{Object.entries(selectedInstance.attributes).map(([k, v]) => `${k}=${String(v)}`).slice(0, 6).join('；')}</Typography.Text>
                 </div>
               )}
             </div>

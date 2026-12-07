@@ -57,7 +57,7 @@ export default function QualityRadar({
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`能力雷达：${dims.map(([k, v]) => `${k} ${Math.round(v)}`).join(' / ')}`} data-testid="quality-radar">
       {/* 网格环 */}
       {Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS).map((ratio) => (
-        <path key={ratio} d={ringPath(ratio)} fill="none" stroke="var(--c-border, #d9dcec)" strokeWidth={compact ? 0.5 : 0.8} />
+        <path key={ratio} d={ringPath(ratio)} fill="none" stroke="var(--oa-line)" strokeWidth={compact ? 0.5 : 0.8} />
       ))}
       {/* 轴线 + 标签 */}
       {dims.map(([label], i) => {
@@ -65,19 +65,19 @@ export default function QualityRadar({
         const [lx, ly] = pt(i, 1.22)
         return (
           <g key={label}>
-            <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--c-border, #d9dcec)" strokeWidth={compact ? 0.5 : 0.8} />
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--oa-line)" strokeWidth={compact ? 0.5 : 0.8} />
             <text
               x={lx}
               y={ly}
               textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'}
               dominantBaseline="middle"
               fontSize={compact ? 8.5 : 10.5}
-              fill="var(--c-ink-3, #9aa1bd)"
+              fill="var(--oa-fg-3)"
             >
               {label}
             </text>
             {!compact && (
-              <text x={lx} y={ly + 12} textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'} dominantBaseline="middle" fontSize={9.5} fill="var(--c-ink-2, #5a6280)">
+              <text x={lx} y={ly + 12} textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'} dominantBaseline="middle" fontSize={9.5} fill="var(--oa-fg-2)">
                 {Math.round(dims[i][1])}
               </text>
             )}
@@ -85,10 +85,10 @@ export default function QualityRadar({
         )
       })}
       {/* 数据多边形（五维均值着色：≥90 绿 / ≥70 琥珀 / 其余红） */}
-      <path d={dataPath} fill={score >= 90 ? 'rgba(22,163,74,0.18)' : score >= 70 ? 'rgba(217,119,6,0.18)' : 'rgba(220,38,38,0.15)'} stroke={score >= 90 ? '#16a34a' : score >= 70 ? '#d97706' : '#dc2626'} strokeWidth={compact ? 1 : 1.5} />
+      <path d={dataPath} fill={score >= 90 ? 'rgba(22,163,74,0.18)' : score >= 70 ? 'rgba(217,119,6,0.18)' : 'rgba(220,38,38,0.15)'} stroke={score >= 90 ? 'var(--oa-ok)' : score >= 70 ? 'var(--oa-warn)' : 'var(--oa-danger)'} strokeWidth={compact ? 1 : 1.5} />
       {dims.map(([k, v], i) => {
         const [x, y] = pt(i, v / 100)
-        return <circle key={k} cx={x} cy={y} r={compact ? 1.5 : 2.2} fill={score >= 90 ? '#16a34a' : score >= 70 ? '#d97706' : '#dc2626'} />
+        return <circle key={k} cx={x} cy={y} r={compact ? 1.5 : 2.2} fill={score >= 90 ? 'var(--oa-ok)' : score >= 70 ? 'var(--oa-warn)' : 'var(--oa-danger)'} />
       })}
     </svg>
   )

@@ -99,7 +99,7 @@ export function UpgradeOoPane({ ontology, onUpgraded }: { ontology: Ontology; on
           )
         }
       >
-        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 10 }}>
+        <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginBottom: 10 }}>
           把当前 spec_json 本体导出为 OWL/TTL（含 rdfs:subClassOf 层级公理、owl:DatatypeProperty 数据属性声明、限制公理），再经导入审查底座复核入库为 oo 轨资产（原始形态保留+对账块）。升级为<b>单向</b>：oo→spec_json 反向互通维持冻结（两轨分工口径），oo 轨资产以导入审查报告为准。
         </Typography.Paragraph>
 
@@ -112,10 +112,10 @@ export function UpgradeOoPane({ ontology, onUpgraded }: { ontology: Ontology; on
         {created && report && (
           <Space direction="vertical" size={8} style={{ width: '100%' }} data-testid="upgrade-oo-report">
             <Space size={8} wrap>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{created.name}</span>
+              <span style={{ fontSize: 'var(--oa-fs-body)', fontWeight: 600 }}>{created.name}</span>
               <Tag color={report.lossy ? 'gold' : 'green'} style={{ margin: 0 }}>{report.lossy ? '有损导入' : '无损导入'}</Tag>
               {rec?.capture_rate != null && <Tag style={{ margin: 0 }}>捕获率 {(rec.capture_rate * 100).toFixed(1)}%</Tag>}
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>新资产 id：{created.id}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>新资产 id：{created.id}</Typography.Text>
             </Space>
             <Descriptions size="small" column={2} bordered>
               <Descriptions.Item label="导入形态">{report.format}</Descriptions.Item>
@@ -124,12 +124,12 @@ export function UpgradeOoPane({ ontology, onUpgraded }: { ontology: Ontology; on
               </Descriptions.Item>
             </Descriptions>
             {(report.warnings?.length ?? 0) > 0 && (
-              <Alert type="warning" showIcon title={`warnings（${report.warnings.length}）`} description={<div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 12 }}>{report.warnings.map((w, i) => <div key={i}>· {w}</div>)}</div>} />
+              <Alert type="warning" showIcon title={`warnings（${report.warnings.length}）`} description={<div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 'var(--oa-fs-caption)' }}>{report.warnings.map((w, i) => <div key={i}>· {w}</div>)}</div>} />
             )}
             {(report.unprojected?.length ?? 0) > 0 && (
-              <Alert type="warning" showIcon title={`未投影三元组（${report.unprojected!.length}）`} description={<div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 12 }}>{report.unprojected!.map((w, i) => <div key={i}>· {w}</div>)}</div>} />
+              <Alert type="warning" showIcon title={`未投影三元组（${report.unprojected!.length}）`} description={<div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 'var(--oa-fs-caption)' }}>{report.unprojected!.map((w, i) => <div key={i}>· {w}</div>)}</div>} />
             )}
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
               复核无误请点「保留 oo 轨资产」；有损项不可接受可「放弃并删除」（原 spec 本体不受影响）。
             </Typography.Text>
           </Space>

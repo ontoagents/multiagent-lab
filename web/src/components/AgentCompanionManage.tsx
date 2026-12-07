@@ -251,13 +251,13 @@ export default function AgentCompanionManage({ agent, onUnbound }: { agent: Agen
             </Button>
           </Space>
         ) : (
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
             {c.status === 'confirmed' ? '已入图' : '已拒绝'}
           </Typography.Text>
         )}
       </div>
       {/* REQ-193：行内来源会话标注（候选自带 conversation_id 归属） */}
-      <div style={{ fontSize: 11, color: 'var(--ant-color-text-tertiary, #999)', marginBottom: 2 }}>
+      <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-text-tertiary, #999)', marginBottom: 2 }}>
         来源会话：{convTitle.get(c.conversation_id) ?? c.conversation_id} · {c.created_at?.slice(5, 16).replace('T', ' ')}
       </div>
       {c.definition && (
@@ -356,7 +356,7 @@ export default function AgentCompanionManage({ agent, onUnbound }: { agent: Agen
 
       {actionErr && <LoadErrorAlert title="伴生操作失败" message={actionErr} onRetry={() => setActionErr(null)} style={{ marginBottom: 8 }} />}
       {batchResult && (
-        <div style={{ fontSize: 12, color: 'var(--ant-color-success, #389e0d)', marginBottom: 8 }} role="status">
+        <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--ant-color-success, var(--oa-ok))', marginBottom: 8 }} role="status">
           {batchResult}
         </div>
       )}
@@ -374,12 +374,12 @@ export default function AgentCompanionManage({ agent, onUnbound }: { agent: Agen
         <Spin size="small" />
       ) : view === 'time' ? (
         rows.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 12 }}>{bucket === 'pending' ? '暂无待确认候选——与该智能体对话一轮后收尾自动抽取' : '该分组暂无候选'}</span>} />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 'var(--oa-fs-caption)' }}>{bucket === 'pending' ? '暂无待确认候选——与该智能体对话一轮后收尾自动抽取' : '该分组暂无候选'}</span>} />
         ) : (
           <div className="agent-companion-cands">{rows.map(renderCandRow)}</div>
         )
       ) : (groups ?? []).length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 12 }}>该分组暂无候选</span>} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span style={{ fontSize: 'var(--oa-fs-caption)' }}>该分组暂无候选</span>} />
       ) : (
         <div className="agent-companion-cands">
           {(groups ?? []).map((g) => (
@@ -408,7 +408,7 @@ export default function AgentCompanionManage({ agent, onUnbound }: { agent: Agen
         </div>
       )}
 
-      <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginTop: 10, marginBottom: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginTop: 10, marginBottom: 0 }}>
         入图写入绑定本体的伴生子图（REQ-216：同本体多智能体共享沉淀）；本体视角集中管理与成长图 3D 在「本体资产」详情页「伴生候选」页签。
       </Typography.Paragraph>
     </div>

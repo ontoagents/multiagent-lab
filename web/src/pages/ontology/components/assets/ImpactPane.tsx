@@ -106,7 +106,7 @@ export default function ImpactPane({ ontology }: { ontology: Ontology }) {
           <div data-testid="impact-summary">
           <Space size={8} wrap style={{ marginBottom: 12 }}>
             {meta && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
                 v{meta.from} → v{meta.to}
               </Typography.Text>
             )}
@@ -140,7 +140,7 @@ export default function ImpactPane({ ontology }: { ontology: Ontology }) {
                     title: '判词（引用者/波及路径）',
                     dataIndex: 'reasons',
                     render: (rs: string[] | undefined) => (
-                      <Typography.Text style={{ fontSize: 12 }}>{(rs ?? []).join('；')}</Typography.Text>
+                      <Typography.Text style={{ fontSize: 'var(--oa-fs-caption)' }}>{(rs ?? []).join('；')}</Typography.Text>
                     ),
                   },
                 ]}
@@ -156,7 +156,7 @@ export default function ImpactPane({ ontology }: { ontology: Ontology }) {
               description={
                 <ul style={{ margin: 0, paddingLeft: 18, maxHeight: 200, overflow: 'auto' }} data-testid="impact-implied">
                   {report.implied.map((s, i) => (
-                    <li key={i} style={{ fontSize: 12 }}>
+                    <li key={i} style={{ fontSize: 'var(--oa-fs-caption)' }}>
                       {s}
                     </li>
                   ))}
