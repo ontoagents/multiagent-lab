@@ -10,10 +10,10 @@
 import { useLocale } from '../i18n'
 import type { L10n } from '../locale'
 
-const INK = '#1c2130'
-const INK2 = '#575e75'
-const INK3 = '#8a90ad'
-const LINE = '#e3e6f0'
+const INK = '#1a1d29'
+const INK2 = '#495164'
+const INK3 = '#666e88'
+const LINE = '#e9ebf2'
 const BRAND = '#4f46e5'
 const BRAND_BG = '#eef0ff'
 
@@ -297,6 +297,71 @@ export function OntologyConsoleMock() {
             </g>
           ))}
           <text x="208" y="676" fontSize="10.5" fill={INK3}>六路径差异只在生成段，收敛在资产段：版本 · diff · 进化候选 · 被引用聚合</text>
+        </g>
+      </svg>
+      <figcaption className="mock-cap">{caption[locale]}</figcaption>
+    </figure>
+  )
+}
+
+/** 工程任务板 mock（REQ-652：新增「工程」模块预览——看板四列 + 一句话建任务 + 交付卡） */
+export function TaskBoardMock() {
+  const { locale } = useLocale()
+  const caption: L10n<string> = {
+    zh: '工程任务台：左侧全局导航与工程树，中间任务看板四列（状态随运行联动），顶部一句话建任务；交付卡回执确认完成。',
+    en: 'Engineering board: global nav & workspace tree on the left, a four-column task board synced with live runs, one-line task creation on top, and deliverable receipts to confirm.',
+  }
+  const cols: { t: string; items: { a: string; n: string; ok?: boolean }[] }[] = [
+    { t: '待开始 1', items: [{ a: '@ 平台助手', n: '梳理知识库接入文档' }] },
+    { t: '进行中 1', items: [{ a: '阶段 2/3', n: '重写 README（快速开始）' }] },
+    { t: '等你 1', items: [{ a: '待确认交付', n: '审计页补效率问题', ok: true }] },
+    { t: '已完成 0', items: [] },
+  ]
+  return (
+    <figure className="mock-fig">
+      <svg viewBox="0 0 1200 740" role="img" className="mock-svg">
+        <Chrome />
+        <GlobalNavMock active="工程" />
+        <g>
+          <rect x="152" y="40" width="208" height="700" fill="#ffffff" />
+          <line x1="360" y1="40" x2="360" y2="740" stroke={LINE} />
+          <text x="168" y="66" fontSize="12.5" fontWeight={700} fill={INK}>工程</text>
+          <rect x="164" y="80" width="192" height="40" rx="9" fill={BRAND_BG} />
+          <text x="178" y="98" fontSize="12" fontWeight={700} fill={BRAND}>dbg576-ws</text>
+          <text x="178" y="113" fontSize="10.5" fill={INK3}>3 行 · 1 等</text>
+          <text x="168" y="146" fontSize="11.5" fill={INK3}>＋ 新建任务</text>
+        </g>
+        <g>
+          <rect x="380" y="56" width="640" height="34" rx="10" fill="#ffffff" stroke={LINE} />
+          <text x="398" y="78" fontSize="12" fill={INK3}>一句话建任务：要让谁做什么？（回车创建）</text>
+          <rect x="1030" y="56" width="70" height="34" rx="10" fill={BRAND} />
+          <text x="1065" y="78" fontSize="12" fontWeight={700} fill="#ffffff" textAnchor="middle">建任务</text>
+        </g>
+        <g>
+          {cols.map((c, ci) => (
+            <g key={c.t}>
+              <rect x={380 + ci * 202} y={116} width={192} height={470} rx={10} fill="#f7f8fb" />
+              <text x={396 + ci * 202} y={142} fontSize="12" fontWeight={700} fill={INK2}>{c.t}</text>
+              {c.items.map((it) => (
+                <g key={it.n}>
+                  <rect x={392 + ci * 202} y={158} width={184} height={74} rx={8} fill="#ffffff" stroke={LINE} />
+                  <text x={404 + ci * 202} y={180} fontSize="11.5" fontWeight={600} fill={INK}>{it.n}</text>
+                  <text x={404 + ci * 202} y={200} fontSize="10.5" fill={INK3}>{it.a}</text>
+                  <circle cx={556 + ci * 202} cy={216} r={3.5} fill={it.ok ? BRAND : '#666e88'} />
+                  <text x={564 + ci * 202} y={220} fontSize="10" fill={INK3}>{it.ok ? '等你' : '待开始'}</text>
+                </g>
+              ))}
+              {c.items.length === 0 && <text x={396 + ci * 202} y={170} fontSize="11" fill={INK3}>暂无</text>}
+            </g>
+          ))}
+        </g>
+        <g>
+          <rect x="784" y="250" width="184" height="96" rx="8" fill="#ffffff" stroke={LINE} />
+          <text x="796" y="272" fontSize="11" fontWeight={700} fill={BRAND}>交付 · 结构化</text>
+          <text x="796" y="292" fontSize="10.5" fill={INK2}>摘要：补齐三项效率问题…</text>
+          <text x="796" y="310" fontSize="10.5" fill={INK2}>产物 2 · 未完成 0</text>
+          <rect x="796" y="320" width="64" height="18" rx="5" fill={BRAND} />
+          <text x="828" y="333" fontSize="10" fontWeight={600} fill="#ffffff" textAnchor="middle">确认完成</text>
         </g>
       </svg>
       <figcaption className="mock-cap">{caption[locale]}</figcaption>

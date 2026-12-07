@@ -60,7 +60,7 @@ const NAVS: { hash: string; label: L10n<string>; match: (h: string) => boolean }
 
 const COPY = {
   zh: {
-    brandSub: '智能体构建平台',
+    brandSub: '智能体工作学习平台',
     navAria: '主导航',
     ghAria: 'GitHub 仓库',
     langAria: '切换语言',
@@ -70,7 +70,7 @@ const COPY = {
     footerLinks: { design: '整体设计', impl: '实现与原理', ecosystem: '开源生态', deploy: '部署运行', demo: '在线演示' },
   },
   en: {
-    brandSub: 'Agent Construction Platform',
+    brandSub: 'Agent Work & Learning Platform',
     navAria: 'Main navigation',
     ghAria: 'GitHub repository',
     langAria: 'Switch language',

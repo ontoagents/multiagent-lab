@@ -13,9 +13,9 @@ import {
   ThunderboltOutlined,
   CloudServerOutlined,
 } from '@ant-design/icons'
-import { Button, Tag } from 'antd'
+import { Button } from 'antd'
 import { MODULES, REPO_URL, SEEDS, moduleText } from '../content'
-import { ChatWorkbenchMock, OntologyConsoleMock } from '../components/mockups'
+import { ChatWorkbenchMock, OntologyConsoleMock, TaskBoardMock } from '../components/mockups'
 import { useCopy, useLocale } from '../i18n'
 import type { L10n } from '../locale'
 import type { ReactNode } from 'react'
@@ -43,8 +43,8 @@ const TOUR: { href: string; i18n: L10n<{ title: string; desc: string }> }[] = [
   {
     href: '#/module/agents',
     i18n: {
-      zh: { title: '能做什么', desc: '七大功能模块：智能体 / 本体 / 知识库 / 项目 / 技能 / 平台知识 / 设置' },
-      en: { title: 'What it does', desc: 'Seven modules: agents / ontology / knowledge base / projects / skills / platform knowledge / settings' },
+      zh: { title: '能做什么', desc: '八大功能模块：智能体 / 本体 / 知识库 / 项目 / 工程 / 技能 / 平台知识 / 设置' },
+      en: { title: 'What it does', desc: 'Eight modules: agents / ontology / knowledge base / projects / engineering / skills / platform knowledge / settings' },
     },
   },
   {
@@ -279,14 +279,14 @@ const FEATURES: { icon: ReactNode; i18n: L10n<{ title: string; desc: string }> }
 ]
 
 const COPY = {
-  zh: {
-    heroTag: '开源 · Apache License 2.0 · 单机可部署',
-    heroSub: '智能体构建平台',
+    zh: {
+      heroTag: '开源 · Apache License 2.0 · 单机可部署',
+      heroSub: '智能体工作学习平台',
     deploy: '部署运行 ↓',
     demo: '在线演示 →',
     ghRepo: 'GitHub 仓库',
     previewTitle: '产品预览',
-    previewDesc: '两张界面示意图带你看清核心工作面：智能体对话工作台与本体工程控制台。以下为结构示意（按真实界面布局绘制），部署后即可得到同款界面。',
+    previewDesc: '三张界面示意图带你看清核心工作面：智能体对话工作台、本体工程控制台与工程任务看板。以下为结构示意（按真实界面布局绘制），部署后即可得到同款界面。',
     tourTitle: '30 秒了解 OntoAgents',
     scenesTitle: '使用场景',
     coresTitle: '双核心',
@@ -315,12 +315,12 @@ docker compose up -d
   },
   en: {
     heroTag: 'Open source · Apache License 2.0 · Self-hostable',
-    heroSub: 'Agent Construction Platform',
+    heroSub: 'Agent Work & Learning Platform',
     deploy: 'Deploy & run ↓',
     demo: 'Online demo →',
     ghRepo: 'GitHub repo',
     previewTitle: 'Product preview',
-    previewDesc: 'Two interface mockups show the core workspaces: the agent chat workbench and the ontology engineering console. These are structural mockups drawn from the real UI — deploy the platform and you get the same thing.',
+    previewDesc: 'Three interface mockups show the core workspaces: the agent chat workbench, the ontology engineering console and the engineering task board. These are structural mockups drawn from the real UI — deploy the platform and you get the same thing.',
     tourTitle: 'OntoAgents in 30 seconds',
     scenesTitle: 'Use cases',
     coresTitle: 'Dual cores',
@@ -356,10 +356,11 @@ export default function HomePage() {
     <main>
       {/* Hero */}
       <section className="hero">
+        <span className="hero-orbit" aria-hidden="true" />
         <div className="page-inner">
-          <Tag color="geekblue" style={{ marginBottom: 14 }}>
+          <span className="hero-tag-pill">
             {c.heroTag}
-          </Tag>
+          </span>
           <h1>
             OntoAgents
             <span className="hero-sub">{c.heroSub}</span>
@@ -370,15 +371,14 @@ export default function HomePage() {
                 面向专业个人的<strong>工作学习助手</strong>，以本体为知识底座——知识不是一堆文档，
                 而是可查询、可审计、可出题的结构化资产。<strong>自托管部署</strong>（本地客户端默认、服务端并行），专业工作数据不出个人掌控；
                 <strong>智能体工程</strong>（对话 / 多智能体协作 / 知识·技能·本体增强）与
-                <strong>本体工程</strong>（构建 → 资产 → 运行 → 消费审计闭环）双核心，能力边界诚实标注。
+                <strong>本体工程</strong>（构建 → 资产 → 运行 → 消费审计闭环）双核心，<strong>工程任务台</strong>把协作变成有交付回执的真实任务——完成只有你能点。能力边界诚实标注。
               </>
             ) : (
               <>
                 A <strong>personal work &amp; learning assistant for professionals</strong>, grounded on ontologies — knowledge as a
                 structured asset you can query, audit and quiz, not a pile of documents. <strong>Self-hosted</strong> (local client by default, server deployment in parallel) —
                 work data stays under your control. Dual cores: <strong>agent engineering</strong> (chat / multi-agent collaboration /
-                knowledge·skill·ontology augmentation) and <strong>ontology engineering</strong> (build → assets → run → consume &amp;
-                audit), with capability boundaries honestly labeled.
+                knowledge·skill·ontology augmentation) and <strong>ontology engineering</strong> (build → assets → run → consume &amp; audit), plus an <strong>engineering workbench</strong> that turns collaboration into real tasks with deliverable receipts — only you can mark them done. Capability boundaries honestly labeled.
               </>
             )}
           </p>
@@ -404,6 +404,7 @@ export default function HomePage() {
           <div className="preview-grid">
             <ChatWorkbenchMock />
             <OntologyConsoleMock />
+            <TaskBoardMock />
           </div>
         </section>
 

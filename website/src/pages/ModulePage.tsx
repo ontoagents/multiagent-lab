@@ -194,7 +194,7 @@ export default function ModulePage({ initial }: { initial?: string }) {
           {MODULES.map((m) => {
             const mt = moduleText(m, locale)
             return (
-              <section className="mod-section" id={`module-${m.key}`} key={m.key} aria-label={mt.title}>
+              <section className="mod-section" id={`module-${m.key}`} key={m.key} data-domain={m.domain ?? 'tech'} aria-label={mt.title}>
                 <h2 className="mod-title">{mt.title}</h2>
                 <p className="mod-tagline">{mt.tagline}</p>
 
@@ -229,7 +229,7 @@ export default function ModulePage({ initial }: { initial?: string }) {
                   <h3 className="mod-sub-head">{c.featuresHead}</h3>
                   <div className="mfeat-grid">
                     {m.features.map((f) => (
-                      <article className="mfeat-card" key={f.icon}>
+                      <article className={`mfeat-card${m.domain === 'rigor' ? ' is-rigor' : ''}`} key={f.icon}>
                         <span className="mfeat-icon">{FEATURE_ICONS[f.icon]}</span>
                         <h4 className="mfeat-title">{f.i18n[locale].title}</h4>
                         <p className="mfeat-desc">{f.i18n[locale].desc}</p>

@@ -54,6 +54,8 @@ export interface ModuleLink {
 
 export interface ModuleInfo {
   key: string
+  /** 视觉域（REQ-652 双域轨道）：tech=科技感（智能体/本体/知识/技能/整体设计）；rigor=工程严谨（项目/工程/平台知识/设置） */
+  domain?: 'tech' | 'rigor'
   i18n: L10n<ModuleText>
   features: ModuleFeature[]
   links?: ModuleLink[]
@@ -63,6 +65,7 @@ export interface ModuleInfo {
 export const MODULES: ModuleInfo[] = [
   {
     key: 'agents',
+    domain: 'tech',
     i18n: {
       zh: {
         title: '智能体',
@@ -156,6 +159,7 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     key: 'ontology',
+    domain: 'tech',
     i18n: {
       zh: {
         title: '本体',
@@ -249,17 +253,18 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     key: 'knowledge',
+    domain: 'tech',
     i18n: {
       zh: {
         title: '知识库',
-        tagline: '文档知识核：检索问答 / 知识图谱 / LLM Wiki 三形态',
-        brief: ['混合检索：关键词与语义双路融合，能力按库开关', '知识图谱：导入即建图，多跳关联、社区摘要、溯源到句', 'LLM Wiki：整页合成互链百科，跨文档综合问答'],
+        tagline: '文档知识核：RAG 检索 / GraphRAG / LLM Wiki / 笔记本四类型',
+        brief: ['混合检索：关键词与语义双路融合，能力按库开关', '知识图谱：导入即建图，多跳关联、社区摘要、溯源到句', 'LLM Wiki：整页合成互链百科，跨文档综合问答', '笔记本：对话产物与资料速记，随手沉淀可检索'],
         flow: ['上传文档 / 网页 / 结构化数据（含 DOCX / PDF）', '自动切分入库', 'GraphRAG 导入即建知识图谱', '检索调优（混合 / 多跳 / 社区摘要）', '挂载到智能体增强回答'],
       },
       en: {
         title: 'Knowledge Base',
-        tagline: 'The document-knowledge core: retrieval Q&A / knowledge graph / LLM Wiki',
-        brief: ['Hybrid retrieval: keyword + semantic fused, capability switches per base', 'Knowledge graph: built on import — multi-hop links, community summaries, sentence-level citation', 'LLM Wiki: synthesized interlinked pages for cross-document Q&A'],
+        tagline: 'The document-knowledge core: RAG retrieval / GraphRAG / LLM Wiki / notebooks — four kinds',
+        brief: ['Hybrid retrieval: keyword + semantic fused, capability switches per base', 'Knowledge graph: built on import — multi-hop links, community summaries, sentence-level citation', 'LLM Wiki: synthesized interlinked pages for cross-document Q&A', 'Notebooks: chat byproducts and quick notes, captured and searchable'],
         flow: ['Upload docs / pages / structured data (DOCX & PDF too)', 'Auto chunked and indexed', 'GraphRAG builds a KG on import', 'Tune retrieval (hybrid / multi-hop / community summaries)', 'Mount on agents to ground answers'],
       },
     },
@@ -320,24 +325,32 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     key: 'projects',
+    domain: 'rigor',
     i18n: {
       zh: {
         title: '项目',
-        tagline: '编排层：多智能体协作工作空间（工作流 / 模板 / 文件 / Git）',
-        brief: ['成员编排与工作流模式（顺序 / 并行 / 循环 / 计划执行）', '协作研发模板：规划者 / 编码者 / 审查者一键成团', '本地目录绑定，文件与 Git 资产纳管可审计'],
-        flow: ['创建项目（或一键套用协作研发模板）', '编排「智能体」库中的成员与协作配置', '会话内委派任务，过程轨迹可查', '产物文件 / Git 纳管沉淀'],
+        tagline: '团队层：管人与产物——成员编排、默认知识转发、交付归档（与工程解耦：工程管事、项目管人）',
+        brief: ['与工程解耦：项目管人与产物，工程管事与交付；「交付《X》」chip 互链直达任务详情', '成员编排与工作流模式（顺序 / 并行 / 循环 / 计划执行），外部智能体经连接器注册入队', '归属工程后默认值逐层转发（知识库 / 本体方案 / 智能体），来源可查', '本地目录绑定，文件与 Git 资产纳管可审计'],
+        flow: ['创建项目，可选归属工程继承默认知识', '编排「智能体」库中的成员与协作配置', '智能体任务从项目页直达工程任务详情', '产物文件 / Git 纳管沉淀'],
       },
       en: {
         title: 'Projects',
-        tagline: 'The orchestration layer: multi-agent workspaces (workflows / templates / files / Git)',
-        brief: ['Member orchestration and workflow modes (sequential / parallel / loop / plan-execute)', 'Dev-team template: planner / coder / reviewer in one click', 'Local directory binding; file and Git assets managed and auditable'],
-        flow: ['Create a project (or one-click a dev-team template)', 'Arrange members from the Agents library and collaboration config', 'Delegate tasks in sessions with traceable progress', 'Artifacts land as managed files / Git'],
+        tagline: 'The team layer: people and artifacts — member orchestration, default-knowledge forwarding, delivery archives (decoupled from Engineering: engineering runs the work, projects run the team)',
+        brief: ['Decoupled from Engineering: projects own people & artifacts, engineering owns tasks & delivery — linked both ways via "Delivery 《X》" chips', 'Member orchestration and workflow modes (sequential / parallel / loop / plan-execute); external agents join via connectors', 'Once attached to a workspace, defaults (knowledge / ontology plans / agents) flow down layer by layer with traceable sources', 'Local directory binding; file and Git assets managed and auditable'],
+        flow: ['Create a project, optionally attached to a workspace for default knowledge', 'Arrange members from the Agents library and collaboration config', 'Agent tasks jump straight to their engineering task details', 'Artifacts land as managed files / Git'],
       },
     },
     links: [
       { href: '#/deploy', i18n: { zh: '部署运行', en: 'Deploy' } },
     ],
     features: [
+      {
+        icon: 'NodeIndexOutlined',
+        i18n: {
+          zh: { title: '工程互链', desc: '与「工程」解耦而互链：项目侧智能体任务带「▸ 任务《标题》」徽标一键直达工程任务详情；交付产物在项目归档、任务里可查' },
+          en: { title: 'Engineering interlock', desc: 'Decoupled from but linked to Engineering: agent tasks carry a "▸ Task 《title》" badge that jumps to the engineering task detail; deliverables archive in the project and stay visible in the task' },
+        },
+      },
       {
         icon: 'TeamOutlined',
         i18n: {
@@ -383,11 +396,84 @@ export const MODULES: ModuleInfo[] = [
     ],
   },
   {
+    key: 'engineering',
+    domain: 'rigor',
+    i18n: {
+      zh: {
+        title: '工程',
+        tagline: '任务工作台：一句话建任务，状态机推进，交付卡回执——「已完成」只有你能点',
+        brief: ['一句话建任务：标题即开工，可展开补验收 / 负责人 / 工作目录，也可「问一句」建即跑', '任务看板四列（待开始 / 进行中 / 等你 / 已完成），状态随运行自动联动', '交付卡回执：摘要＋产物清单＋未完成项如实标注；分层任务路线图逐门确认', '团队指派与自动回喂；走通的任务可沉淀为工作流技能'],
+        flow: ['左树选工程，一句话建任务（回车即建，或切「问一句」）', '智能体领取任务自动执行，看板随运行实时推进', '「等你」聚合人工介入：审批 / 回答 / 确认交付，全局入口跨工程可达', '核对交付卡摘要与产物，确认完成或打回意见'],
+      },
+      en: {
+        title: 'Engineering',
+        tagline: 'The task workbench: one-line task creation, state-machine progress, deliverable receipts — only you can mark done',
+        brief: ['One-line tasks: a title starts the job; expand for acceptance / assignee / workdir, or "ask first" to clarify before running', 'Four-column board (todo / in-progress / waiting / done) synced automatically with live runs', 'Deliverable receipts: summary + artifacts + honest unfinished notes; layered tasks confirm gate by gate', 'Team assignment with automatic coordinator follow-ups; finished tasks distill into reusable workflow skills'],
+        flow: ['Pick a workspace in the tree, create a task in one line (Enter to start, or "ask first")', 'Agents run the task; the board advances in real time', 'The waiting column aggregates human steps: approvals / answers / confirmations, reachable from the global nav', 'Review the deliverable receipt, then confirm done or send it back with feedback'],
+      },
+    },
+    features: [
+      {
+        icon: 'ThunderboltOutlined',
+        i18n: {
+          zh: { title: '一句话建任务', desc: '要让它做什么，一句话输入回车即建；可展开补验收标准、负责人与工作目录，也可切「问一句」先澄清再开跑（建即跑）' },
+          en: { title: 'One-line task creation', desc: 'Type what needs doing and press Enter; expand for acceptance criteria, assignee and work directory — or switch to "ask first" so the agent clarifies before running' },
+        },
+      },
+      {
+        icon: 'AppstoreOutlined',
+        i18n: {
+          zh: { title: '任务看板四列', desc: '待开始 / 进行中 / 等你 / 已完成；状态由真实运行与动作联动推进（不引入拖拽），进行中任务 3 秒轮询、「等你」触发系统通知' },
+          en: { title: 'Four-column board', desc: 'Todo / in-progress / waiting / done; status advances only from real runs and actions (no drag-and-drop), with 3s polling on active tasks and system notifications when a task waits on you' },
+        },
+      },
+      {
+        icon: 'FileDoneOutlined',
+        i18n: {
+          zh: { title: '交付卡回执', desc: '交付型终态自动生成回执：摘要＋产物清单（一键存笔记本）＋未完成/未验证如实标注；「已完成」只有你能确认——负责人只能把任务送到等你' },
+          en: { title: 'Deliverable receipts', desc: 'Delivery-finish states auto-generate a receipt: summary + artifact list (save to notebook in one click) + honest unfinished/unverified notes; only you can confirm done — assignees can only bring tasks to waiting' },
+        },
+      },
+      {
+        icon: 'NodeIndexOutlined',
+        i18n: {
+          zh: { title: '分层任务与路线图门', desc: '复杂任务由编排器先出路线图（预览可改），逐阶段落实子任务；阶段门确认后自动推进，末段交付需你整体确认' },
+          en: { title: 'Layered tasks & roadmap gates', desc: 'Complex tasks get a roadmap from the orchestrator first (editable preview), then stage-by-stage subtasks; each gate is confirmed before auto-advancing, with your final sign-off on delivery' },
+        },
+      },
+      {
+        icon: 'TeamOutlined',
+        i18n: {
+          zh: { title: '团队指派与自动回喂', desc: '负责人可以是团队（项目）：协调者自动委派成员、全部收束后自动回喂汇总（次数护栏防打转）；成员分工在时间线按泳道可查' },
+          en: { title: 'Team assignment & follow-ups', desc: 'Assign to a team (a project): the coordinator delegates to members automatically and summarizes on their completion (guarded against loops); member workload is visible as swimlanes in the timeline' },
+        },
+      },
+      {
+        icon: 'SyncOutlined',
+        i18n: {
+          zh: { title: '工作流技能沉淀', desc: '走通的分层任务一键沉淀为工作流技能（普通技能，可改可删）；下次建任务手动指定，或由编排器按描述自动匹配' },
+          en: { title: 'Workflow skill distillation', desc: 'Distill a finished layered task into a workflow skill in one click (a normal skill — editable and removable); assign it manually next time or let the orchestrator match by description' },
+        },
+      },
+      {
+        icon: 'ProfileOutlined',
+        i18n: {
+          zh: { title: '时间线与等你聚合', desc: '状态记录＋评论＋运行卡＋交付卡合并为一条倒序时间线；全局导航常驻「等你」入口，跨工程聚合所有人工介入点' },
+          en: { title: 'Timeline & waiting aggregation', desc: 'Status records + comments + run cards + deliverable receipts merge into one reversed timeline; the global nav keeps a persistent "waiting" entry aggregating every human step across workspaces' },
+        },
+      },
+    ],
+    links: [
+      { href: '#/module/projects', i18n: { zh: '项目（团队层）', en: 'Projects (team layer)' } },
+    ],
+  },
+  {
     key: 'skills',
+    domain: 'tech',
     i18n: {
       zh: {
         title: '技能',
-        tagline: '扩展机制：把「怎么做某类事」封装为可复用技能包',
+        tagline: '扩展机制：技能包 + 工作流技能——把「怎么做某类事」与「怎么推进一类任务」封装复用',
         brief: ['标准技能包：领域指令 + 工具白名单，一次封装多智能体复用', '.zip 批量导入（首批 177 件科学技能包，MIT）', '技能集合一卡多子技能；挂载与会话两级开关'],
         flow: ['新建技能或导入 .zip 标准包', '按主题组织技能集合', '到「智能体」配置勾选挂载', '会话内开关控制，启用了什么对话里可见'],
       },
@@ -434,6 +520,7 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     key: 'platformkb',
+    domain: 'rigor',
     i18n: {
       zh: {
         title: '平台知识',
@@ -481,6 +568,7 @@ export const MODULES: ModuleInfo[] = [
   },
   {
     key: 'settings',
+    domain: 'rigor',
     i18n: {
       zh: {
         title: '设置',
@@ -534,10 +622,18 @@ export const MODULES: ModuleInfo[] = [
           en: { title: 'Runtime & usage stats', desc: 'Sandbox and reasoning backends selectable per need with automatic availability probing; per-run usage stats are replayable' },
         },
       },
+      {
+        icon: 'EyeOutlined',
+        i18n: {
+          zh: { title: '外观（风格包）', desc: '选一套风格即完成外观设置：每套风格自带浅色 / 深色两版，明暗默认跟随系统、可手动锁定；首套「专注」＝安静的专业工具' },
+          en: { title: 'Appearance (style packs)', desc: 'Pick a style and you are done: every style ships light & dark variants, with brightness following the system by default (lockable); the first pack, Focus, is a quiet professional look' },
+        },
+      },
     ],
   },
   {
     key: 'design',
+    domain: 'tech',
     i18n: {
       zh: {
         title: '整体设计',

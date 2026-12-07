@@ -599,3 +599,94 @@ a.ref-row .ref-name { color: var(--c-brand); }
 @media (max-width: 860px) {
   .mfeat-grid { grid-template-columns: 1fr; }
 }
+
+/* ===========================================================================
+ * 双域轨道改版（REQ-652：官网内容对齐工程批/设计系统 + 风格 C「双域轨道」）
+ * 基底令牌随产品端「专注」亮色更新；科技域（智能体/本体/知识/技能）＝indigo→cyan
+ * 渐变描边＋轨道环；工程域（项目/工程/设置/平台知识）＝钢灰左缘线＋表格化点缀。
+ * ======================================================================== */
+:root {
+  --c-bg: #f4f5f9;
+  --c-line: #e9ebf2;
+  --c-ink: #1a1d29;
+  --c-ink-2: #495164;
+  --c-ink-3: #666e88;
+  --c-brand: #4f46e5;
+  --tech-grad: linear-gradient(120deg, #4f46e5, #0891b2);
+  --tech-cyan: #0891b2;
+  --tech-soft: rgba(8, 145, 178, .06);
+  --rigor-steel: #495164;
+  --maxw: 1180px;
+}
+
+/* ---- 顶栏：玻璃拟态 ---- */
+.topnav {
+  background: rgba(255, 255, 255, .88);
+  backdrop-filter: blur(10px);
+}
+.nav-item:hover { background: rgba(79, 70, 229, .08); }
+
+/* ---- Hero：轨道环 + 渐变标题 ---- */
+.hero {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(900px 300px at 82% -80px, rgba(79, 70, 229, .14), transparent 70%),
+    radial-gradient(700px 260px at -60px 110%, rgba(8, 145, 178, .10), transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, #f4f5f9 100%);
+}
+.hero-orbit {
+  position: absolute; right: -70px; top: -110px; width: 380px; height: 380px; border-radius: 50%;
+  border: 1px solid rgba(79, 70, 229, .25); pointer-events: none;
+}
+.hero-orbit::before { content: ""; position: absolute; inset: 44px; border-radius: 50%; border: 1px dashed rgba(8, 145, 178, .35); }
+.hero-orbit::after { content: ""; position: absolute; inset: 96px; border-radius: 50%; border: 1px solid rgba(79, 70, 229, .18); }
+.hero .hero-tag-pill {
+  display: inline-block; margin-bottom: 14px; padding: 3px 12px; border-radius: 999px;
+  color: #4f46e5; background: linear-gradient(120deg, rgba(79, 70, 229, .10), rgba(8, 145, 178, .10));
+  border: 1px solid rgba(79, 70, 229, .25); font-size: 12.5px;
+}
+.hero h1 em { font-style: normal; background: var(--tech-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .hero-orbit-badge { position: absolute; }
+
+/* ---- 双域分隔条 ---- */
+.dom-divider {
+  display: flex; align-items: center; gap: 12px; margin: 40px 0 16px;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .08em;
+}
+.dom-divider::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .16; }
+.dom-divider.tech { color: #0891b2; }
+.dom-divider.rigor { color: var(--rigor-steel); }
+
+/* ---- 卡片域变体 ---- */
+.card-tech {
+  position: relative; border: 1px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, var(--tech-grad) border-box;
+}
+.card-tech:hover { box-shadow: 0 6px 20px rgba(79, 70, 229, .16); }
+.card-rigor { border: 1px solid var(--c-line); border-top: 3px solid var(--rigor-steel); }
+.card-rigor:hover { box-shadow: 0 4px 14px rgba(26, 29, 41, .10); }
+
+/* ---- 功能模块页：按域着色 ---- */
+.mod-section { border-top: 1px solid var(--c-line); padding-top: 26px; margin-top: 34px; }
+.mod-section .mod-title { position: relative; padding-bottom: 10px; }
+.mod-section[data-domain='tech'] .mod-title::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 64px; height: 3px; border-radius: 2px;
+  background: var(--tech-grad);
+}
+.mod-section[data-domain='rigor'] .mod-title::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 64px; height: 3px; border-radius: 2px;
+  background: var(--rigor-steel);
+}
+.mod-section[data-domain='tech'] .mfeat-card { border-top: 2px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, rgba(79, 70, 229, .65), rgba(8, 145, 178, .65)) border-box; }
+.mod-section[data-domain='rigor'] .mfeat-card { border-left: 3px solid var(--rigor-steel); border-top: 1px solid var(--c-line); }
+.mod-section[data-domain='tech'] .eyebrow { color: #0891b2; }
+.mfeat-card { transition: box-shadow .15s ease, transform .15s ease; }
+.mfeat-card:hover { transform: translateY(-1px); }
+
+/* ---- 首页双核心/特性卡也按域着色（data-domain 由页面传入） ---- */
+.core-card.card-tech, .feat-card.card-tech, .mod-card.card-tech {
+  border: 1px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(120deg, rgba(79, 70, 229, .55), rgba(8, 145, 178, .55)) border-box;
+}
+.feat-card.card-rigor, .mod-card.card-rigor { border-left: 3px solid var(--rigor-steel); }
