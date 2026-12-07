@@ -49,3 +49,7 @@ apps/desktop/src-tauri/.cargo/
 deploy/macos/.build-number
 ontology-service/data/
 runtime-manager/internal/engine/fuseki/run/
+# 仓库根 run/（fuseki 以仓库根为 cwd 启动落下的运行时数据——REQ-621 冒烟期产物；引擎标准位上行已有忽略，根目录漏）
+run/
+# 个人公众号文章草稿与出图管线（本地写作材料，不入库）
+articles/

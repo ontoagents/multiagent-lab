@@ -54,7 +54,14 @@ if ($SkipWeb -and (Test-Path "$repo\web\dist\index.html")) {
     Step "跳过前端构建（-SkipWeb，沿用现有 web/dist）"
 } else {
     Step "构建前端（npm run build）"
-    Push-Location "$repo\web"; npm install --no-audit --no-fund; npm run build; Pop-Location
+    # npm 的 stderr notice（如 postinstall）会触发 PS5.1 ErrorActionPreference=Stop 误判，
+    # 经 cmd 层合并流（沿下方 npx tauri 同款规避先例）；退出码显式检查
+    Push-Location "$repo\web"
+    cmd /c "npm install --no-audit --no-fund 2>&1"
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "web npm install 失败（exit $LASTEXITCODE）" }
+    cmd /c "npm run build 2>&1"
+    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "web npm run build 失败（exit $LASTEXITCODE）" }
+    Pop-Location
 }
 Copy-Item -Recurse -Force "$repo\web\dist" "$staging\web\dist"
 
