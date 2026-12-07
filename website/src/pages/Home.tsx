@@ -48,6 +48,13 @@ const TOUR: { href: string; i18n: L10n<{ title: string; desc: string }> }[] = [
     },
   },
   {
+    href: '#/scenarios',
+    i18n: {
+      zh: { title: '怎么用在真实工作里', desc: '六个典型场景：缺陷知识库、巡检周报自动化、课程出题、文献图谱、审计可溯智能体、任务化协作' },
+      en: { title: 'How it fits real work', desc: 'Six scenarios: defect knowledge, automated ops reports, course quizzing, literature graphs, auditable agents, task-based collaboration' },
+    },
+  },
+  {
     href: '#/architecture',
     i18n: {
       zh: { title: '平台如何组成', desc: '整体架构一页看清：平台由哪些服务组成、如何分工协作' },
@@ -153,17 +160,17 @@ const SCENES: { icon: ReactNode; href: string; i18n: L10n<{ title: string; desc:
   },
   {
     icon: <ExperimentOutlined />,
-    href: '#/demo',
+    href: '#/scenarios',
     i18n: {
       zh: {
         title: '教学与团队演示',
-        desc: '内置学习中心与 5 个示例本体（组织 / 缺陷 / 失效分析 / 基因 / 医学），在线演示免安装即可走完构建到消费全流程。',
-        link: '在线演示',
+        desc: '内置学习中心与 5 个示例本体（组织 / 缺陷 / 失效分析 / 基因 / 医学），安装即得；更多典型用法见使用场景页。',
+        link: '使用场景',
       },
       en: {
         title: 'Teaching & team demos',
-        desc: 'A built-in learning center plus 5 example ontologies (orgs / defects / failure analysis / gene / medical) — the online demo walks the full loop with zero install.',
-        link: 'Online demo',
+        desc: 'A built-in learning center plus 5 example ontologies (orgs / defects / failure analysis / gene / medical) ship with the installer; see the use-cases page for more.',
+        link: 'Use cases',
       },
     },
   },
@@ -283,7 +290,7 @@ const COPY = {
       heroTag: '开源 · Apache License 2.0 · 单机可部署',
       heroSub: '智能体工作学习平台',
     deploy: '部署运行 ↓',
-    demo: '在线演示 →',
+    scenarios: '使用场景 →',
     ghRepo: 'GitHub 仓库',
     previewTitle: '产品预览',
     previewDesc: '三张界面示意图带你看清核心工作面：智能体对话工作台、本体工程控制台与工程任务看板。以下为结构示意（按真实界面布局绘制），部署后即可得到同款界面。',
@@ -317,7 +324,7 @@ docker compose up -d
     heroTag: 'Open source · Apache License 2.0 · Self-hostable',
     heroSub: 'Agent Work & Learning Platform',
     deploy: 'Deploy & run ↓',
-    demo: 'Online demo →',
+    scenarios: 'Use cases →',
     ghRepo: 'GitHub repo',
     previewTitle: 'Product preview',
     previewDesc: 'Three interface mockups show the core workspaces: the agent chat workbench, the ontology engineering console and the engineering task board. These are structural mockups drawn from the real UI — deploy the platform and you get the same thing.',
@@ -386,8 +393,8 @@ export default function HomePage() {
             <Button type="primary" size="large" href="#/deploy">
               {c.deploy}
             </Button>
-            <Button size="large" href="#/demo">
-              {c.demo}
+            <Button size="large" href="#/scenarios">
+              {c.scenarios}
             </Button>
             <Button size="large" icon={<GithubOutlined />} href={REPO_URL} target="_blank" rel="noreferrer">
               {c.ghRepo}

@@ -56,6 +56,8 @@ export interface ModuleInfo {
   key: string
   /** 视觉域（REQ-652 双域轨道）：tech=科技感（智能体/本体/知识/技能/整体设计）；rigor=工程严谨（项目/工程/平台知识/设置） */
   domain?: 'tech' | 'rigor'
+  /** 核心概念（REQ-653：概念优先、弱化具体界面形态——形式会持续演进，概念才是稳定的认知锚点） */
+  concepts?: L10n<{ term: string; def: string }[]>
   i18n: L10n<ModuleText>
   features: ModuleFeature[]
   links?: ModuleLink[]
@@ -66,6 +68,18 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'agents',
     domain: 'tech',
+    concepts: {
+      zh: [
+            { term: '智能体', def: '一处装配的能力单元：提示词、模型、工具、知识库、本体、技能配置好即可对话与执行' },
+            { term: '运行可观测', def: '一次运行的全部过程（工具调用、思考、委派、审批）留痕可回放，结论可溯源' },
+            { term: '授权分级', def: '副作用隔离执行，危险操作分级审批——能力越强，管控越明确' },
+      ],
+      en: [
+            { term: 'Agent', def: 'A capability unit assembled in one place: prompt, model, tools, knowledge, ontology and skills — configured, then ready to chat and act' },
+            { term: 'Observable runs', def: 'Everything in a run (tool calls, thinking, delegation, approvals) is traced and replayable; conclusions are traceable' },
+            { term: 'Tiered authorization', def: 'Side effects run isolated; dangerous operations take tiered approvals — the stronger the capability, the clearer the control' },
+      ],
+    },
     i18n: {
       zh: {
         title: '智能体',
@@ -160,6 +174,18 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'ontology',
     domain: 'tech',
+    concepts: {
+      zh: [
+            { term: '本体', def: '可查询、可审计、可出题的结构化知识资产——不是一堆文档' },
+            { term: '构建多路径', def: '同一座资产库支持多条构建路径，质量有门把关' },
+            { term: '运行方案', def: '把知识部署成可查询的服务；消费与审计让「被谁用过」明白可见' },
+      ],
+      en: [
+            { term: 'Ontology', def: 'A structured knowledge asset you can query, audit and quiz — not a pile of documents' },
+            { term: 'Multiple build paths', def: 'One asset library behind several build paths, with quality gates in between' },
+            { term: 'Run plans', def: 'Deploy knowledge as a queryable service; consumption and auditing make usage visible' },
+      ],
+    },
     i18n: {
       zh: {
         title: '本体',
@@ -175,7 +201,6 @@ export const MODULES: ModuleInfo[] = [
       },
     },
     links: [
-      { href: '#/demo', i18n: { zh: '在线演示（层级浏览）', en: 'Online demo (hierarchy)' } },
       { href: '#/implementation', i18n: { zh: '本体机制', en: 'Ontology mechanics' } },
     ],
     features: [
@@ -254,6 +279,18 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'knowledge',
     domain: 'tech',
+    concepts: {
+      zh: [
+            { term: '知识库', def: '文档知识的检索核：导入即切分入库、可挂载给智能体' },
+            { term: '多种形态', def: '检索问答、知识图谱、整页百科、笔记速记按需选择' },
+            { term: '溯源', def: '回答可带来源，检索命中可回看原文' },
+      ],
+      en: [
+            { term: 'Knowledge base', def: 'The retrieval core for document knowledge: import, chunk, index, mount on agents' },
+            { term: 'Multiple forms', def: 'Retrieval Q&A, knowledge graphs, full-page wikis and quick notes — pick per need' },
+            { term: 'Citations', def: 'Answers carry sources; every hit can be traced back to the original text' },
+      ],
+    },
     i18n: {
       zh: {
         title: '知识库',
@@ -326,6 +363,18 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'projects',
     domain: 'rigor',
+    concepts: {
+      zh: [
+            { term: '项目', def: '团队与产物的归属：成员、默认知识、笔记本与归档' },
+            { term: '默认值转发', def: '知识库 / 本体方案 / 智能体默认值逐层转发（工程→项目→对话），来源可查' },
+            { term: '协作编排', def: '成员组网与委派关系可配置、可回放' },
+      ],
+      en: [
+            { term: 'Project', def: 'Where teams and artifacts belong: members, default knowledge, notebooks and archives' },
+            { term: 'Default forwarding', def: 'Knowledge / ontology plans / agent defaults flow down (workspace → project → conversation), sources traceable' },
+            { term: 'Orchestration', def: 'Member networking and delegation are configurable and replayable' },
+      ],
+    },
     i18n: {
       zh: {
         title: '项目',
@@ -398,6 +447,22 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'engineering',
     domain: 'rigor',
+    concepts: {
+      zh: [
+            { term: '任务', def: '一件事的独立实体：标题、验收、负责人、工作目录与状态' },
+            { term: '状态由真实事件推进', def: '运行启动 / 挂起 / 完成等事件自动改变状态，不靠人工改表格' },
+            { term: '交付回执', def: '做完了给回执：摘要、产物、未完成项如实标注' },
+            { term: '路线图门', def: '复杂任务先出路线图，逐阶段推进、每道门经确认' },
+            { term: '完成只有用户能点', def: '负责人只能把任务送到「等你」；验收权永远在人' },
+      ],
+      en: [
+            { term: 'Task', def: 'An independent entity for one piece of work: title, acceptance, assignee, work directory and state' },
+            { term: 'State driven by real events', def: 'Run started / paused / finished events move the state — nobody edits a table by hand' },
+            { term: 'Deliverable receipt', def: 'When work is done you get a receipt: summary, artifacts and honest unfinished notes' },
+            { term: 'Roadmap gates', def: 'Complex work gets a roadmap first, advances stage by stage, every gate confirmed' },
+            { term: 'Only you mark done', def: 'Assignees can bring a task to waiting; acceptance always stays with you' },
+      ],
+    },
     i18n: {
       zh: {
         title: '工程',
@@ -470,6 +535,16 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'skills',
     domain: 'tech',
+    concepts: {
+      zh: [
+            { term: '技能', def: '可复用的能力包：领域指令 + 工具白名单，一次封装多智能体复用' },
+            { term: '工作流技能', def: '把「一类任务怎么推进」沉淀成可复用的流程经验' },
+      ],
+      en: [
+            { term: 'Skill', def: 'A reusable capability pack: domain instructions + a tool allowlist, wrapped once and reused by many agents' },
+            { term: 'Workflow skills', def: 'Distill "how this kind of task proceeds" into reusable process experience' },
+      ],
+    },
     i18n: {
       zh: {
         title: '技能',
@@ -521,6 +596,14 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'platformkb',
     domain: 'rigor',
+    concepts: {
+      zh: [
+            { term: '平台知识', def: '随版本演进的自文档：平台自己维护、自己检索自己的说明' },
+      ],
+      en: [
+            { term: 'Platform knowledge', def: 'Self-documenting with the product: the platform maintains and searches its own explanations' },
+      ],
+    },
     i18n: {
       zh: {
         title: '平台知识',
@@ -569,6 +652,16 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'settings',
     domain: 'rigor',
+    concepts: {
+      zh: [
+            { term: '底座配置', def: '模型、连接器、协议、运维自助——所有上层能力的地基' },
+            { term: '外观', def: '风格与明暗的统一入口，即时生效' },
+      ],
+      en: [
+            { term: 'Foundation config', def: 'Models, connectors, protocols and ops self-service — the ground every upper capability stands on' },
+            { term: 'Appearance', def: 'One entry for style and brightness; changes apply instantly' },
+      ],
+    },
     i18n: {
       zh: {
         title: '设置',
@@ -634,6 +727,14 @@ export const MODULES: ModuleInfo[] = [
   {
     key: 'design',
     domain: 'tech',
+    concepts: {
+      zh: [
+            { term: '整体设计', def: '定位 → 架构推演 → 五层视图 → 开源就绪度，一页看懂设计逻辑' },
+      ],
+      en: [
+            { term: 'Overall design', def: 'Positioning → architecture reasoning → five-layer view → open-source readiness, one page' },
+      ],
+    },
     i18n: {
       zh: {
         title: '整体设计',

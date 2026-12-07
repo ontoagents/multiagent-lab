@@ -198,6 +198,21 @@ export default function ModulePage({ initial }: { initial?: string }) {
                 <h2 className="mod-title">{mt.title}</h2>
                 <p className="mod-tagline">{mt.tagline}</p>
 
+                {/* 核心概念（REQ-653：概念优先、弱化界面形态——形式会持续演进，概念是稳定认知锚点） */}
+                {m.concepts && m.concepts[locale].length > 0 && (
+                  <section className="mod-concepts" aria-label="核心概念">
+                    <span className="eyebrow">Core Concepts</span>
+                    <div className="concept-grid">
+                      {m.concepts[locale].map((cpt) => (
+                        <div className="concept-card" key={cpt.term}>
+                          <span className="concept-term">{cpt.term}</span>
+                          <span className="concept-def">{cpt.def}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {/* 速览：30 秒看懂本模块 */}
                 <section className="module-brief" aria-label={c.briefAria}>
                   <span className="eyebrow">Quick Glance</span>
