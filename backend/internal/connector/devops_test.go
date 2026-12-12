@@ -20,20 +20,149 @@ import (
 )
 
 func TestDevopsToolNames_Req554(t *testing.T) {
-	if got := DevopsToolNames("git"); len(got) != 5 || got[0] != "git_status" {
+	if got := DevopsToolNames("git", false); len(got) != 5 || got[0] != "git_status" {
 		t.Fatalf("git 工具清单失真: %v", got)
 	}
-	if got := DevopsToolNames("issues"); len(got) != 2 || got[0] != "gh_issue_list" {
+	if got := DevopsToolNames("issues", false); len(got) != 2 || got[0] != "gh_issue_list" {
 		t.Fatalf("issues 工具清单失真: %v", got)
 	}
-	if got := DevopsToolNames("ci"); len(got) != 2 || got[0] != "gh_run_list" {
+	if got := DevopsToolNames("ci", false); len(got) != 2 || got[0] != "gh_run_list" {
 		t.Fatalf("ci 工具清单失真: %v", got)
 	}
-	if got := DevopsToolNames("testreport"); len(got) != 1 || got[0] != "test_report_parse" {
+	if got := DevopsToolNames("testreport", false); len(got) != 1 || got[0] != "test_report_parse" {
 		t.Fatalf("testreport 工具清单失真: %v", got)
 	}
-	if got := DevopsToolNames("bogus"); got != nil {
+	if got := DevopsToolNames("bogus", false); got != nil {
 		t.Fatalf("非法 datasource 应空: %v", got)
+	}
+}
+
+// REQ-658：工具清单随写开关如实返回（issues＋2、ci＋1；git/testreport 无写工具不受开关影响）。
+func TestDevopsToolNames_Write_Req658(t *testing.T) {
+	if got := DevopsToolNames("issues", true); len(got) != 4 || got[2] != "gh_issue_create" || got[3] != "gh_issue_comment" {
+		t.Fatalf("issues 开写清单失真: %v", got)
+	}
+	if got := DevopsToolNames("ci", true); len(got) != 3 || got[2] != "gh_run_dispatch" {
+		t.Fatalf("ci 开写清单失真: %v", got)
+	}
+	if got := DevopsToolNames("git", true); len(got) != 5 {
+		t.Fatalf("git 组不受写开关影响: %v", got)
+	}
+	if got := DevopsToolNames("testreport", true); len(got) != 1 {
+		t.Fatalf("testreport 组不受写开关影响: %v", got)
+	}
+}
+
+// REQ-658：写参数白名单构造——合法构造与注入面（- 开头/控制字符/超长/非法编号）在构造处拒绝；凭据不进参数。
+func TestBuildGhWriteArgs_Req658(t *testing.T) {
+	args, err := buildIssueCreateArgs(map[string]any{"title": "bug: fix", "body": "steps", "labels": "a,b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"issue", "create", "--title", "bug: fix", "--body", "steps", "--label", "a", "--label", "b"}
+	if strings.Join(args, " ") != strings.Join(want, " ") {
+		t.Fatalf("构造失真: %v", args)
+	}
+	// 正文省略=不带 --body；标签空=不带 --label
+	if args, err := buildIssueCreateArgs(map[string]any{"title": "t"}); err != nil || len(args) != 4 {
+		t.Fatalf("最小构造失真: %v %v", args, err)
+	}
+	for name, bad := range map[string]map[string]any{
+		"title-flag-inject": {"title": "-x"},
+		"label-flag-inject": {"title": "t", "labels": "-e"},
+		"control-char":      {"title": "a	b"},
+		"too-long":          {"title": strings.Repeat("x", 300)},
+		"blank":             {"title": "  "},
+	} {
+		if _, err := buildIssueCreateArgs(bad); err == nil {
+			t.Fatalf("%s 应拒绝", name)
+		}
+	}
+	if _, err := buildIssueCommentArgs(map[string]any{"number": float64(0), "body": "x"}); err == nil {
+		t.Fatal("编号 0 应拒绝")
+	}
+	if args, err := buildIssueCommentArgs(map[string]any{"number": float64(7), "body": "done"}); err != nil ||
+		strings.Join(args, " ") != "issue comment 7 --body done" {
+		t.Fatalf("评论构造失真: %v %v", args, err)
+	}
+	if _, err := buildRunDispatchArgs(map[string]any{"workflow": "--ref=evil"}); err == nil {
+		t.Fatal("工作流名旗标注入应拒绝")
+	}
+	if args, err := buildRunDispatchArgs(map[string]any{"workflow": "ci.yml", "ref": "release"}); err != nil ||
+		strings.Join(args, " ") != "workflow run ci.yml --ref release" {
+		t.Fatalf("dispatch 构造失真: %v %v", args, err)
+	}
+	// 凭据不进参数：构造面只拼白名单字段（gh_token 走子进程 env——ghRunner.run）
+	args, _ = buildIssueCreateArgs(map[string]any{"title": "t", "body": "secret-goes-here"})
+	for _, a := range args {
+		if strings.Contains(a, "gh_token") || strings.HasPrefix(a, "GH_") {
+			t.Fatalf("参数面出现凭据形参数: %v", args)
+		}
+	}
+}
+
+// newDevopsServer 起一个 devops 连接器的托管插件 HTTP 服务（工具经真 MCP 握手列出）。
+func newDevopsServer(t *testing.T, name string, cfg map[string]any) (*store.Connector, *httptest.Server) {
+	t.Helper()
+	p, st, _ := newPluginFixture(t)
+	c, err := st.CreateConnector(&store.Connector{Kind: store.ConnectorKindDevops, Name: name, Config: cfg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(p.Handler())
+	t.Cleanup(srv.Close)
+	return c, srv
+}
+
+// REQ-658：readOnlyHint 官方标注经真 MCP 握手登记后，危险档审批判定随之变化——
+// 只读组免审（此前无标注被保守全审）；无标注的前缀工具维持保守全审。
+func TestPluginDevopsAnnotationsApproval_Req658(t *testing.T) {
+	repo := initTempRepo(t)
+	c, srv := newDevopsServer(t, "ann-ro", map[string]any{"datasource": "git", "repo_dir": repo})
+	tool.ResetMCPToolsCacheForTest(0)
+	tool.ResetMCPReadOnlyHintsForTest()
+	if _, err := tool.FetchMCPTools(context.Background(), c.Name, srv.URL+"/connectors/"+c.ID+"/mcp", 10e9); err != nil {
+		t.Fatalf("fetch tools: %v", err)
+	}
+	for _, w := range DevopsToolNames("git", false) {
+		full := c.Name + "__" + w
+		if !tool.HasMCPReadOnlyAnnotation(full) {
+			t.Fatalf("%s 应有官方只读标注", full)
+		}
+		if !tool.MCPReadOnlyHint(full) || tool.IsDangerousTool(full) {
+			t.Fatalf("%s 应免审（readOnlyHint=true）", full)
+		}
+	}
+	if !tool.IsDangerousTool("other__anything") {
+		t.Fatal("无标注前缀工具应保守全审")
+	}
+}
+
+// REQ-658：写开关注册面——默认关=只注册只读组；开=追加写工具且审批判定为危险（readOnlyHint=false）。
+func TestPluginDevopsWriteToolsRegistered_Req658(t *testing.T) {
+	tool.ResetMCPToolsCacheForTest(0)
+	tool.ResetMCPReadOnlyHintsForTest()
+	cOff, srvOff := newDevopsServer(t, "wr-off", map[string]any{"datasource": "issues", "repo": "o/r"})
+	off, err := tool.FetchMCPTools(context.Background(), cOff.Name, srvOff.URL+"/connectors/"+cOff.ID+"/mcp", 10e9)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if len(off) != 2 {
+		t.Fatalf("开关关闭应只有 2 个只读工具: %d", len(off))
+	}
+	cOn, srvOn := newDevopsServer(t, "wr-on", map[string]any{"datasource": "issues", "repo": "o/r", "write": true})
+	on, err := tool.FetchMCPTools(context.Background(), cOn.Name, srvOn.URL+"/connectors/"+cOn.ID+"/mcp", 10e9)
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if len(on) != 4 {
+		t.Fatalf("开关开启应有 4 个工具: %d", len(on))
+	}
+	for _, w := range []string{"gh_issue_create", "gh_issue_comment"} {
+		full := cOn.Name + "__" + w
+		if tool.MCPReadOnlyHint(full) || !tool.IsDangerousTool(full) {
+			t.Fatalf("%s 应为非只读（危险档全审）", full)
+		}
 	}
 }
 
@@ -144,7 +273,7 @@ func TestPluginDevopsGitEndToEnd_Req554(t *testing.T) {
 		ti, _ := bt.Info(context.Background())
 		got[ti.Name] = bt
 	}
-	for _, w := range DevopsToolNames("git") {
+	for _, w := range DevopsToolNames("git", false) {
 		if _, ok := got[c.Name+"__"+w]; !ok {
 			t.Fatalf("缺工具 %s，实际 %v", w, keysOf(got))
 		}

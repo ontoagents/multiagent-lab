@@ -548,7 +548,8 @@ func (s *Server) testDevopsConnector(ctx context.Context, c *store.Connector) (b
 	if !containsStr(connector.DevopsDatasources, ds) {
 		return false, "config.datasource 非法（须 git|issues|ci|testreport）", nil, nil
 	}
-	tools := connector.DevopsToolNames(ds)
+	write, _ := c.Config["write"].(bool)
+	tools := connector.DevopsToolNames(ds, write)
 	switch ds {
 	case "git":
 		dir, _ := c.Config["repo_dir"].(string)

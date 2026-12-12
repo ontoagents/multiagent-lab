@@ -25,6 +25,8 @@ const KIND_META: { value: Connector['kind']; label: string; color: string; desc:
   { value: 'cli', label: 'CLI 智能体', color: 'volcano', desc: '外部 CLI 智能体（Claude Code 等，PATH 探测真握手注册；agent_as_tool 项目协作面作外部成员委派，执行复用平台 CLI 适配器；可入 docker 沙箱〔REQ-427 三前置〕，凭据 env 服务端绑定）' },
   // REQ-433/M229：stdio 桥接（本地 npx/node MCP server）
   { value: 'stdio', label: 'stdio 桥接', color: 'gold', desc: '本地 npx/node MCP server 桥接（平台托管 spawn 进程；命令白名单 npx/node——uvx/Python 触 D-O15 先裁定；每调用独立 spawn 零孤儿进程）' },
+  // REQ-658/M466：研发数据源连接器编辑面（数据源四组；写类工具显式开启）
+  { value: 'devops', label: '研发数据源', color: 'green', desc: '研发数据源接入（git/issues/CI/测试报告——git·gh CLI 白名单子命令包装，凭据服务端绑定；只读工具带官方 readOnlyHint 标注，写类工具默认关闭、开启后危险档全审）' },
 ]
 const kindMeta = (k: string) => KIND_META.find((x) => x.value === k) ?? KIND_META[0]
 
@@ -58,6 +60,10 @@ function configSummary(c: Connector): string {
     const parts = [c.config?.kubeconfig_path, c.config?.context, c.config?.namespace].filter(Boolean)
     return parts.length ? parts.join(' · ') : (c.has_credentials ? '凭据态 kubeconfig' : '—')
   }
+  if (c.kind === 'devops') {
+    const parts = [c.config?.datasource, c.config?.repo, c.config?.repo_dir].filter(Boolean)
+    return parts.length ? parts.join(' · ') : '—'
+  }
   const host = c.config?.host ?? '—'
   const user = c.config?.user ? `${c.config.user}@` : ''
   const port = c.config?.port ? `:${c.config.port}` : ''
@@ -75,6 +81,7 @@ export function ConnectorsPane() {
   const [form] = Form.useForm()
   const kindWatched = (Form.useWatch('kind', form) ?? 'mcp') as Connector['kind']
   const sandboxWatched = Form.useWatch('sandbox_mode', form)
+  const datasourceWatched = Form.useWatch('datasource', form)
 
   const load = useCallback(() => {
     api
@@ -119,6 +126,12 @@ export function ConnectorsPane() {
       port: c.config?.port ?? undefined,
       user: c.config?.user ?? '',
       read_only: c.config?.read_only === true,
+      datasource: c.config?.datasource ?? undefined,
+      repo: c.config?.repo ?? '',
+      repo_dir: c.config?.repo_dir ?? '',
+      git_bin: c.config?.git_bin ?? '',
+      gh_bin: c.config?.gh_bin ?? '',
+      write: c.config?.write === true,
       // 凭据永不回填——占位提示「已加密存储」
     })
     setPreview(null)
@@ -192,6 +205,16 @@ export function ConnectorsPane() {
         if ((v.namespace ?? '').trim()) config.namespace = (v.namespace ?? '').trim()
         config.read_only = v.read_only === true // REQ-214 P2⑦：只读=插件服务不注册 apply
         if ((v.kubeconfig ?? '').trim()) credentials.kubeconfig = v.kubeconfig
+      }
+      if (kind === 'devops') {
+        // REQ-658/M466：数据源白名单；写类工具显式开启（默认关）；gh token 加密落库走子进程 env
+        config.datasource = v.datasource
+        if ((v.repo ?? '').trim()) config.repo = (v.repo ?? '').trim()
+        if ((v.repo_dir ?? '').trim()) config.repo_dir = (v.repo_dir ?? '').trim()
+        if ((v.git_bin ?? '').trim()) config.git_bin = (v.git_bin ?? '').trim()
+        if ((v.gh_bin ?? '').trim()) config.gh_bin = (v.gh_bin ?? '').trim()
+        if (v.datasource === 'issues' || v.datasource === 'ci') config.write = v.write === true
+        if ((v.gh_token ?? '').trim()) credentials.gh_token = v.gh_token
       }
       if (kind === 'ssh') {
         config.host = (v.host ?? '').trim()
@@ -312,6 +335,15 @@ export function ConnectorsPane() {
         if ((v.namespace ?? '').trim()) config.namespace = (v.namespace ?? '').trim()
         config.read_only = v.read_only === true
         if ((v.kubeconfig ?? '').trim()) credentials.kubeconfig = v.kubeconfig
+      }
+      if (kind === 'devops') {
+        config.datasource = v.datasource
+        if ((v.repo ?? '').trim()) config.repo = (v.repo ?? '').trim()
+        if ((v.repo_dir ?? '').trim()) config.repo_dir = (v.repo_dir ?? '').trim()
+        if ((v.git_bin ?? '').trim()) config.git_bin = (v.git_bin ?? '').trim()
+        if ((v.gh_bin ?? '').trim()) config.gh_bin = (v.gh_bin ?? '').trim()
+        if (v.datasource === 'issues' || v.datasource === 'ci') config.write = v.write === true
+        if ((v.gh_token ?? '').trim()) credentials.gh_token = v.gh_token
       }
       if (kind === 'ssh') {
         config.host = (v.host ?? '').trim()
@@ -593,6 +625,64 @@ export function ConnectorsPane() {
             </>
           )}
 
+          {kindWatched === 'devops' && (
+            <>
+              {/* REQ-554/M361 数据源四组；REQ-658/M466 编辑面与写类工具开关（后端白名单子命令，不经 shell） */}
+              <Form.Item name="datasource" label="数据源" rules={[{ required: true, message: '数据源必填' }]} extra="git=仓库只读五工具；issues=gh issue 清单/详情；ci=gh run 清单/详情；testreport=测试报告解析（纯 Go 零子进程）">
+                <Select
+                  allowClear={false}
+                  placeholder="选择数据源"
+                  options={[
+                    { value: 'git', label: 'git 仓库（本地工作目录）' },
+                    { value: 'issues', label: 'GitHub Issues（gh CLI）' },
+                    { value: 'ci', label: 'GitHub Actions（gh CLI）' },
+                    { value: 'testreport', label: '测试报告解析' },
+                  ]}
+                />
+              </Form.Item>
+              {datasourceWatched === 'git' && (
+                <>
+                  <Form.Item name="repo_dir" label="仓库工作目录" rules={[{ required: true, message: '仓库工作目录必填' }]} extra="git 子命令在该目录内执行（绝对路径）；每次调用一条构造好的只读子命令，不经 shell">
+                    <Input placeholder="D:/work/my-repo" />
+                  </Form.Item>
+                  <Form.Item name="git_bin" label="git 可执行文件（可选）" extra="默认 git（PATH 查找）">
+                    <Input placeholder="git" />
+                  </Form.Item>
+                </>
+              )}
+              {(datasourceWatched === 'issues' || datasourceWatched === 'ci') && (
+                <>
+                  <Form.Item name="repo" label="仓库（owner/name）" extra="gh -R 参数；留空用 gh 默认仓库配置">
+                    <Input placeholder="ontoagents/ontoagents" />
+                  </Form.Item>
+                  <Form.Item name="gh_bin" label="gh 可执行文件（可选）" extra="默认 gh（PATH 查找）">
+                    <Input placeholder="gh" />
+                  </Form.Item>
+                  <Form.Item
+                    name="write"
+                    label="写类工具"
+                    valuePropName="checked"
+                    tooltip="开启后追加写工具（issues：gh_issue_create / gh_issue_comment；ci：gh_run_dispatch）——非只读且破坏性标注，危险档审批下每次全审；默认关闭只读"
+                    extra="开启后建议把使用它的智能体的审批档设为危险档；工具调用事件照常进账本（审计记录）"
+                  >
+                    <Switch size="small" />
+                  </Form.Item>
+                  <Form.Item
+                    name="gh_token"
+                    label="gh token（凭据，可选）"
+                    extra={modal.editing?.has_credentials ? '已加密存储，留空保持不变' : '可选——加密落库，经子进程环境变量注入，不进模型上下文、不进工具参数'}
+                  >
+                    <Input.Password placeholder="ghp_…" />
+                  </Form.Item>
+                </>
+              )}
+              {datasourceWatched === 'testreport' && (
+                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
+                  test_report_parse 把测试输出解析为结构化 pass/fail 清单（go test -json 或 junit XML）；执行面仍走沙箱命令工具。
+                </Typography.Text>
+              )}
+            </>
+          )}
           {kindWatched === 'cli' && (
             <>
               {/* REQ-426/M222：CLI 外部智能体——backend 候选沿 inference 适配器矩阵；保存时 PATH 探测真握手 */}
