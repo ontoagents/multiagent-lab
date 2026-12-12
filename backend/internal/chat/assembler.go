@@ -754,6 +754,12 @@ func (a *Assembler) assembleA2AMemberSpecs(ctx context.Context, coord *store.Age
 			warns = append(warns, fmt.Sprintf("A2A 连接器 %s 缺 config.url，未装配为外部成员", c.Name))
 			continue
 		}
+		// REQ-624/M470：装配侧自环拦截（对称 MCP fetchMCPEndpoint 拒绝）——指向本平台 A2A 面
+		// 会造成 agent→本平台→agent 委派回环
+		if IsSelfA2AEndpoint(endpoint) {
+			warns = append(warns, fmt.Sprintf("A2A 连接器 %s(%s) 指向本平台 A2A 面（自引用），已拒绝装配为外部成员", c.Name, endpoint))
+			continue
+		}
 		name := c.Name
 		if _, dup := src[name]; dup || claimed[name] {
 			name = name + "-a2a"
@@ -1352,6 +1358,42 @@ func isSelfMCPEndpoint(raw string) bool {
 		path = rest[j:]
 	}
 	if strings.TrimRight(path, "/") != "/mcp" {
+		return false
+	}
+	host := rest
+	if j := strings.Index(host, "/"); j >= 0 {
+		host = host[:j]
+	}
+	if q := strings.Index(host, "?"); q >= 0 {
+		host = host[:q]
+	}
+	h := strings.ToLower(host)
+	port := ""
+	if i := strings.LastIndex(h, ":"); i >= 0 {
+		port = h[i+1:]
+		h = h[:i]
+	}
+	if h != "localhost" && h != "127.0.0.1" && h != "0.0.0.0" && h != "::1" && h != "[::1]" {
+		return false
+	}
+	return port == ownPlatformPort()
+}
+
+// IsSelfA2AEndpoint REQ-624/M470：判断 URL 是否指向本平台 A2A 面（环回主机 + 端口为本平台
+// 监听端口 + 路径以 /api/a2a/ 开头）——与 isSelfMCPEndpoint 对称（MCP 侧 REQ-131 先例）。
+// 防 agent→本平台→agent 循环递归（外部成员委派回环）；/api/a2a/ 子路径全算自引用
+// （本平台 A2A 面无插件子路径形态）。非环回主机/非本平台端口不误杀（真机 A2A_AGENT_BASE_URL 形态）。
+func IsSelfA2AEndpoint(raw string) bool {
+	u := strings.TrimSpace(raw)
+	rest := u
+	if i := strings.Index(rest, "://"); i >= 0 {
+		rest = rest[i+3:]
+	}
+	path := "/"
+	if j := strings.Index(rest, "/"); j >= 0 {
+		path = rest[j:]
+	}
+	if !strings.HasPrefix(strings.TrimRight(path, "/"), "/api/a2a") {
 		return false
 	}
 	host := rest

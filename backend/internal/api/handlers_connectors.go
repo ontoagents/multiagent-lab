@@ -195,6 +195,13 @@ func (s *Server) createConnector(w http.ResponseWriter, r *http.Request) {
 	}
 	// REQ-416/M212：a2a 注册闸门——注册时真握手拉取 agent card，卡片不可达即注册失败
 	if in.Kind == store.ConnectorKindA2A {
+		// REQ-624/M470：自环防护——指向本平台 A2A 面的连接器注册拒绝（agent→本平台→agent 递归）
+		if selfURL, _ := in.Config["url"].(string); chat.IsSelfA2AEndpoint(selfURL) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "A2A 端点指向本平台 A2A 面（自引用）——会造成委派回环，注册已拒绝；如需平台内协作请直接添加成员智能体",
+			})
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 		defer cancel()
 		card, raw, ferr := s.handshakeA2A(ctx, c)
