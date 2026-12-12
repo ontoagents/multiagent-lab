@@ -21,7 +21,9 @@ import (
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 
+	"github.com/ontoagents/ontoagents/backend/internal/a2a"
 	"github.com/ontoagents/ontoagents/backend/internal/inference"
+
 	"github.com/ontoagents/ontoagents/backend/internal/runtime"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 	"github.com/ontoagents/ontoagents/backend/internal/tool"
@@ -230,6 +232,11 @@ func (s *Service) Run(ctx context.Context, conv *store.Conversation, agent *stor
 	// auto=自动检测——分发前 Available 预检，k8s/docker 均不可达时诚实回退进程内；显式
 	// 配置与实际形态不匹配发 run.warning，auto 免告警；REQ-191：动态后端 inprocess 形态
 	// 即「未启用沙箱」，与静态未装配同语义回退）。
+	// REQ-625/M471（专题档 02 §8.4）：代理 agent（A2A 执行后端）——整次运行=输入经 A2A 转发外部
+	// Agent（直聊形态：本地零 LLM 调用、input-required 透传会话语义）；非沙箱形态，先于沙箱分发。
+	if conv.Scope == "agent" && agent != nil && agent.RuntimeBackend == "a2a" {
+		return s.runA2AProxy(ctx, conv, agent, runID, input, emit)
+	}
 	if conv.Scope == "agent" && agent != nil && agent.RuntimeBackend != "" && agent.RuntimeBackend != "inprocess" {
 		if s.Runtime != nil && s.Runtime.Name() != "inprocess" {
 			if p, ok := s.Runtime.(runtime.Prober); ok && !p.Available(ctx) {
@@ -1854,6 +1861,83 @@ func runeSafeCutFwd(b []byte) []byte {
 }
 
 // emitAndRecord 发送事件并落 run_event 表（时间线可回放，验收5）。
+// runA2AProxy 代理 agent 运行（REQ-625/M471，REQ-637 售后同轮对称面）：复用 a2a 成员委派链
+// （a2aMemberInvoke——SendImmediate/流式＋poll＋input-required 透传＋REQ-319 降级语义＋A2A
+// 协议事件），本地零 LLM 调用。连接器解析＝agent.Connectors 里恰一个 kind=a2a（0 个/多个=run
+// error 人话）；自引用端点拒绝（REQ-624 对称）；外部全文=助手消息（直聊会话树语义）。
+func (s *Service) runA2AProxy(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID string, input string, emit EmitFn) (*RunResult, error) {
+	res := &RunResult{}
+	var a2aConn *store.Connector
+	n := 0
+	for _, id := range agent.Connectors {
+		c, err := s.Store.GetConnector(id)
+		if err != nil || c == nil || c.Kind != store.ConnectorKindA2A {
+			continue
+		}
+		n++
+		a2aConn = c
+	}
+	if n != 1 {
+		msg := "代理 agent（A2A 执行后端）要求恰授权一个 a2a 连接器"
+		if n == 0 {
+			msg += "——当前未授权任何 a2a 连接器，请在智能体侧板「对外集成」授权"
+		} else {
+			msg += fmt.Sprintf("——当前授权了 %d 个，请保留恰一个", n)
+		}
+		s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{"message": msg}), emit)
+		res.Error = msg
+		return res, nil
+	}
+	endpoint, _ := a2aConn.Config["url"].(string)
+	if IsSelfA2AEndpoint(endpoint) {
+		msg := "A2A 端点指向本平台 A2A 面（自引用）——代理 agent 拒绝运行（REQ-624 自环防护）"
+		s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{"message": msg}), emit)
+		res.Error = msg
+		return res, nil
+	}
+	negotiated, _ := a2a.Negotiate(a2aConn.CardJSON, endpoint)
+	pollSec := 2.0
+	if v, ok := a2aConn.Config["poll_interval_seconds"].(float64); ok && v > 0 {
+		pollSec = v
+	}
+	streaming := false
+	if p := ExternalMemberProfile(a2aConn, nil); p != nil {
+		if v, ok := p["streaming"].(bool); ok {
+			streaming = v
+		}
+	}
+	var headers map[string]string
+	if s.Assembler != nil {
+		headers = s.Assembler.mcpHeaders(a2aConn)
+	}
+	deps := a2aMemberDeps{
+		Name: a2aConn.Name, Endpoint: negotiated.Endpoint, Version: negotiated.Version, Tenant: negotiated.Tenant,
+		Headers: headers, PollSec: pollSec, Streaming: streaming,
+	}
+	out, err := a2aMemberInvoke(ctx, deps, input)
+	if err != nil {
+		msg := "外部 Agent 执行失败：" + truncateRunes(err.Error(), 300)
+		s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{"message": msg}), emit)
+		res.Error = msg
+		return res, nil
+	}
+	userMsg := &store.Message{ConversationID: conv.ID, Role: "user", Content: input}
+	if _, uerr := s.Store.InsertMessage(userMsg); uerr != nil {
+		return nil, fmt.Errorf("save user message: %w", uerr)
+	}
+	aid := store.NewID()
+	am := &store.Message{ID: aid, ConversationID: conv.ID, Role: "assistant", Content: out}
+	if _, aerr := s.Store.InsertMessage(am); aerr != nil {
+		return nil, fmt.Errorf("save assistant message: %w", aerr)
+	}
+	emit(newEvent("message.segment", runID, map[string]any{"text": out, "message_id": aid}))
+	s.emitAndRecord(ctx, conv, runID, newEvent("run.finished", runID, map[string]any{
+		"finish": "stop", "backend": "a2a",
+	}), emit)
+	res.AssistantMessageID = aid
+	return res, nil
+}
+
 // agentdRunRequest 沙箱 /run 请求体（与 cmd/agentd 对齐）。
 type agentdRunRequest struct {
 	Input            string          `json:"input"`

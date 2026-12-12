@@ -1296,6 +1296,7 @@ function AgentConfigForm({
                         { value: 'docker', label: 'docker（沙箱容器）' },
                         { value: 'k8s', label: 'k8s（Pod 沙箱）' },
                         { value: 'auto', label: 'auto（自动检测：k8s 优先）' },
+                      { value: 'a2a', label: 'a2a（代理外部 Agent——REQ-625）' },
                       ]}
                     />
                   </Form.Item>
@@ -1314,6 +1315,11 @@ function AgentConfigForm({
                       </Form.Item>
                       <SandboxPanel agent={agent} form={form} />
                     </>
+                  )}
+                  {runtimeBackend === 'a2a' && (
+                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
+                      代理 agent：本智能体每次运行＝输入经 A2A 转发外部 Agent（本地零 LLM 调用，input-required 透传）。需在下方「对外集成」授权恰一个 a2a 连接器；指向本平台 A2A 面的自引用端点会被拒绝（REQ-624）。
+                    </Typography.Text>
                   )}
                   {sec('文件原语安全根与验证背压')}
                   <Form.Item
