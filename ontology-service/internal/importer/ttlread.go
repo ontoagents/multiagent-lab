@@ -45,6 +45,10 @@ type TTLReadResult struct {
 	Spec    pkgspec.Spec
 	Recon   Reconciliation
 	Warning []string
+	// BaseNamespace/ConceptIRIs REQ-649/M457（126 号 §3① 身份层）：类 IRI 主导命名空间
+	// （源 IRI 重建的拼接基）与概念名→源 IRI 映射（概念级 source_iri 兜底——防 sanitize 不可逆）。
+	BaseNamespace string
+	ConceptIRIs   map[string]string
 }
 
 // ---- 词法与解析 ----
@@ -585,6 +589,17 @@ func min2(a, b int) int {
 // ---- 投影：三元组 → spec（sidecar 核心规则的对偶实现）----
 
 // ReadTurtleSpec Turtle → spec + 对账（REQ-378①：round-trip 与教学主路径）。
+
+// namespaceOf REQ-649/M457：IRI 命名空间段（最后 # 或 / 及其前缀；无分隔符返回空——urn 形态不作为命名空间）。
+func namespaceOf(iri string) string {
+	for _, sep := range []string{"#", "/"} {
+		if i := strings.LastIndex(iri, sep); i >= 0 {
+			return iri[:i+1]
+		}
+	}
+	return ""
+}
+
 func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 	triples, err := ParseTurtleGo(src)
 	if err != nil {
@@ -700,6 +715,29 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 		iris = append(iris, u)
 	}
 	sort.Strings(iris)
+	// REQ-649/M457：概念命名空间主导前缀与概念名→源 IRI 映射（源 IRI 重建/概念级兜底数据源）
+	nsCount := map[string]int{}
+	conceptIRIs := map[string]string{}
+	for _, u := range iris {
+		ns := namespaceOf(u)
+		if ns != "" {
+			nsCount[ns]++
+		}
+		if n := localOf(u); n != "" {
+			if _, dup := conceptIRIs[n]; !dup {
+				conceptIRIs[n] = u
+			}
+		}
+	}
+	baseNS := ""
+	best := 0
+	for ns, n := range nsCount {
+		if n > best || (n == best && (baseNS == "" || ns < baseNS)) {
+			baseNS, best = ns, n
+		}
+	}
+	res.BaseNamespace, res.ConceptIRIs = baseNS, conceptIRIs
+
 	nameByURI := map[string]string{}
 	seenName := map[string]bool{}
 	concepts := []pkgspec.Concept{}

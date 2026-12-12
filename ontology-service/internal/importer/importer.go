@@ -42,6 +42,10 @@ type Report struct {
 	// OntologyIRI REQ-648/M456（126 号 §3②）：owl:Ontology 声明主体 IRI（文本级提取；相对
 	// 主体 `<>`/空 about 不可解析时留空）——批量导入依赖自动绑定的匹配键。
 	OntologyIRI string `json:"ontology_iri,omitempty"`
+	// BaseNamespace/ConceptIRIs REQ-649/M457：概念命名空间主导前缀与概念名→源 IRI 映射
+	// （Go TTL 读入端捕获；sidecar 形态留空=不可捕获，导出回落 canonical）。
+	BaseNamespace string            `json:"base_namespace,omitempty"`
+	ConceptIRIs   map[string]string `json:"concept_iris,omitempty"`
 	// Unprojected 未投影内容全量余量账本（REQ-328/B，原 REQ-318 未投影公理透传升级）：
 	// 凡未投影且非纯系统词汇三元组全部 N-Triples 入账（无上限），导入侧存 artifact axioms-raw、
 	// 导出拼接还原（77 号 §6 设计；确定性规则零 LLM）。
@@ -159,6 +163,7 @@ func Import(sidecar *Sidecar, filename, content string) (*pkgspec.Spec, *Report,
 		// 解析失败回落 sidecar（可选组件——复杂形态承载），双路错误如实透出
 		if res, gerr := ReadTurtleSpec(content); gerr == nil {
 			rep := &Report{Format: format, Reconciliation: &res.Recon, ExternalImports: detectExternalImports(content), OntologyIRI: detectOntologyIRI(content)}
+			rep.BaseNamespace, rep.ConceptIRIs = res.BaseNamespace, res.ConceptIRIs // REQ-649 身份层捕获
 			rep.Warnings = append(rep.Warnings, res.Warning...)
 			rep.Warnings = append(rep.Warnings, "TTL 读入端=Go 原生（REQ-378，零 Python；余量为未投影计数非精确 N-Triples 账本）")
 			return &res.Spec, rep, nil
@@ -518,6 +523,11 @@ func ExportTTL(ontologyID string, sp *pkgspec.Spec, refs ...ExtRefBridge) (strin
 // ExportTTLCount 同 ExportTTL，另回三元组精确计数（REQ-293① 装载计数硬闸对账数据源）。
 // 导出走 TTLGoExport（sidecar.py export 的字节级一致 Go 移植，对拍测试锁定），python 不再是
 // 导出依赖——sidecar 消费面收窄为导入解析与 owlrl 推理检查两个。
+// ExportTTLCountSource REQ-649/M457：源 IRI 重建导出（REST 层 export_iri_mode=source 时调用）。
+func ExportTTLCountSource(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs map[string]string, refs ...ExtRefBridge) (string, int, error) {
+	return TTLGoExportSource(ontologyID, sp, srcBase, srcIRIs, refs...)
+}
+
 func ExportTTLCount(ontologyID string, sp *pkgspec.Spec, refs ...ExtRefBridge) (string, int, error) {
 	return TTLGoExport(ontologyID, sp, refs...)
 }

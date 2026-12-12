@@ -109,7 +109,13 @@ func ttlPyStr(v any) string {
 	}
 }
 
-type ttlIRIs struct{ base string }
+type ttlIRIs struct {
+	base string
+	// REQ-649/M457（126 号 §3①）：源 IRI 重建——srcBase=导入捕获的概念命名空间；
+	// srcIRIs=概念名→源 IRI 映射（概念级兜底，防 sanitize 不可逆）。两者皆空=canonical 现状。
+	srcBase string
+	srcIRIs map[string]string
+}
 
 // ExtRefBridge REQ-479/M279 导出桥：external_refs 旁挂表 → 导出层的最小字段投影。
 // repo.ExternalRef 由调用方（REST 导出端点）映射——importer 不依赖 repo；
@@ -195,9 +201,19 @@ func planBridges(refs []ExtRefBridge) bridgeSegments {
 	return p
 }
 
-
-
-func (w ttlIRIs) concept(n string) string  { return w.base + "concept:" + ttlSanitize(n) }
+func (w ttlIRIs) concept(n string) string {
+	// REQ-649：源 IRI 重建优先（映射命中→srcBase 拼接→canonical 兜底）；relation/instance/attr
+	// 维持 canonical——源形态只对概念/父引用（并置图 IRI 对齐的断点 3 面）。
+	if w.srcIRIs != nil {
+		if u, ok := w.srcIRIs[n]; ok && u != "" {
+			return u
+		}
+	}
+	if w.srcBase != "" {
+		return w.srcBase + ttlSanitize(n)
+	}
+	return w.base + "concept:" + ttlSanitize(n)
+}
 func (w ttlIRIs) relation(n string) string { return w.base + "relation:" + ttlSanitize(n) }
 func (w ttlIRIs) instance(n string) string { return w.base + "instance:" + ttlSanitize(n) }
 func (w ttlIRIs) attr(k string) string     { return w.base + "attr:" + ttlSanitize(k) }
@@ -229,10 +245,21 @@ func ttlRangeIRI(rng string) string {
 // alignment 物化 skos 匹配三元组（身份双轨异源轨）+import/reuse 被引方 IRI 原样出现
 //（同源轨 join 键）+本体头 owl:imports 语句（与装载侧探测登记对偶）。
 func TTLGoExport(ontologyID string, sp *pkgspec.Spec, refs ...ExtRefBridge) (string, int, error) {
+	return ttlGoExport(ontologyID, sp, "", nil, refs...)
+}
+
+// TTLGoExportSource REQ-649/M457：源 IRI 重建导出（export_iri_mode=source 时 REST 层调用）——
+// 概念/父引用按导入捕获的命名空间与概念级映射解析，其余形态维持 canonical；srcBase 与
+// srcIRIs 皆空时行为与 canonical 完全一致（灰度开关的空档兜底）。
+func TTLGoExportSource(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs map[string]string, refs ...ExtRefBridge) (string, int, error) {
+	return ttlGoExport(ontologyID, sp, srcBase, srcIRIs, refs...)
+}
+
+func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs map[string]string, refs ...ExtRefBridge) (string, int, error) {
 	if sp == nil {
 		sp = &pkgspec.Spec{}
 	}
-	w := ttlIRIs{base: "urn:o:" + ttlSanitize(ontologyID) + ":"}
+	w := ttlIRIs{base: "urn:o:" + ttlSanitize(ontologyID) + ":", srcBase: srcBase, srcIRIs: srcIRIs}
 	bridge := planBridges(refs)
 	var esc = ttlEsc
 	// REQ-419：skos 前缀条件性——仅存在同义词时引入（TTLGoExport 与 sidecar 字节级对拍锁，

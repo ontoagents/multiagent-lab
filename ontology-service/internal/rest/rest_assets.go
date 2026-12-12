@@ -360,7 +360,22 @@ func (s *Server) exportSpecTTL(id, rawSpec string, includeRawAxioms bool) (strin
 			})
 		}
 	}
-	ttl, triples, err := importer.ExportTTLCount(id, &sp, bridges...)
+	// REQ-649/M457：export_iri_mode=source 时按导入捕获的命名空间/概念级映射做源 IRI 重建
+	//（默认空=canonical 现状行为不变；显式 canonical=锁 canonical）。
+	var srcBase string
+	var srcIRIs map[string]string
+	if o, oerr := s.Store.GetOntology(id); oerr == nil && o.ExportIRIMode == "source" {
+		if o.BaseNamespace != "" {
+			srcBase = o.BaseNamespace
+		}
+		if cb, _, cerr := s.Store.GetArtifact(id, "concept-iris"); cerr == nil && cb != "" {
+			m := map[string]string{}
+			if json.Unmarshal([]byte(cb), &m) == nil && len(m) > 0 {
+				srcIRIs = m
+			}
+		}
+	}
+	ttl, triples, err := importer.ExportTTLCountSource(id, &sp, srcBase, srcIRIs, bridges...)
 	if err != nil {
 		return "", 0, err
 	}

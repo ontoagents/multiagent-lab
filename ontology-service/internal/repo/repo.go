@@ -37,8 +37,14 @@ type Ontology struct {
 	// REQ-541/M348：发布快照元信息（仅 PublishRelease 返回值填充；列表/详情查询路径不填充零开销）
 	Release *ReleaseInfo `json:"release,omitempty"`
 	// OntologyIRI REQ-648/M456（126 号 §3②）：owl:Ontology 声明主体捕获（导入时文本级提取；
-	// 空=未捕获/存量不参与匹配）——批量导入依赖自动绑定的匹配键（imports IRI ∩ 声明 IRI → 仓内绑定）。
+	// 本地构建默认 urn:o:{id}:〔env ONTOLOGY_IRI_BASE 可换前缀〕，126 号 §3① 动线 D）——
+	// 批量导入依赖自动绑定的匹配键（imports IRI ∩ 声明 IRI → 仓内绑定）。
 	OntologyIRI string `json:"ontology_iri,omitempty"`
+	// BaseNamespace/ExportIRIMode REQ-649/M457（126 号 §3① 身份层）：导入捕获的概念命名空间
+	// （类 IRI 主导前缀——源 IRI 重建拼接基）与 per-本体导出 IRI 灰度开关（'' =现状 canonical
+	// 行为不变；'source'=源 IRI 重建优先；'canonical'=显式锁 canonical）——存量零迁移。
+	BaseNamespace string `json:"base_namespace,omitempty"`
+	ExportIRIMode string `json:"export_iri_mode,omitempty"`
 	// 统计（仅 spec_json 计算，仅列表/详情返回时填充）
 	NConcepts  int `json:"n_concepts,omitempty"`
 	NRelations int `json:"n_relations,omitempty"`
@@ -159,7 +165,7 @@ func (s *Store) DB() *sql.DB { return s.db }
 // ---- 元数据 CRUD ----
 
 func (s *Store) ListOntologies() ([]Ontology, error) {
-	rows, err := s.db.Query(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,'') FROM ontology ORDER BY updated_at DESC, id`)
+	rows, err := s.db.Query(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,''),IFNULL(base_namespace,''),IFNULL(export_iri_mode,'') FROM ontology ORDER BY updated_at DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +173,7 @@ func (s *Store) ListOntologies() ([]Ontology, error) {
 	out := []Ontology{}
 	for rows.Next() {
 		var o Ontology
-		if err := rows.Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI, &o.BaseNamespace, &o.ExportIRIMode); err != nil {
 			return nil, err
 		}
 		if err := s.fillStats(&o); err != nil {
@@ -180,8 +186,8 @@ func (s *Store) ListOntologies() ([]Ontology, error) {
 
 func (s *Store) GetOntology(id string) (*Ontology, error) {
 	var o Ontology
-	err := s.db.QueryRow(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,'') FROM ontology WHERE id=?`, id).
-		Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI)
+	err := s.db.QueryRow(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,''),IFNULL(base_namespace,''),IFNULL(export_iri_mode,'') FROM ontology WHERE id=?`, id).
+		Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI, &o.BaseNamespace, &o.ExportIRIMode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -243,7 +249,43 @@ func (s *Store) CreateOntology(id, name, description string) (*Ontology, error) 
 	if err != nil {
 		return nil, err
 	}
+	// REQ-649/M457（126 号 §3① 动线 D）：本地构建默认声明 IRI——urn:o:{id}: 兼容现状
+	//（env ONTOLOGY_IRI_BASE 可换自有前缀）；导入捕获的声明 IRI 由调用方 SetOntologyIRI 覆盖。
+	if err := s.SetOntologyIRI(id, DefaultOntologyIRI(id)); err != nil {
+		return nil, err
+	}
 	return s.GetOntology(id)
+}
+
+// DefaultOntologyIRI 本地构建默认声明 IRI（REQ-649）：ONTOLOGY_IRI_BASE 前缀（可自有域名）
+// 缺省 urn:o:{id}:（与现行 canonical 命名空间同形，兼容现状）。
+func DefaultOntologyIRI(id string) string {
+	if base := os.Getenv("ONTOLOGY_IRI_BASE"); base != "" {
+		return strings.TrimRight(base, "/#") + "/" + id
+	}
+	return "urn:o:" + id + ":"
+}
+
+// SetOntologyBaseNamespace 捕获概念命名空间落列（REQ-649；导入建库后调用；空值跳过不覆盖）。
+func (s *Store) SetOntologyBaseNamespace(id, ns string) error {
+	ns = strings.TrimSpace(ns)
+	if ns == "" {
+		return nil
+	}
+	_, err := s.db.Exec(`UPDATE ontology SET base_namespace=? WHERE id=?`, ns, id)
+	return err
+}
+
+// SetExportIRIMode per-本体导出 IRI 灰度开关（REQ-649；空=现状 canonical、source=源 IRI 重建
+// 优先、'canonical'=显式锁 canonical；其余值 400 语义由调用方承载——这里硬校验）。
+func (s *Store) SetExportIRIMode(id, mode string) error {
+	switch mode {
+	case "", "source", "canonical":
+	default:
+		return fmt.Errorf("export_iri_mode 须为空/source/canonical，得到 %q", mode)
+	}
+	_, err := s.db.Exec(`UPDATE ontology SET export_iri_mode=? WHERE id=?`, mode, id)
+	return err
 }
 
 // SetOntologyIRI 捕获声明 IRI 落列（REQ-648；导入建库后调用；空值跳过不覆盖）。

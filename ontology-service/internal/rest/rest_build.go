@@ -470,7 +470,7 @@ func (s *Server) importBatch(w http.ResponseWriter, r *http.Request) {
 		createds = append(createds, created{id: o.ID, iri: rep.OntologyIRI})
 		items = append(items, map[string]any{
 			"file": fi.name, "ontology_id": o.ID, "name": o.Name,
-			"ontology_iri": rep.OntologyIRI, "external_imports": rep.ExternalImports,
+			"ontology_iri": rep.OntologyIRI, "base_namespace": rep.BaseNamespace, "external_imports": rep.ExternalImports,
 			"lossy": rep.Lossy, "warnings": rep.Warnings,
 		})
 	}
@@ -603,6 +603,15 @@ func (s *Server) persistImportedAsset(filename, content, name string) (*repo.Ont
 	if err := s.Store.SetOntologyIRI(id, rep.OntologyIRI); err != nil {
 		log.Printf("[import] 声明 IRI 落列跳过 %s: %v", id, err)
 	}
+	// REQ-649：概念命名空间与概念级源 IRI 映射（Go TTL 读入端捕获；sidecar 形态留空）
+	if err := s.Store.SetOntologyBaseNamespace(id, rep.BaseNamespace); err != nil {
+		log.Printf("[import] 概念命名空间落列跳过 %s: %v", id, err)
+	}
+	if len(rep.ConceptIRIs) > 0 {
+		if cb, cerr := json.Marshal(map[string]string(rep.ConceptIRIs)); cerr == nil {
+			_ = s.Store.PutArtifact(id, "concept-iris", string(cb), false)
+		}
+	}
 	// REQ-648 断点 5 修订：新建导入路径补装载侧自动登记（对齐 merge/apply——external IRI 态；
 	// 仓内绑定在批量端点第二阶段建立）
 	for _, iri := range importsOf(rep) {
@@ -616,6 +625,53 @@ func (s *Server) persistImportedAsset(filename, content, name string) (*repo.Ont
 	}
 	o, _ := s.Store.GetOntology(id)
 	return o, rep, nil
+}
+
+// setIdentity REQ-649/M457（126 号 §3①）：声明 IRI/概念命名空间/导出 IRI 开关的显式入口——
+// ontology_iri 支持改自有域名（动线 D 被引用），export_iri_mode 支持灰度（缺省字段不改动）。
+func (s *Server) setIdentity(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		OntologyIRI   *string `json:"ontology_iri"`
+		BaseNamespace *string `json:"base_namespace"`
+		ExportIRIMode *string `json:"export_iri_mode"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "请求体解析失败: " + err.Error()})
+		return
+	}
+	if _, err := s.Store.GetOntology(id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := map[string]any{}
+	if req.OntologyIRI != nil {
+		iri := strings.TrimSpace(*req.OntologyIRI)
+		if err := s.Store.SetOntologyIRI(id, iri); err != nil {
+			writeErr(w, err)
+			return
+		}
+		out["ontology_iri"] = iri
+	}
+	if req.BaseNamespace != nil {
+		ns := strings.TrimSpace(*req.BaseNamespace)
+		if err := s.Store.SetOntologyBaseNamespace(id, ns); err != nil {
+			writeErr(w, err)
+			return
+		}
+		out["base_namespace"] = ns
+	}
+	if req.ExportIRIMode != nil {
+		mode := strings.TrimSpace(*req.ExportIRIMode)
+		if err := s.Store.SetExportIRIMode(id, mode); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		out["export_iri_mode"] = mode
+	}
+	o, _ := s.Store.GetOntology(id)
+	out["ontology"] = o
+	writeJSON(w, http.StatusOK, out)
 }
 
 func extensionOf(name string) string {
