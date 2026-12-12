@@ -52,7 +52,46 @@ func (s *Server) qualityCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ontology_id 或 spec 必填其一"})
 		return
 	}
-	rep := qualitygate.Check(sp, req.Config)
+	// REQ-651/M459（126 号 §3④）：悬空引用解析链扩展——统一规则「本 spec → 绑定 → 外部 IRI 态」
+	// 后处理 dangling 类命中（绑定命中剔样零误报；外部登记态降级 info）；并按 refs 逐条
+	// AnnotateDangling 合成 dependency_reachable 正式检查项（目标本体存在/pin 快照/被引概念存在）。
+	var boundNames, externalNames map[string]bool
+	var danglingMsgs []string
+	if req.OntologyID != "" {
+		if refs, rerr := s.Store.ListExternalRefs(req.OntologyID); rerr == nil {
+			s.Store.AnnotateDangling(refs)
+			boundNames, externalNames = map[string]bool{}, map[string]bool{}
+			for _, ref := range refs {
+				if ref.RefKind != "reuse" && ref.RefKind != "import" || ref.FromConcept == repo.OntologyLevelRef {
+					continue
+				}
+				if ref.ToOntoID != "" && ref.Dangling == "" {
+					// 仅「干净」绑定（目标本体/被引概念都在）跨本体可达——悬空绑定不吞本地 dangling
+					boundNames[ref.ToConcept] = true
+				} else if ref.ToOntoID == "" {
+					externalNames[ref.ToConcept] = true
+				}
+			}
+			codeText := map[string]string{"missing_ontology": "本体已删除", "missing_concept": "概念不存在"}
+			for _, ref := range refs {
+				if ref.Dangling != "" {
+					danglingMsgs = append(danglingMsgs, fmt.Sprintf("%s:%s →%s:%s 目标%s",
+						ref.FromConcept, ref.RefKind, ref.ToOntoID, ref.ToConcept, codeText[ref.Dangling]))
+				}
+			}
+		}
+	}
+	rep := qualitygate.CheckWithRefs(sp, req.Config, boundNames, externalNames)
+	if req.Config == nil || req.Config["dependency_reachable"].Enabled {
+		if len(danglingMsgs) > 0 {
+			rep.Findings = append(rep.Findings, qualitygate.Finding{
+				CheckID: "dependency_reachable", Title: "跨本体依赖可达（目标本体/pin 快照/被引概念存在）",
+				Dimension: qualitygate.DimConsistency, Severity: qualitygate.SevWarning,
+				Count: len(danglingMsgs), Samples: danglingMsgs,
+			})
+			qualitygate.Recount(rep)
+		}
+	}
 	rep.Strict = req.Strict
 	if !req.Strict {
 		rep.Pass = true // 宽松模式（默认）：仅告警不阻断

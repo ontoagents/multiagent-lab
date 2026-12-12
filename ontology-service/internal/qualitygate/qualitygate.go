@@ -119,6 +119,9 @@ func defaultChecks() []checkDef {
 		{id: "restriction_cardinality", title: "实例断言违反基数限制（min/max/cardinality）", dimension: DimConsistency, sev: SevError, run: checkRestrictionCardinality},
 		// REQ-473/M273：函数性特性配套检查——functional/inverse_functional 关系上实例多目标断言
 		{id: "functional_relation_multiplicity", title: "函数性关系实例断言多值（functional/inverse_functional 应唯一）", dimension: DimConsistency, sev: SevWarning, run: checkFunctionalMultiplicity},
+		// REQ-651/M459（126 号 §3④）：依赖可达——正式检查项（检出在 REST 层合成：external_refs
+		// 逐条 AnnotateDangling 的 missing_ontology/missing_concept；此处注册使其可配置启停/调级）。
+		{id: "dependency_reachable", title: "跨本体依赖可达（目标本体/pin 快照/被引概念存在）", dimension: DimConsistency, sev: SevWarning, run: func(sp *pkgspec.Spec, add func(string)) {}},
 		// REQ-544/M351：决策层完备性 warning 检查（无必答槽/无拒绝路径——软提示不阻断，
 		// 硬校验在 spec.Validate：id 唯一/问题非空/source 引用存在）
 		{id: "decision_no_slots", title: "决策无必答证据槽（required_slots 空——判断依据未结构化）", dimension: DimCompleteness, sev: SevWarning, run: checkDecisionNoSlots},
@@ -278,6 +281,86 @@ func Check(sp *pkgspec.Spec, cfg Config) *Report {
 	rep.Score = scoreOf(rep.Findings)
 	rep.Pass = rep.ErrorCount == 0 // 宽松/严格统一以错误级命中判定 Pass；宽松模式调用方不阻断即可
 	return rep
+}
+
+// refDanglingCheckIDs REQ-651/M459：悬空引用类检查（统一解析规则后处理的作用面）。
+var refDanglingCheckIDs = map[string]bool{
+	"dangling_parent": true, "dangling_relation_endpoint": true, "dangling_dataprop_domain": true,
+	"dangling_axiom_ref": true, "dangling_restriction": true, "instance_type_missing": true,
+}
+
+// CheckWithRefs REQ-651/M459（126 号 §3④ 检查层）：悬空引用解析链扩展——统一规则
+// 「本 spec → external_refs 绑定 → 外部 IRI 登记态」对 dangling 类命中后处理：
+// 样本名命中绑定（to_onto_id 非空）→ 剔样（跨本体可达——零误报，strict 不再拦死合法导入）；
+// 命中外部 IRI 登记态 → 该检查项降级 info（语义悬空引用合法）。两组名皆空时与 Check 等价。
+// 注：Samples 截样（maxSamples）——Count 保留原值不按构成重算（构成以样本判定；整项全剔才移除）。
+func CheckWithRefs(sp *pkgspec.Spec, cfg Config, boundNames, externalNames map[string]bool) *Report {
+	rep := Check(sp, cfg)
+	refineFindings(rep, boundNames, externalNames)
+	return rep
+}
+
+// Recount 变更 findings（增删/降级）后重算计数/评分/Pass（REST 合成检查项后调用）。
+func Recount(rep *Report) {
+	rep.ErrorCount, rep.WarningCount, rep.InfoCount = 0, 0, 0
+	for _, f := range rep.Findings {
+		switch f.Severity {
+		case SevError:
+			rep.ErrorCount += f.Count
+		case SevWarning:
+			rep.WarningCount += f.Count
+		default:
+			rep.InfoCount += f.Count
+		}
+	}
+	rep.Score = scoreOf(rep.Findings)
+	rep.Pass = rep.ErrorCount == 0
+}
+
+func refineFindings(rep *Report, boundNames, externalNames map[string]bool) {
+	if len(boundNames) == 0 && len(externalNames) == 0 {
+		return
+	}
+	kept := rep.Findings[:0]
+	for _, f := range rep.Findings {
+		if !refDanglingCheckIDs[f.CheckID] {
+			kept = append(kept, f)
+			continue
+		}
+		samples := []string{}
+		externalHits, localHits := 0, 0
+		for _, s := range f.Samples {
+			name := externalNameOf(s)
+			switch {
+			case boundNames[name]:
+				// 绑定命中——跨本体可达：剔样
+			case externalNames[name]:
+				externalHits++
+				samples = append(samples, s)
+			default:
+				localHits++
+				samples = append(samples, s)
+			}
+		}
+		if len(samples) == 0 {
+			continue // 样本内全部跨本体可达——整个 finding 移除
+		}
+		if externalHits > 0 && localHits == 0 {
+			f.Severity = SevInfo // 全外部登记态——降级 info
+		}
+		f.Samples = samples
+		kept = append(kept, f)
+	}
+	rep.Findings = kept
+	Recount(rep)
+}
+
+// externalNameOf 样本路径提取被引用名（`…=名称` 尾段——各 dangling 检查 add 的统一形态）。
+func externalNameOf(sample string) string {
+	if i := strings.LastIndex(sample, "="); i >= 0 {
+		return sample[i+1:]
+	}
+	return sample
 }
 
 // ErrorMessages 错误级命中回喂文案（llmcreate 修复循环用；空=门禁通过）。
