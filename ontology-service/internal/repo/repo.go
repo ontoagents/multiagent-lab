@@ -36,7 +36,10 @@ type Ontology struct {
 	ReasoningCheck bool `json:"reasoning_check"`
 	// REQ-541/M348：发布快照元信息（仅 PublishRelease 返回值填充；列表/详情查询路径不填充零开销）
 	Release *ReleaseInfo `json:"release,omitempty"`
-	// 统计（从 spec_json 计算，仅列表/详情返回时填充）
+	// OntologyIRI REQ-648/M456（126 号 §3②）：owl:Ontology 声明主体捕获（导入时文本级提取；
+	// 空=未捕获/存量不参与匹配）——批量导入依赖自动绑定的匹配键（imports IRI ∩ 声明 IRI → 仓内绑定）。
+	OntologyIRI string `json:"ontology_iri,omitempty"`
+	// 统计（仅 spec_json 计算，仅列表/详情返回时填充）
 	NConcepts  int `json:"n_concepts,omitempty"`
 	NRelations int `json:"n_relations,omitempty"`
 	NInstances int `json:"n_instances,omitempty"`
@@ -156,7 +159,7 @@ func (s *Store) DB() *sql.DB { return s.db }
 // ---- 元数据 CRUD ----
 
 func (s *Store) ListOntologies() ([]Ontology, error) {
-	rows, err := s.db.Query(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0) FROM ontology ORDER BY updated_at DESC, id`)
+	rows, err := s.db.Query(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,'') FROM ontology ORDER BY updated_at DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +167,7 @@ func (s *Store) ListOntologies() ([]Ontology, error) {
 	out := []Ontology{}
 	for rows.Next() {
 		var o Ontology
-		if err := rows.Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck); err != nil {
+		if err := rows.Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI); err != nil {
 			return nil, err
 		}
 		if err := s.fillStats(&o); err != nil {
@@ -177,8 +180,8 @@ func (s *Store) ListOntologies() ([]Ontology, error) {
 
 func (s *Store) GetOntology(id string) (*Ontology, error) {
 	var o Ontology
-	err := s.db.QueryRow(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0) FROM ontology WHERE id=?`, id).
-		Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck)
+	err := s.db.QueryRow(`SELECT id,name,description,version,IFNULL(forked_from,''),created_at,updated_at,quality_strict,IFNULL(status,'draft'),IFNULL(version_name,''),IFNULL(reasoning_check,0),IFNULL(ontology_iri,'') FROM ontology WHERE id=?`, id).
+		Scan(&o.ID, &o.Name, &o.Description, &o.Version, &o.ForkedFrom, &o.CreatedAt, &o.UpdatedAt, &o.QualityStrict, &o.Status, &o.VersionName, &o.ReasoningCheck, &o.OntologyIRI)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -241,6 +244,16 @@ func (s *Store) CreateOntology(id, name, description string) (*Ontology, error) 
 		return nil, err
 	}
 	return s.GetOntology(id)
+}
+
+// SetOntologyIRI 捕获声明 IRI 落列（REQ-648；导入建库后调用；空值跳过不覆盖）。
+func (s *Store) SetOntologyIRI(id, iri string) error {
+	iri = strings.TrimSpace(iri)
+	if iri == "" {
+		return nil
+	}
+	_, err := s.db.Exec(`UPDATE ontology SET ontology_iri=? WHERE id=?`, iri, id)
+	return err
 }
 
 func (s *Store) UpdateOntology(id, name, description string) error {

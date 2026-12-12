@@ -39,6 +39,9 @@ type Report struct {
 	// ExternalImports 导入内容中探测到的 owl:imports 目标 IRI（REQ-262/M256 D-O27 装载侧
 	// 解析登记源——文本级提取零 sidecar 改动；mergeApply 时自动登记 external_refs kind=import）。
 	ExternalImports []string `json:"external_imports,omitempty"`
+	// OntologyIRI REQ-648/M456（126 号 §3②）：owl:Ontology 声明主体 IRI（文本级提取；相对
+	// 主体 `<>`/空 about 不可解析时留空）——批量导入依赖自动绑定的匹配键。
+	OntologyIRI string `json:"ontology_iri,omitempty"`
 	// Unprojected 未投影内容全量余量账本（REQ-328/B，原 REQ-318 未投影公理透传升级）：
 	// 凡未投影且非纯系统词汇三元组全部 N-Triples 入账（无上限），导入侧存 artifact axioms-raw、
 	// 导出拼接还原（77 号 §6 设计；确定性规则零 LLM）。
@@ -138,7 +141,7 @@ func Import(sidecar *Sidecar, filename, content string) (*pkgspec.Spec, *Report,
 		if err := json.Unmarshal([]byte(content), &sp); err != nil {
 			return nil, nil, fmt.Errorf("spec_json 解析失败: %w", err)
 		}
-		rep := &Report{Format: format, ExternalImports: detectExternalImports(content)} // REQ-262/M256 装载侧解析登记源
+		rep := &Report{Format: format, ExternalImports: detectExternalImports(content), OntologyIRI: detectOntologyIRI(content)} // REQ-262 装载侧登记源＋REQ-648 声明主体
 		if errs := sp.Validate(); len(errs) > 0 {
 			for _, e := range errs {
 				rep.Warnings = append(rep.Warnings, "校验问题: "+e.Error())
@@ -155,7 +158,7 @@ func Import(sidecar *Sidecar, filename, content string) (*pkgspec.Spec, *Report,
 		// REQ-378①/M174：Turtle 先走 Go 读入端（零 Python，round-trip+教学主路径）；
 		// 解析失败回落 sidecar（可选组件——复杂形态承载），双路错误如实透出
 		if res, gerr := ReadTurtleSpec(content); gerr == nil {
-			rep := &Report{Format: format, Reconciliation: &res.Recon, ExternalImports: detectExternalImports(content)}
+			rep := &Report{Format: format, Reconciliation: &res.Recon, ExternalImports: detectExternalImports(content), OntologyIRI: detectOntologyIRI(content)}
 			rep.Warnings = append(rep.Warnings, res.Warning...)
 			rep.Warnings = append(rep.Warnings, "TTL 读入端=Go 原生（REQ-378，零 Python；余量为未投影计数非精确 N-Triples 账本）")
 			return &res.Spec, rep, nil
@@ -449,7 +452,7 @@ func parseViaSidecar(sc *Sidecar, format, content string) (*pkgspec.Spec, *Repor
 	if err := json.Unmarshal(out.Bytes(), &res); err != nil {
 		return nil, nil, fmt.Errorf("sidecar 输出解析失败: %w; stdout: %.200s", err, out.String())
 	}
-	rep := &Report{Format: format, Lossy: res.Lossy, Warnings: res.Warnings, LossyNote: res.Note, ExternalImports: detectExternalImports(content)}
+	rep := &Report{Format: format, Lossy: res.Lossy, Warnings: res.Warnings, LossyNote: res.Note, ExternalImports: detectExternalImports(content), OntologyIRI: detectOntologyIRI(content)}
 	rep.Unprojected = res.Unprojected
 	rep.Reconciliation = res.Recon
 	return &res.Spec, rep, nil
@@ -531,6 +534,28 @@ func DetectExternalImports(content string) []string {
 	return detectExternalImports(content)
 }
 
+// DetectOntologyIRI REQ-648/M456：导出包装（批量导入依赖自动绑定消费——owl:Ontology 声明
+// 主体 IRI；与 detectExternalImports 同为文本级正则，误报面=注释行，可接受）。
+func DetectOntologyIRI(content string) string {
+	return detectOntologyIRI(content)
+}
+
+// detectOntologyIRI owl:Ontology 声明主体提取：Turtle `<IRI> rdf:type/a owl:Ontology` 与
+// RDF/XML `<owl:Ontology rdf:about="IRI">`；相对主体（`<>` 或空 about）不可解析留空。
+func detectOntologyIRI(content string) string {
+	for _, m := range reTTLOntoIRI.FindAllStringSubmatch(content, -1) {
+		if iri := strings.TrimSpace(m[1]); iri != "" && iri != "<>" {
+			return iri
+		}
+	}
+	for _, m := range reXMLOntoIRI.FindAllStringSubmatch(content, -1) {
+		if iri := strings.TrimSpace(m[1]); iri != "" {
+			return iri
+		}
+	}
+	return ""
+}
+
 func detectExternalImports(content string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -555,6 +580,8 @@ func detectExternalImports(content string) []string {
 }
 
 var (
+	reTTLOntoIRI = regexp.MustCompile(`<\s*([^>\s]+)\s*>\s*(?:rdf\s*:\s*type\s*|a\s+)owl\s*:\s*Ontology`)
+	reXMLOntoIRI = regexp.MustCompile(`<owl:\s*Ontology[^>]*rdf:\s*about\s*=\s*"([^"]+)"`)
 	reTTLImports = regexp.MustCompile(`owl\s*:\s*imports\s*((?:<\s*[^>\s]+\s*>\s*,?\s*)+)`)
 	reIRIToken   = regexp.MustCompile(`<\s*([^>\s]+)\s*>`)
 	reXMLImports = regexp.MustCompile(`<owl:\s*imports[^>]*rdf:\s*resource\s*=\s*"([^"]+)"`)

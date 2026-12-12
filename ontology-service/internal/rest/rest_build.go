@@ -3,6 +3,7 @@
 package rest
 
 import (
+	"archive/zip"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -298,7 +300,7 @@ func specObjectCount(sp *pkgspec.Spec) int {
 }
 
 func (s *Server) importOntology(w http.ResponseWriter, r *http.Request) {
-	bodyLimit, maxObjects := importLimits()
+	bodyLimit, _ := importLimits()
 	if bodyLimit > 0 {
 		// Content-Length 预检：超限快速拒绝（省一次无效读体；chunked 无长度由 MaxBytesReader 兜底）
 		if r.ContentLength > bodyLimit {
@@ -358,75 +360,262 @@ func (s *Server) importOntology(w http.ResponseWriter, r *http.Request) {
 	if filename == "" {
 		filename = "paste.ttl"
 	}
-	sp, rep, err := importer.Import(s.Sidecar, filename, content)
+	o, rep, err := s.persistImportedAsset(filename, content, name)
 	if err != nil {
+		var rej *importReject
+		if errors.As(err, &rej) {
+			writeJSON(w, rej.status, rej.payload)
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	// REQ-328/A 捕获率哨兵：RDF 形态投影全空且余量账本非空 → 400 拒绝（防「静默全空空壳库」——
-	// 77 号触发案例：fastq 纯 ABox 曾 0/0/0 零警告 201 建库）；人话成因+建议随行。
-	// 阈值：余量 ≥ IMPORT_CAPTURE_MIN_TRIPLES（默认 10，<=0 关闸）。<50% 捕获率 warning 由 sidecar 报告自带。
+	writeJSON(w, http.StatusCreated, map[string]any{"ontology": o, "report": rep})
+}
+
+// importBatch REQ-648/M456（126 号 §3② 动线 A）：批量导入一组相互依赖的本体文件——
+// 两阶段：①全文件建资产（version=1 保直挂收益＋声明 IRI 捕获＋imports 装载侧登记；文件名命名）
+// ②imports IRI ∩ 资产声明 IRI（本批新建∪仓内存量）自动建 to_onto_id 仓内绑定（命中=import 绑定；
+// 未命中=外部 IRI 态维持；互引环直接建边——闭包并集装载已容忍）。multipart files 多选一或 zip；
+// 响应带逐文件结果与依赖解析三分（绑定/外部/失败）——前端依赖解析结果预览数据源。
+func (s *Server) importBatch(w http.ResponseWriter, r *http.Request) {
+	bodyLimit, _ := importLimits()
+	if bodyLimit > 0 {
+		if r.ContentLength > bodyLimit {
+			importTooLarge(w, bodyLimit)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+	}
+	if err := r.ParseMultipartForm(64 << 20); err != nil {
+		var mbErr *http.MaxBytesError
+		if errors.As(err, &mbErr) && bodyLimit > 0 {
+			importTooLarge(w, bodyLimit)
+			return
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "multipart 解析失败: " + err.Error()})
+		return
+	}
+	type fileIn struct {
+		name    string
+		content string
+	}
+	var files []fileIn
+	if f, hdr, err := r.FormFile("file"); err == nil && hdr != nil {
+		// 单 zip：整包解包（目录项跳过；__MACOSX 等隐藏条目跳过）
+		defer f.Close()
+		zr, zerr := zip.NewReader(f, hdr.Size)
+		if zerr != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file 字段不是可解析的 zip 包: " + zerr.Error()})
+			return
+		}
+		for _, zf := range zr.File {
+			if zf.FileInfo().IsDir() || strings.HasPrefix(zf.Name, "__MACOSX") || strings.HasPrefix(zf.Name, ".") {
+				continue
+			}
+			rc, oerr := zf.Open()
+			if oerr != nil {
+				continue
+			}
+			bts, rerr := io.ReadAll(rc)
+			_ = rc.Close()
+			if rerr != nil || len(bts) == 0 {
+				continue
+			}
+			files = append(files, fileIn{name: filepath.ToSlash(zf.Name), content: string(bts)})
+		}
+	} else if fhs := r.MultipartForm.File["files"]; len(fhs) > 0 {
+		for _, hdr := range fhs {
+			fc, oerr := hdr.Open()
+			if oerr != nil {
+				continue
+			}
+			bts, rerr := io.ReadAll(fc)
+			_ = fc.Close()
+			if rerr != nil || len(bts) == 0 {
+				continue
+			}
+			files = append(files, fileIn{name: filepath.ToSlash(hdr.Filename), content: string(bts)})
+		}
+	} else {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "需要 multipart files（多文件）或 file（zip 包）"})
+		return
+	}
+	if len(files) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "包内无可导入文件"})
+		return
+	}
+	// 阶段①：全文件建资产（失败逐文件记录，不中断整包——部分成功如实回执）
+	type created struct {
+		id, iri string
+	}
+	createds := []created{}
+	items := []map[string]any{}
+	for _, fi := range files {
+		base := fi.name
+		if i := strings.LastIndex(base, "/"); i >= 0 {
+			base = base[i+1:]
+		}
+		o, rep, err := s.persistImportedAsset(base, fi.content, "")
+		if err != nil {
+			var rej *importReject
+			if errors.As(err, &rej) {
+				if msg, ok := rej.payload["error"].(string); ok {
+					err = errors.New(msg)
+				}
+			}
+			items = append(items, map[string]any{"file": fi.name, "error": err.Error()})
+			continue
+		}
+		createds = append(createds, created{id: o.ID, iri: rep.OntologyIRI})
+		items = append(items, map[string]any{
+			"file": fi.name, "ontology_id": o.ID, "name": o.Name,
+			"ontology_iri": rep.OntologyIRI, "external_imports": rep.ExternalImports,
+			"lossy": rep.Lossy, "warnings": rep.Warnings,
+		})
+	}
+	// 阶段②：imports IRI ∩ 资产声明 IRI（新建∪仓内存量）→ 仓内绑定；未命中=外部 IRI 态（阶段①已登记，
+	// 此处只补绑定）。互引环直接建边（闭包并集装载已容忍）；重复登记由 CreateExternalRef 幂等面承接。
+	iriIndex := map[string]string{} // 声明 IRI → 本体 id（含存量）
+	if all, err := s.Store.ListOntologies(); err == nil {
+		for _, o := range all {
+			if o.OntologyIRI != "" {
+				iriIndex[o.OntologyIRI] = o.ID
+			}
+		}
+	}
+	bindings := []map[string]any{}
+	bound := 0
+	for _, c := range createds {
+		o, err := s.Store.GetOntology(c.id)
+		if err != nil {
+			continue
+		}
+		refs, _ := s.Store.ListExternalRefs(c.id)
+		for _, ref := range refs {
+			if ref.RefKind != "import" || ref.ToOntoID != "" {
+				continue
+			}
+			iri := ref.ToConcept
+			target, ok := iriIndex[iri]
+			if !ok || target == c.id {
+				bindings = append(bindings, map[string]any{"from_id": c.id, "from_name": o.Name, "iri": iri, "resolved": false})
+				continue
+			}
+			if _, er := s.Store.CreateExternalRef(&repo.ExternalRef{
+				FromOntoID: c.id, FromConcept: repo.OntologyLevelRef, ToOntoID: target, ToConcept: iri,
+				RefKind: "import", Justification: "import_statement",
+				Note: "批量导入依赖自动绑定（REQ-648/M456：imports IRI ∩ 声明 IRI）",
+			}); er != nil {
+				log.Printf("[import-batch] 自动绑定跳过 %s→%s: %v", c.id, target, er)
+				bindings = append(bindings, map[string]any{"from_id": c.id, "iri": iri, "resolved": false})
+				continue
+			}
+			bound++
+			tname := ""
+			if to, gerr := s.Store.GetOntology(target); gerr == nil {
+				tname = to.Name
+			}
+			bindings = append(bindings, map[string]any{"from_id": c.id, "from_name": o.Name, "iri": iri,
+				"to_id": target, "to_name": tname, "resolved": true})
+		}
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"created": len(createds), "failed": len(files) - len(createds),
+		"items": items, "bindings": bindings, "bound": bound,
+	})
+}
+
+// importReject 导入拒绝（哨兵/规模闸）——单文件端点按原 400 形态透出，批量端点记为逐文件失败。
+type importReject struct {
+	status  int
+	payload map[string]any
+}
+
+func (e *importReject) Error() string {
+	if s, ok := e.payload["error"].(string); ok {
+		return s
+	}
+	return "import rejected"
+}
+
+// persistImportedAsset 单文件导入落库的共享路径（REQ-648/M456 重构收口——单文件与批量端点同源）：
+// Import → 捕获率哨兵 → 规模闸 → 建库（REQ-648 命名口径=name 覆盖 > 文件名 > sp.Name——原 sp.Name
+// 优先的断点 5 修订；同名不冲突，本体名非唯一键）→ 原文/spec_json/对账/余量工件 → version=1 →
+// 声明 IRI 捕获（SetOntologyIRI）→ owl:imports 装载侧自动登记（external IRI 态；仓内绑定由批量
+// 端点第二阶段或既有 external-refs 面负责）。
+func (s *Server) persistImportedAsset(filename, content, name string) (*repo.Ontology, *importer.Report, error) {
+	bodyLimit, maxObjects := importLimits()
+	_ = bodyLimit // 体限由端点入口 MaxBytesReader 承载（批量与单文件一致）
+	sp, rep, err := importer.Import(s.Sidecar, filename, content)
+	if err != nil {
+		return nil, nil, err
+	}
+	// REQ-328/A 捕获率哨兵（与单文件端点同形态——批量端点逐文件承载）
 	if rc := rep.Reconciliation; rc != nil && rc.Remainder >= captureMinTriples() &&
 		len(sp.Concepts) == 0 && len(sp.Relations) == 0 && len(sp.DataProperties) == 0 && len(sp.Instances) == 0 {
 		causes := rep.Warnings
 		if len(causes) == 0 {
 			causes = []string{"文件中没有可识别的本体结构声明（owl:Class/属性声明/实例标记均缺失）"}
 		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{
+		return nil, rep, &importReject{status: http.StatusBadRequest, payload: map[string]any{
 			"error":          fmt.Sprintf("导入已拒绝：文件含 %d 条语义三元组，但未识别出任何可编辑本体结构（用法推断亦无法补齐）", rc.Remainder),
 			"causes":         causes,
 			"hint":           "常见成因：①非 RDF 文件被误判为本体格式 ②全部内容为不支持的形态（如复杂限制表达式无具名结构）——可先在 Protégé 等工具为类型/个体补显式声明后重试",
 			"reconciliation": rc,
-		})
-		return
+		}}
 	}
-	// 规模校验（REQ-305）：归一化 spec 五层元素总数上限——在 CreateOntology 之前拒绝，无脏数据
 	if maxObjects > 0 && specObjectCount(sp) > maxObjects {
-		writeJSON(w, http.StatusBadRequest, map[string]string{
+		return nil, rep, &importReject{status: http.StatusBadRequest, payload: map[string]any{
 			"error": fmt.Sprintf("导入规模超过上限（%d 个对象 > %d）：请拆分成本体或先行清洗合并后导入；单机自部署可设 IMPORT_MAX_SPEC_OBJECTS=0 解除限制后重启生效", specObjectCount(sp), maxObjects),
-		})
-		return
+		}}
 	}
-	// 本体记录
 	id := "onto_" + newID()
-	if name == "" {
-		name = sp.Name
-	}
 	if name == "" {
 		name = strings.TrimSuffix(filename, extensionOf(filename))
 	}
-	if _, err := s.Store.CreateOntology(id, name, sp.Description); err != nil {
-		writeErr(w, err)
-		return
+	if name == "" {
+		name = sp.Name
 	}
-	// ①原样存档（original 不可变）②归一化 spec_json
+	if _, err := s.Store.CreateOntology(id, name, sp.Description); err != nil {
+		return nil, rep, err
+	}
 	origFormat := originalFormatOf(rep.Format)
 	if origFormat != "" {
 		_ = s.Store.PutArtifact(id, origFormat, content, false)
 	}
 	bts, _ := json.Marshal(sp)
 	if err := s.Store.PutArtifact(id, "spec_json", string(bts), true); err != nil {
-		writeErr(w, err)
-		return
+		return nil, rep, err
 	}
-	// REQ-376③/M172：「spec 外比例」一等指标数据源——导入对账块落 artifact（质量卡常驻指标
-	// 与进化诊断透出消费；remainder/triples_in=门禁/进化/编辑作用面外的诚实信号）
 	if rc := rep.Reconciliation; rc != nil {
 		if b, jerr := json.Marshal(rc); jerr == nil {
 			_ = s.Store.PutArtifact(id, "import-reconciliation", string(b), false)
 		}
 	}
-	// REQ-318/M120：未投影公理透传存档（artifact axioms-raw）——77 号 §6 设计；
-	// 导出 TTL 时拼接还原（三要素编辑无损 + 高级公理透传）；spec_json 结构零改动（LLM 契约零影响）
 	if len(rep.Unprojected) > 0 {
-		if ab, err := json.Marshal(map[string]any{"fragments": rep.Unprojected}); err == nil {
+		if ab, aerr := json.Marshal(map[string]any{"fragments": rep.Unprojected}); aerr == nil {
 			_ = s.Store.PutArtifact(id, "axioms-raw", string(ab), false)
 		}
 	}
-	// 导入即首次入库：CreateOntology 初始 version=1，此处不再 Bump（REQ-93 版本语义）
 	_ = s.Store.SaveVersion(id, 1, string(bts), origFormat, content)
+	// REQ-648：声明 IRI 捕获（批量绑定匹配键；相对主体留空）
+	if err := s.Store.SetOntologyIRI(id, rep.OntologyIRI); err != nil {
+		log.Printf("[import] 声明 IRI 落列跳过 %s: %v", id, err)
+	}
+	// REQ-648 断点 5 修订：新建导入路径补装载侧自动登记（对齐 merge/apply——external IRI 态；
+	// 仓内绑定在批量端点第二阶段建立）
+	for _, iri := range importsOf(rep) {
+		if _, er := s.Store.CreateExternalRef(&repo.ExternalRef{
+			FromOntoID: id, FromConcept: repo.OntologyLevelRef, ToConcept: iri,
+			RefKind: "import", Justification: "import_statement",
+			Note: "导入内容 owl:imports 装载侧自动登记（REQ-648/M456）",
+		}); er != nil {
+			log.Printf("[external-refs] imports 自动登记跳过 %s: %v", iri, er)
+		}
+	}
 	o, _ := s.Store.GetOntology(id)
-	writeJSON(w, http.StatusCreated, map[string]any{"ontology": o, "report": rep})
+	return o, rep, nil
 }
 
 func extensionOf(name string) string {

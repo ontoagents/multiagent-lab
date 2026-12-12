@@ -781,6 +781,32 @@ export interface ArtifactMeta {
   imported_at?: string
 }
 
+/** REQ-648/M456：批量导入回执（依赖解析三分：绑定/外部/失败） */
+export interface ImportBatchBinding {
+  from_id: string
+  from_name?: string
+  iri: string
+  to_id?: string
+  to_name?: string
+  resolved: boolean
+}
+export interface ImportBatchItem {
+  file: string
+  ontology_id?: string
+  name?: string
+  ontology_iri?: string
+  external_imports?: string[]
+  lossy?: boolean
+  warnings?: string[]
+  error?: string
+}
+export interface ImportBatchResult {
+  created: number
+  failed: number
+  items: ImportBatchItem[]
+  bindings: ImportBatchBinding[]
+  bound: number
+}
 /** 导入报告（POST /api/ontologies/import） */
 export interface ImportReport {
   format: string

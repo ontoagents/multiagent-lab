@@ -89,6 +89,7 @@ import type {
   ImpactReport,
   ClosurePreview,
   QuizItem,
+  ImportBatchResult,
 } from './types'
 
 /** 携带 HTTP 状态与校验错误的接口错误（供 UI 区分 404 / 400 validation_errors / 502 不可达） */
@@ -739,6 +740,12 @@ export const api = {
     fd.append('file', file)
     if (name) fd.append('name', name)
     return reqMultipart<{ ontology: Ontology; report: ImportReport }>('/api/ontologies/import', fd)
+  },
+  /** REQ-648/M456：批量导入（multipart files 多选或 file=zip）——两阶段建库＋imports∩声明 IRI 依赖自动绑定 */
+  importOntologyBatch: (files: File[]) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('files', f)
+    return reqMultipart<ImportBatchResult>('/api/ontologies/import-batch', fd)
   },
   /** 导入：JSON 模式 {filename, content, name?} */
   importOntologyContent: (filename: string, content: string, name?: string) =>

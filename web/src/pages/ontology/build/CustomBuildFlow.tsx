@@ -11,7 +11,7 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import { api, ApiError } from '../../../api/client'
-import type { AiDraftResult, ExtractedCQ, ImportReport, Ontology, QualityReport, Spec, ValidationError } from '../../../api/types'
+import type { AiDraftResult, ExtractedCQ, ImportBatchResult, ImportReport, Ontology, QualityReport, Spec, ValidationError } from '../../../api/types'
 import { useUI } from '../../../store/ui'
 import { ERR_COLUMNS } from '../shared'
 import SpecGraph from '../components/SpecGraph'
@@ -249,6 +249,36 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
 
   // REQ-305 导入体积预检；REQ-596 同步后端新默认（256MB）——后端为权威，env 调小时仍兜底拒绝
   const IMPORT_MAX_BYTES = 256 * 1024 * 1024
+
+  // REQ-648/M456：批量导入结果（依赖解析三分——绑定/外部/失败）预览数据源
+  const [batchResult, setBatchResult] = useState<ImportBatchResult | null>(null)
+
+  const doImportFiles = async (list: File[]) => {
+    if (list.length === 1 && !list[0].name.toLowerCase().endsWith('.zip')) {
+      doImportFile(list[0])
+      return
+    }
+    const total = list.reduce((n, f) => n + f.size, 0)
+    if (total > IMPORT_MAX_BYTES) {
+      showToast(`导入文件合计超过上限（${(total / 1024 / 1024).toFixed(0)} MB > 256 MB）：请拆分后重试`, 'err')
+      return
+    }
+    setImportBusy(true)
+    setReport(null)
+    setBatchResult(null)
+    try {
+      const r = await api.importOntologyBatch(list)
+      setBatchResult(r)
+      showToast(`批量导入完成：新建 ${r.created} 个本体（依赖绑定 ${r.bound} 条${r.failed ? `，失败 ${r.failed}` : ''}）`)
+      const okItems = r.items.filter((i) => i.ontology_id)
+      if (okItems.length === 1) onCreated(okItems[0].ontology_id!)
+      else if (okItems.length > 1) onCreated(okItems[okItems.length - 1].ontology_id!)
+    } catch (e: any) {
+      showToast(e.message, 'err')
+    } finally {
+      setImportBusy(false)
+    }
+  }
 
   const doImportFile = async (file: File) => {
     if (file.size > IMPORT_MAX_BYTES) {
@@ -632,22 +662,49 @@ function S1Source({ initialTab, onCreated, onGoKbPath, onGoOntoChat }: { initial
                 style={{ marginBottom: 12 }}
               />
               {importMode === 'file' ? (
+                <>
                 <Upload.Dragger
-                  accept=".ttl,.owl,.graphml,.csv,.json,.txt"
-                  multiple={false}
+                  accept=".ttl,.owl,.graphml,.csv,.json,.txt,.zip"
+                  multiple
                   showUploadList={false}
                   disabled={importBusy}
-                  beforeUpload={(file) => {
-                    doImportFile(file)
+                  beforeUpload={(file, list) => {
+                    // REQ-648/M456：多选/zip 走批量导入（imports∩声明 IRI 依赖自动绑定），单文件仍走原路径
+                    if (list.length > 1 || file.name.toLowerCase().endsWith('.zip')) {
+                      if (file === list[0] || list.length === 1) doImportFiles(list.length === 1 ? list : Array.from(list))
+                    } else {
+                      doImportFile(file)
+                    }
                     return false
                   }}
                 >
                   <p className="ant-upload-drag-icon">
                     <InboxOutlined />
                   </p>
-                  <p className="ant-upload-text">点击或拖拽文件到此区域导入</p>
-                  <p className="ant-upload-hint">支持 TTL / OWL / GraphML / CSV / spec_json，自动嗅探格式</p>
+                  <p className="ant-upload-text">点击或拖拽文件到此区域导入（支持多文件 / zip 整包）</p>
+                  <p className="ant-upload-hint">支持 TTL / OWL / GraphML / CSV / spec_json，自动嗅探格式；多文件按 imports 自动绑定依赖（126 号动线 A）</p>
                 </Upload.Dragger>
+                {batchResult && (
+                  <div style={{ marginTop: 10 }}>
+                    <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>
+                      依赖解析结果：新建 {batchResult.created} · 绑定 {batchResult.bound} 条 · 外部 {batchResult.bindings.filter((b) => !b.resolved).length} 条{batchResult.failed ? ` · 失败 ${batchResult.failed}` : ''}
+                    </Typography.Text>
+                    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {batchResult.bindings.map((b, i) => (
+                        <Typography.Text key={i} type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
+                          {b.from_name || b.from_id} → <code style={{ fontSize: 'var(--oa-fs-caption)' }}>{b.iri}</code>
+                          {b.resolved ? ` 已绑定「${b.to_name || b.to_id}」（仓内装载）` : '（外部 IRI 登记态——仓内未命中）'}
+                        </Typography.Text>
+                      ))}
+                      {batchResult.items.filter((i) => i.error).map((i) => (
+                        <Typography.Text key={i.file} type="danger" style={{ fontSize: 'var(--oa-fs-caption)' }}>
+                          {i.file}：{i.error}
+                        </Typography.Text>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                </>
               ) : (
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
                   <Input

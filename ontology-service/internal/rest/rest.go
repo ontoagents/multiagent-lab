@@ -84,6 +84,7 @@ func (s *Server) Mount(m *http.ServeMux) {
 	m.HandleFunc("PUT /api/ontologies/{id}/artifacts/{format}", s.putArtifactContent)
 	m.HandleFunc("GET /api/ontologies/{id}/artifacts/{format}/content", s.getArtifactContent)
 	m.HandleFunc("POST /api/ontologies/import", s.importOntology)
+	m.HandleFunc("POST /api/ontologies/import-batch", s.importBatch) // REQ-648/M456：批量导入+依赖自动绑定
 	m.HandleFunc("POST /api/ontologies/{id}/merge/preview", s.mergePreview)
 	m.HandleFunc("POST /api/ontologies/{id}/merge/apply", s.mergeApply)
 	m.HandleFunc("GET /api/ontologies/{id}/quality-config", s.qualityConfigGet)
