@@ -634,6 +634,58 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .pn-node-btns { display: inline-flex; gap: 6px; }
 .pn-empty { display: block; margin-top: 4px; font-size: var(--oa-fs-caption); }
 
+/* REQ-657-2230：过程账本指标区块（RunMetricsPanel——自轨迹抽屉抽出，单 run 指标与过程视图共用）＋
+   父任务级过程视图（TaskProcessView：节点状态图／过程线／筛选）＋任务详情右窗的视图切换头 */
+.rm-panel { border: 1px solid var(--oa-line); border-radius: var(--oa-r-md, 8px); padding: 10px; margin-bottom: 10px; font-size: var(--oa-fs-caption); }
+.rm-body { display: flex; flex-direction: column; gap: 6px; }
+.rm-title { font-weight: 600; }
+.rm-summary { margin-left: 8px; font-size: var(--oa-fs-caption); }
+.rm-label { color: var(--oa-fg-2); }
+.rm-line { color: var(--oa-fg-2); }
+.rm-note { font-size: var(--oa-fs-caption); }
+.erd-node { margin-inline-end: 6px; font-size: var(--oa-fs-caption); background: var(--oa-bg-subtle); color: var(--oa-fg-2); }
+.task-pane-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
+.tp { display: flex; flex-direction: column; gap: 8px; }
+.tp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tp-title { font-size: var(--oa-fs-body); }
+.tp-summary { font-size: var(--oa-fs-caption); }
+.tp-spacer { flex: 1; }
+.tp-note { font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
+.tp-graph-wrap { overflow: auto; border: 1px solid var(--oa-line); border-radius: var(--oa-r-md, 8px); background: var(--oa-bg-surface); }
+.tp-graph { position: relative; display: flex; align-items: flex-start; gap: 40px; padding: 12px; min-width: max-content; }
+.tp-lines { position: absolute; inset: 0; pointer-events: none; }
+.tp-line { fill: none; stroke: var(--oa-line-strong); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.tp-line.done { stroke: var(--oa-ok); stroke-dasharray: none; }
+.tp-col { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; width: 220px; flex: none; }
+.tp-col-head { padding: 2px 4px; font-size: var(--oa-fs-caption); font-weight: 600; color: var(--oa-fg-2); }
+.tp-card { position: relative; border: 1px solid var(--oa-line); border-left-width: 3px; border-radius: var(--oa-r-sm, 6px); padding: 6px 8px; background: var(--oa-bg-surface); cursor: pointer; }
+.tp-card:hover { background: var(--oa-bg-hover); }
+.tp-card.tp-selected { border-color: var(--oa-accent); box-shadow: 0 0 0 2px var(--oa-accent-soft); }
+.tp-ok { border-left-color: var(--oa-ok); }
+.tp-run { border-left-color: var(--oa-accent); }
+.tp-wait { border-left-color: var(--oa-warn); }
+.tp-block { border-left-color: var(--oa-danger); }
+.tp-off { border-left-color: var(--oa-line-strong); opacity: 0.75; }
+.tp-idle { border-left-color: var(--oa-line-strong); }
+.tp-card-row { display: flex; align-items: flex-start; gap: 6px; }
+.tp-tag { margin: 0; font-size: var(--oa-fs-caption); }
+.tp-card-title { font-size: var(--oa-fs-caption); font-weight: 600; word-break: break-word; }
+.tp-card-note { margin-top: 2px; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
+.tp-card-note.tp-warn { color: var(--oa-warn); }
+.tp-card-link { font-size: var(--oa-fs-caption); }
+.tp-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tp-filter-label { font-size: var(--oa-fs-caption); }
+.tp-node-select { min-width: 200px; }
+.tp-events { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+.tp-event { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-size: var(--oa-fs-caption); }
+.tp-event-time { flex: none; width: 62px; color: var(--oa-fg-3); }
+/* 时间与标签不折行；描述放不下时整行落到下一行占满宽度（窄窗下不逐字换行） */
+.tp-event > .tp-tag { flex: none; margin-inline-end: 0; white-space: nowrap; }
+.tp-node-tag { background: var(--oa-bg-subtle); color: var(--oa-fg-2); }
+.tp-event-text { flex: 1 1 200px; min-width: 0; word-break: break-word; }
+.tp-event-text.tp-err { color: var(--oa-danger); }
+.tp-more { align-self: flex-start; }
+
 /* 文件预览（inline，等宽） */
 .proj-preview {
   margin: 0; flex: 1; min-height: 0; overflow: auto;

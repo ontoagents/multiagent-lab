@@ -374,6 +374,10 @@ export interface RunEventDTO {
   created_at: string
   /** REQ-224/M52：事件契约版本（后端本就返回；REQ-555 导出文件同形状零变换） */
   schema_version?: number
+  /** REQ-657-2230：合并事件（父任务全家的过程线）里的所属任务与节点；普通会话事件没有 */
+  task_id?: string
+  node_id?: string
+  node_title?: string
 }
 
 // ---- M6 知识库（02 文档 §5.1/§6.9/§8） ----
@@ -919,6 +923,93 @@ export interface TaskUpstreamRef {
   title: string
   state: string
   task_id?: string
+}
+
+/** 过程视图的阶段行（REQ-657-2230） */
+export interface ProcessStage {
+  stage_no: number
+  name: string
+  gate: string
+}
+
+/** 过程视图节点表的一行（REQ-657-2230）：计划节点＋任务行状态＋负责人＋起止时间（取自任务状态记录）＋运行情况。
+ *  编排器（父任务自身的会话）的 id 固定为 __parent */
+export interface ProcessNode {
+  id: string
+  stage_no: number
+  index: number
+  title: string
+  state: string
+  depends_on?: string[]
+  blocked_reason?: string
+  waiting_reason?: string
+  assignee_type?: string
+  assignee_id?: string
+  task_id?: string
+  /** 首次进入进行中（没有则取最早的状态记录） */
+  started_at?: string
+  /** 进入终态（完成／取消）的时间；未了结省略 */
+  ended_at?: string
+  /** 进行中累计时长（仍在进行中的区间计到查询时刻） */
+  active_ms: number
+  run_count?: number
+  total_tokens?: number
+  event_count?: number
+}
+
+/** 全家聚合指标（REQ-657-2230）：单 run 过程账本的字段＋运行数、首末事件跨度、逐节点耗时 */
+export interface ProcessMetrics {
+  run_id?: string
+  conversation_id?: string
+  event_count: number
+  participation?: { agent: string; total_tokens: number; tool_calls: number; duration_ms: number }[]
+  interventions: {
+    approval_requests: number
+    approval_granted: number
+    approval_denied: number
+    interrupted_by_kind?: Record<string, number>
+    steer_pushed: number
+    hook_denied: number
+    run_preempted: number
+    delegate_phases?: Record<string, number>
+    delegate_success_rate?: number
+  }
+  phases: {
+    elapsed_ms: number
+    workflow_nodes?: { name: string; duration_ms: number; open?: boolean }[]
+  }
+  run_count: number
+  span_ms: number
+  started_at?: string
+  ended_at?: string
+  node_spans?: { name: string; duration_ms: number; open?: boolean }[]
+}
+
+/** 父任务级过程视图（GET /api/tasks/{id}/process，REQ-657-2230） */
+export interface TaskProcess {
+  task_id: string
+  title: string
+  status: TaskStatus
+  waiting_kind: string
+  stages: ProcessStage[]
+  nodes: ProcessNode[]
+  /** 编排器（父任务自身的会话）——没有绑定会话时省略 */
+  orchestrator?: ProcessNode
+  /** 全家没有落库事件时省略 */
+  metrics?: ProcessMetrics
+  event_count: number
+  key_event_count: number
+  /** 父任务到整体确认或全部节点终态后才可导出 */
+  exportable: boolean
+  export_blocked_reason?: string
+}
+
+/** 合并事件一页（GET /api/tasks/{id}/process/events，REQ-657-2230） */
+export interface ProcessEventPage {
+  items: RunEventDTO[]
+  total: number
+  offset: number
+  limit: number
 }
 
 /** 沉淀出的工作流技能草稿（POST /api/tasks/{id}/distill，T8——入库走 POST /api/skills 由用户确认） */

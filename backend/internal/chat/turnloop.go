@@ -293,9 +293,11 @@ func (s *Service) flushTurnAssistant(rc *runConsumer, conv *store.Conversation, 
 	if len(rc.buf) == 0 {
 		return
 	}
-	asg := &store.Message{ConversationID: conv.ID, Role: "assistant", Content: string(rc.buf)}
-	if _, err := s.Store.InsertMessage(asg); err != nil {
+	asg := &store.Message{ConversationID: conv.ID, Role: "assistant", Content: string(rc.buf), Meta: rc.assistantMeta}
+	if m, err := s.Store.InsertMessage(asg); err != nil {
 		log.Printf("[turnloop] save turn assistant message: %v", err)
+	} else {
+		rc.lastTurnAssistantID = m.ID // 收尾以它回填 res.AssistantMessageID（调用方按 id 回读最终消息）
 	}
 	rc.buf = nil
 	rc.segmentMark = 0

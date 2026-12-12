@@ -6,6 +6,9 @@ package chat
 // artifacts text parts 回传作成员结果；失败/超时降级回喂沿 REQ-319 语义（A2A 无中断语义，
 // 无中断穿透分支——审批/ask_human 挂起只存在于平台内部成员）。委派单事件 channel=a2a
 //（内部委派 channel=internal），拓扑/泳道/委派面板据此区分内外。
+// REQ-659/M467：版本感知——按对端卡片的 supportedInterfaces 协商端点与协议版本（装配期 a2a.Negotiate，
+// 结果随 deps 的 Version／Tenant 走），每个请求显式带 A2A-Version；1.0 对端的发送缺省阻塞到终态，
+// 非流式委派两版都是「立即拿任务 id＋轮询至终态」（1.0 带 returnImmediately），弃单时取消得了远端任务。
 
 import (
 	"context"
@@ -25,10 +28,15 @@ import (
 // a2aMemberDeps 外部成员工具构建参数。
 type a2aMemberDeps struct {
 	Name     string // 工具名（=连接器实例名；冲突时装配层改名）
-	Endpoint string // A2A JSON-RPC 端点（config.url）
+	Endpoint string // A2A JSON-RPC 端点（按对端卡片协商；协商不出接口时＝config.url）
 	Headers  map[string]string
 	CardJSON string  // 注册握手落库的 agent card 原文（工具描述合成源）
 	PollSec  float64 // tasks/get 轮询间隔（config.poll_interval_seconds，缺省 2s）
+	// Version／Tenant REQ-659/M467：按对端卡片的 supportedInterfaces 协商出的协议版本（""＝0.3）与
+	// tenant——每个请求显式带 A2A-Version。两版都按「立即拿任务 id＋轮询至终态」委派（1.0 带
+	// returnImmediately，不用它的缺省阻塞）——弃单时才取消得了远端任务（REQ-441 语义两版一致）。
+	Version string
+	Tenant  string
 	// DecorateTask REQ-430/M226：任务装饰闭包（context_injection=auto 时前置平台项目上下文；
 	// nil=原样——委派单事件记录原始任务，装饰只影响外发内容）。
 	DecorateTask func(ctx context.Context, task string) string
@@ -165,19 +173,21 @@ func a2aDelegateRun(ctx context.Context, d a2aMemberDeps, task string, hook func
 	poll := time.Duration(d.PollSec * float64(time.Second))
 	// REQ-441/M237：ctx 超时/打断时 best-effort 取消远端任务（治弃单后远端白跑至自身超时——
 	// 协议有 tasks/cancel 且平台 server 面已实现，client 面此前从未调用）
+	cli := a2a.NewClient(a2a.Negotiated{Endpoint: d.Endpoint, Version: d.Version, Tenant: d.Tenant}, d.Headers)
 	var remoteID string
 	defer func() {
 		if ctx.Err() != nil && remoteID != "" {
 			cctx, cc := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cc()
-			_ = a2a.CancelTask(cctx, d.Endpoint, d.Headers, remoteID)
+			_ = cli.CancelTask(cctx, remoteID)
 		}
 	}()
 	var rt *a2a.RemoteTask
 	var err error
+	streamed := false // 本轮结果取自流式订阅（1.0 的流只回帧、不回整份任务）
 	if d.Streaming {
 		lastArt := 0
-		rt, err = a2a.SendStream(ctx, d.Endpoint, d.Headers, task, func(u *a2a.RemoteTask) {
+		rt, err = cli.SendStream(ctx, task, func(u *a2a.RemoteTask) {
 			if hook == nil || u == nil {
 				return
 			}
@@ -191,15 +201,23 @@ func a2aDelegateRun(ctx context.Context, d a2aMemberDeps, task string, hook func
 		})
 		if err != nil {
 			// 回落 send+轮询（对端实际不支持流式/中途断流——能力声明与实现的差异如实回落）
-			rt, err = a2a.Send(ctx, d.Endpoint, d.Headers, task)
+			rt, err = cli.SendImmediate(ctx, task)
 			if err != nil {
 				return "", err
 			}
+		} else {
+			streamed = true
 		}
 	} else {
-		rt, err = a2a.Send(ctx, d.Endpoint, d.Headers, task)
+		rt, err = cli.SendImmediate(ctx, task)
 		if err != nil {
 			return "", err
+		}
+	}
+	// REQ-659/M467：1.0 的流式帧不带 history——过程转译源另取一次任务快照补齐（取不到不影响结果）
+	if streamed && d.Version == a2a.Version10 && hook != nil && rt != nil && rt.ID != "" {
+		if full, gerr := cli.TasksGet(ctx, rt.ID); gerr == nil && full != nil {
+			rt.History = full.History
 		}
 	}
 	// REQ-432②：input-required 交互通道——外部成员人工介入请求不再按失败降级，结构化透传
@@ -224,7 +242,7 @@ func a2aDelegateRun(ctx context.Context, d a2aMemberDeps, task string, hook func
 			return "", err
 		}
 		remoteID = rt.ID
-		rt, err = a2a.AwaitTerminal(ctx, d.Endpoint, d.Headers, rt.ID, poll)
+		rt, err = cli.AwaitTerminal(ctx, rt.ID, poll)
 		if err != nil {
 			return "", err
 		}

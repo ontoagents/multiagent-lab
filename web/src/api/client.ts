@@ -20,6 +20,8 @@ import type {
   TaskStageGroup,
   PlanNodeView,
   TaskTimelineItem,
+  TaskProcess,
+  ProcessEventPage,
   StagePlan,
   SkillDraft,
   AiDraftResult,
@@ -220,6 +222,22 @@ export const taskPlanNodeResolve = (id: string, node: string, action: 'skip' | '
 /** 沉淀为工作流技能草稿（T8：只产草稿——入库走 createSkill 由用户确认） */
 export const taskDistill = (id: string) =>
   req<SkillDraft>(`/api/tasks/${encodeURIComponent(id)}/distill`, { method: 'POST', body: '{}' })
+
+/** REQ-657-2230/M465-2230 父任务级过程视图：聚合视图（节点表＋指标＋导出闸）。 */
+export const taskProcess = (id: string) => req<TaskProcess>(`/api/tasks/${encodeURIComponent(id)}/process`)
+/** 合并事件：默认只取关键类型；all=全量；types=逗号分隔的类型前缀；node=节点 id（__parent=编排器）。 */
+export const taskProcessEvents = (id: string, q: { node?: string; types?: string; all?: boolean; offset?: number; limit?: number }) => {
+  const qs = new URLSearchParams()
+  if (q.node) qs.set('node', q.node)
+  if (q.types) qs.set('types', q.types)
+  if (q.all) qs.set('all', '1')
+  if (q.offset) qs.set('offset', String(q.offset))
+  if (q.limit) qs.set('limit', String(q.limit))
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return req<ProcessEventPage>(`/api/tasks/${encodeURIComponent(id)}/process/events${suffix}`)
+}
+/** 全家回放文件（浏览器附件下载；未了结时后端回 409 人话——按钮可点，提示由页面给出） */
+export const taskProcessExportUrl = (id: string) => `/api/tasks/${encodeURIComponent(id)}/process/export`
 
 /** 任务打回（意见落评论并发起新运行——SSE；前端经 startTask 语义之外的专用端点发起新一轮）。
  *  reject 返回 SSE 流，走 streamRun 同款通道。 */
@@ -1109,6 +1127,9 @@ export const api = {
   taskPlanReject,
   taskPlanNodeResolve,
   taskDistill,
+  taskProcess,
+  taskProcessEvents,
+  taskProcessExportUrl,
   startTask: (taskId: string, body: { input?: string; debug_level?: number; debug_persist?: boolean } = {}, onEvent: (ev: { event: string; data: any }) => void) =>
     startTask(taskId, body, onEvent),
   commentTaskStream: (taskId: string, content: string, onEvent: (ev: { event: string; data: any }) => void) =>

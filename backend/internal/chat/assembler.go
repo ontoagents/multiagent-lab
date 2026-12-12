@@ -24,6 +24,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 
+	"github.com/ontoagents/ontoagents/backend/internal/a2a"
 	"github.com/ontoagents/ontoagents/backend/internal/fsutil"
 	"github.com/ontoagents/ontoagents/backend/internal/inference"
 	"github.com/ontoagents/ontoagents/backend/internal/ontology"
@@ -763,6 +764,15 @@ func (a *Assembler) assembleA2AMemberSpecs(ctx context.Context, coord *store.Age
 		if v, ok := c.Config["poll_interval_seconds"].(float64); ok && v > 0 {
 			pollSec = v
 		}
+		// REQ-659/M467：按对端卡片的 supportedInterfaces 协商端点与协议版本（装配期不拨号，只读注册
+		// 握手落库的卡片）；没有可用卡片按 0.3＋配置端点
+		negotiated, incompatible := a2a.Negotiate(c.CardJSON, endpoint)
+		if incompatible {
+			warns = append(warns, fmt.Sprintf("A2A 连接器 %s 的卡片声明的接口本平台都不支持（只支持 JSON-RPC 绑定的 0.3／1.0），按 0.3 访问配置端点", c.Name))
+		}
+		if negotiated.Foreign {
+			warns = append(warns, fmt.Sprintf("A2A 连接器 %s 的卡片把接口指向别处（与配置端点不同源），沿用配置端点", c.Name))
+		}
 		injectAuto, _ := c.Config["context_injection"].(string)
 		streaming := false
 		if p := ExternalMemberProfile(c, nil); p != nil {
@@ -772,7 +782,8 @@ func (a *Assembler) assembleA2AMemberSpecs(ctx context.Context, coord *store.Age
 		}
 		specs = append(specs, &a2aMemberSpec{
 			Deps: a2aMemberDeps{
-				Name: name, Endpoint: endpoint, Headers: a.mcpHeaders(c),
+				Name: name, Endpoint: negotiated.Endpoint, Version: negotiated.Version, Tenant: negotiated.Tenant,
+				Headers:  a.mcpHeaders(c),
 				CardJSON: c.CardJSON, PollSec: pollSec, Streaming: streaming,
 				DecorateTask: extContextDecorator(sc, injectAuto), // REQ-430/M226：上下文注入装饰
 			},

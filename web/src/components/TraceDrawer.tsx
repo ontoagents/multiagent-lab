@@ -7,6 +7,7 @@ import type { RunEvaluationDTO, RunEventDTO } from '../api/types'
 import { describeEvent, levelGated, TRACE_GROUPS } from '../lib/eventRegistry'
 import DelegatesPanel from './DelegatesPanel'
 import EventReplayDrawer from './EventReplayDrawer'
+import RunMetricsPanel from './RunMetricsPanel'
 import { DRAWER_SIZES, drawerSizeProps } from '../lib/layout'
 
 /**
@@ -79,6 +80,9 @@ export default function TraceDrawer({
   // REQ-555/M362：离线回放数据源（导入回放文件——纯本地渲染零 API 请求；不写本地库）
   const [offlineEvents, setOfflineEvents] = useState<RunEventDTO[] | null>(null)
   const [offlineTitle, setOfflineTitle] = useState<string>('')
+  // REQ-657-2230：导入的是父任务过程导出文件（source.scope=task_process）时按「合并」口径回放——
+  // 那是多次运行的事件流，助手文本在 message.segment 里（不带流式增量）
+  const [offlineMerged, setOfflineMerged] = useState(false)
   // REQ-557/M364 过程账本：单 run 指标（参与度/介入/阶段——后端派生聚合，前端不复算）
   const [metricsOpen, setMetricsOpen] = useState(false)
   const [metrics, setMetrics] = useState<any>(null)
@@ -129,6 +133,7 @@ export default function TraceDrawer({
       const fid = env.fidelity ?? {}
       const t = `离线回放 · ${env.source?.title ?? '（无标题）'} · ${env.events.length} 事件`
       setOfflineTitle(t)
+      setOfflineMerged(env.source?.scope === 'task_process')
       setOfflineEvents(env.events as RunEventDTO[])
       setReplayRun('__none__')
       showToast(`${t}${fid.message_delta === false ? '（未记录调试细节）' : ''}`)
@@ -233,50 +238,16 @@ export default function TraceDrawer({
       }
     >
       {/* REQ-336：原「显示设置/运行治理」两区退役（与头部过程面板/会话设置重合），轨迹页只呈现轨迹 */}
+      {/* REQ-557/M364：过程账本指标（参与度/介入/阶段——后端派生，前端不复算）；REQ-657-2230 起区块是
+          RunMetricsPanel 组件——父任务级过程视图复用 */}
       {metricsOpen && (
-        <div style={{ border: '1px solid var(--oa-line)', borderRadius: 6, padding: 10, marginBottom: 10, fontSize: 'var(--oa-fs-caption)' }}>
-          {metricsErr ? (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{metricsErr}</Typography.Text>
-          ) : !metrics ? (
-            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>指标加载中…</Typography.Text>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div>
-                <span style={{ fontWeight: 600 }}>过程指标</span>
-                <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', marginLeft: 8 }}>
-                  run {String(metrics.run_id ?? '').slice(0, 12)}… · {metrics.event_count} 事件 · 总耗时 {metrics.phases?.elapsed_ms ?? 0}ms
-                </Typography.Text>
-              </div>
-              {(metrics.participation ?? []).length > 0 && (
-                <div>
-                  <div style={{ color: 'var(--oa-fg-2)' }}>参与度（token 归因 · 工具调用 · 在位时长）</div>
-                  {(metrics.participation ?? []).map((p: any) => (
-                    <div key={p.agent} style={{ color: 'var(--oa-fg-2)' }}>
-                      {p.agent}：{p.total_tokens} tok · {p.tool_calls} 次工具 · {p.duration_ms}ms
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div>
-                <div style={{ color: 'var(--oa-fg-2)' }}>介入频次</div>
-                <div style={{ color: 'var(--oa-fg-2)' }}>
-                  审批 {metrics.interventions?.approval_requests ?? 0}（批准 {metrics.interventions?.approval_granted ?? 0}/拒绝 {metrics.interventions?.approval_denied ?? 0}）· 插话 {metrics.interventions?.steer_pushed ?? 0} · 守卫拦截 {metrics.interventions?.hook_denied ?? 0} · 抢占 {metrics.interventions?.run_preempted ?? 0}
-                  {metrics.interventions?.interrupted_by_kind && Object.keys(metrics.interventions.interrupted_by_kind).length > 0 && (
-                    <> · 挂起 {Object.entries(metrics.interventions.interrupted_by_kind).map(([k, v]) => `${k}×${v}`).join('、')}</>
-                  )}
-                </div>
-              </div>
-              {(metrics.phases?.workflow_nodes ?? []).length > 0 && (
-                <div>
-                  <div style={{ color: 'var(--oa-fg-2)' }}>工作流节点耗时</div>
-                  {(metrics.phases?.workflow_nodes ?? []).map((n: any, i: number) => (
-                    <div key={i} style={{ color: 'var(--oa-fg-2)' }}>{n.name}：{n.duration_ms}ms{n.open ? '（未闭合）' : ''}</div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <RunMetricsPanel
+          error={metricsErr}
+          loading={!metrics && !metricsErr}
+          metrics={metrics}
+          summary={metrics ? `run ${String(metrics.run_id ?? '').slice(0, 12)}… · ${metrics.event_count} 事件 · 总耗时 ${metrics.phases?.elapsed_ms ?? 0}ms` : undefined}
+          testid="trace-metrics"
+        />
       )}
 
       {/* REQ-208/M42 余项：后台委派面板（可继续子 Agent——插话/打断/冷恢复人工动作面） */}
@@ -368,6 +339,7 @@ export default function TraceDrawer({
           level={debugLevel}
           runId={offlineEvents ? undefined : replayRun === '__none__' ? undefined : replayRun}
           offlineEvents={offlineEvents ?? undefined}
+          merged={!!offlineEvents && offlineMerged}
           open
           onClose={() => { setReplayRun(null); setOfflineEvents(null) }}
         />

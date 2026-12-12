@@ -37,7 +37,7 @@ func TestA2ATaskPersistenceAndRestartReadback(t *testing.T) {
 	// 新 Service 实例（模拟重启）：tasks/get 回读
 	svc2 := New(st)
 	rec := httptest.NewRecorder()
-	svc2.handleTasksGet(rec, rpcRequest{ID: 1, Params: json.RawMessage(`{"id":"t-1"}`)})
+	svc2.handleTasksGet(rec, rpcRequest{ID: 1, Params: json.RawMessage(`{"id":"t-1"}`)}, Version03)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"working"`) {
 		t.Fatalf("重启后应回读 DB: %d %s", rec.Code, rec.Body.String())
 	}

@@ -218,6 +218,77 @@ func TestTurnLoopInterruptResume(t *testing.T) {
 	}
 }
 
+// TestTurnLoopFinalizeCarriesAssistantMessageID 轮界落库后的收尾：res.AssistantMessageID 必须指向最后一条
+// 已落库的助手消息——A2A 执行器／后台委派／引用归因都按它回读最终消息（此前轮循环自己落库后这里留空：
+// 真实二进制上 A2A 任务 completed 却没有产物）；对比窗格 meta 随轮界落库带上。
+func TestTurnLoopFinalizeCarriesAssistantMessageID(t *testing.T) {
+	reg := tool.NewRegistry()
+	if err := tool.RegisterBuiltin(reg); err != nil {
+		t.Fatal(err)
+	}
+	composed, err := reg.Compose(context.Background(), []string{"current_time"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name       string
+		m          model.BaseChatModel
+		tools      []einotool.BaseTool
+		wantAnswer string
+	}{
+		{"单轮直答", tlFinalModel{answer: "直答完成"}, nil, "直答完成"},
+		{"两轮（工具后作答）", tlEchoAfterToolModel{}, composed.Tools, "工具结果："}, // 取末轮那条
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := tlService(t)
+			conv, ag := tlConv(t, s)
+			rt := &BuildResult{Agent: tlAgent(t, c.m, c.tools...), AgentName: "tl-root"}
+			runCtx := context.Background()
+			emit := func(*Event) {}
+			rc := newRunConsumer(s, runCtx, conv, "tlr_msgid", rt, emit, time.Now(), false, nil)
+			rc.assistantMeta = `{"pane":1}`
+			if _, err := s.Store.InsertMessage(&store.Message{ConversationID: conv.ID, Role: "user", Content: "问题"}); err != nil {
+				t.Fatal(err)
+			}
+			exit := s.runTurnLoop(runCtx, rc, conv, ag, rt, "tlr_msgid", checkPointIDOf("tlr_msgid"),
+				[]*schema.Message{schema.UserMessage("问题")}, nil, &obsHandler{}, true)
+			if exit != nil && exit.ExitReason != nil {
+				t.Fatalf("期望干净退出，实得 %v", exit.ExitReason)
+			}
+			if rc.interrupted || rc.runErr != "" || len(rc.buf) != 0 {
+				t.Fatalf("轮界应已落库并清空 buf: interrupted=%v err=%q buf=%q", rc.interrupted, rc.runErr, rc.buf)
+			}
+			res := &RunResult{}
+			s.runFinalize(runCtx, rc, conv, ag, "tlr_msgid", time.Now(), emit, res, finalizeOpts{})
+			if res.AssistantMessageID == "" {
+				t.Fatal("收尾结果应带最终助手消息 id（A2A 执行器／后台委派按它回读最终消息）")
+			}
+			msgs, _ := s.Store.ListMessages(conv.ID)
+			var assistants int
+			var hit *store.Message
+			for i := range msgs {
+				if msgs[i].Role != "assistant" {
+					continue
+				}
+				assistants++
+				if msgs[i].Meta != `{"pane":1}` {
+					t.Fatalf("轮界落库的助手消息应带对比窗格 meta: %q", msgs[i].Meta)
+				}
+				if msgs[i].ID == res.AssistantMessageID {
+					hit = msgs[i]
+				}
+			}
+			if hit == nil {
+				t.Fatalf("id 应指向本会话已落库的助手消息: %q（共 %d 条）", res.AssistantMessageID, assistants)
+			}
+			if !strings.HasPrefix(hit.Content, c.wantAnswer) {
+				t.Fatalf("最终消息正文不符: %q", hit.Content)
+			}
+		})
+	}
+}
+
 // ---- 桩模型与工具 ----
 
 // tlFinalModel 直答桩：首轮即返回最终答案。

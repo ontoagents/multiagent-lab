@@ -17,7 +17,31 @@ import (
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 )
 
-func newA2AFixture(t *testing.T) (*Service, *store.Store, *[]string) {
+// callLog 执行器调用记录（后台 goroutine 写、测试 goroutine 读——加锁）。
+type callLog struct {
+	mu sync.Mutex
+	v  []string
+}
+
+func (c *callLog) add(s string) {
+	c.mu.Lock()
+	c.v = append(c.v, s)
+	c.mu.Unlock()
+}
+
+func (c *callLog) Len() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.v)
+}
+
+func (c *callLog) Strings() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.v...)
+}
+
+func newA2AFixture(t *testing.T) (*Service, *store.Store, *callLog) {
 	t.Helper()
 	st, err := store.Open(t.TempDir() + "/t.db")
 	if err != nil {
@@ -30,12 +54,12 @@ func newA2AFixture(t *testing.T) (*Service, *store.Store, *[]string) {
 	}
 	svc := New(st)
 	svc.BaseURL = "http://ext.example:8080"
-	calls := &[]string{}
+	calls := &callLog{}
 	var mu sync.Mutex
 	var release chan struct{}
 	svc.RunFunc = func(ctx context.Context, conv *store.Conversation, agent *store.Agent, runID, input string) (string, error) {
 		mu.Lock()
-		*calls = append(*calls, input)
+		calls.add(input)
 		ch := release
 		mu.Unlock()
 		if ch != nil {
@@ -78,11 +102,19 @@ func TestAgentCardShape(t *testing.T) {
 		t.Fatal("测试智能体未创建")
 	}
 	card := svc.AgentCard(testAgent)
-	if card["name"] != "A2A 测试智能体" || card["protocolVersion"] != "1.0" {
+	if card["name"] != "A2A 测试智能体" {
 		t.Fatalf("卡片基础字段不符: %v", card)
 	}
-	if card["url"] != "http://ext.example:8080/api/a2a/agents/"+testAgent.ID {
-		t.Fatalf("url 应为 JSON-RPC 端点: %v", card["url"])
+	// REQ-659-ae9c：supportedInterfaces 有序广告两个版本（1.0 优先），同一 JSON-RPC 端点
+	endpoint := "http://ext.example:8080/api/a2a/agents/" + testAgent.ID
+	ifaces, _ := card["supportedInterfaces"].([]map[string]any)
+	if len(ifaces) != 2 || ifaces[0]["protocolVersion"] != Version10 || ifaces[1]["protocolVersion"] != Version03 ||
+		ifaces[0]["protocolBinding"] != "JSONRPC" || ifaces[0]["url"] != endpoint || ifaces[1]["url"] != endpoint {
+		t.Fatalf("supportedInterfaces 不符: %v", ifaces)
+	}
+	// 0.3 的旧字段保留给只认旧卡片形态的客户端——取值如实（0.3，不再自声明 1.0）
+	if card["url"] != endpoint || card["preferredTransport"] != "JSONRPC" || card["protocolVersion"] != Version03 {
+		t.Fatalf("0.3 旧字段不符: %v", card)
 	}
 	caps := card["capabilities"].(map[string]any)
 	if caps["streaming"] != true {
@@ -148,8 +180,8 @@ func TestMessageSendTaskLifecycle(t *testing.T) {
 		}},
 	})
 	time.Sleep(200 * time.Millisecond)
-	if len(*calls) != 2 {
-		t.Fatalf("应两次调用执行器: %v", *calls)
+	if calls.Len() != 2 {
+		t.Fatalf("应两次调用执行器: %v", calls.Strings())
 	}
 
 	// ④ 会话存在（contextId=平台会话 id，审计可溯）

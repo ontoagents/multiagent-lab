@@ -23,6 +23,7 @@ export default function EventReplayDrawer({
   open,
   onClose,
   offlineEvents,
+  merged = false,
 }: {
   conversationId: string
   title: string
@@ -35,6 +36,8 @@ export default function EventReplayDrawer({
    * 断网可回放；在线路径零改动）。文件为只读快照：审批/Resume 决议动作不提供（只对活运行有效）。
    */
   offlineEvents?: RunEventDTO[]
+  /** REQ-657-2230：合并事件（父任务全家的过程线）——条目标注所属节点，助手文本按运行分段显示 */
+  merged?: boolean
   open: boolean
   onClose: () => void
 } & Pick<DrawerProps, 'open' | 'onClose'>) {
@@ -94,21 +97,31 @@ export default function EventReplayDrawer({
   }, [playing, cursor, gated.length, speed, step])
 
   const visible = useMemo(() => gated.slice(0, cursor), [gated, cursor])
-  // 助手消息累积（message.delta 拼接，模拟打字机重放）
-  const assistantText = useMemo(
-    () =>
-      visible
-        .filter((e) => e.type === 'message.delta')
-        .map((e) => {
-          try {
-            return (JSON.parse(e.data ?? '')?.delta as string) ?? ''
-          } catch {
-            return ''
-          }
-        })
-        .join(''),
-    [visible],
-  )
+  // 助手消息累积（message.delta 拼接，模拟打字机重放）。合并事件里多个运行交错——只显示最近一个
+  // run.started 之后的文本，并认 message.segment（关键事件默认不带流式增量）
+  const assistantText = useMemo(() => {
+    let from = 0
+    if (merged) {
+      for (let i = visible.length - 1; i >= 0; i--) {
+        if (visible[i].type === 'run.started') {
+          from = i
+          break
+        }
+      }
+    }
+    return visible
+      .slice(from)
+      .filter((e) => e.type === 'message.delta' || (merged && e.type === 'message.segment'))
+      .map((e) => {
+        try {
+          const d = JSON.parse(e.data ?? '')
+          return (merged && e.type === 'message.segment' ? d?.text : d?.delta) ?? ''
+        } catch {
+          return ''
+        }
+      })
+      .join('')
+  }, [visible, merged])
   const percent = gated.length ? Math.round((cursor / gated.length) * 100) : 0
 
   return (
@@ -193,6 +206,10 @@ export default function EventReplayDrawer({
                   <Tag style={{ marginInlineEnd: 6, fontSize: 'var(--oa-fs-caption)' }} color={d.err ? 'red' : d.warn ? 'orange' : 'default'}>
                     {e.type}
                   </Tag>
+                  {/* REQ-657-2230：合并事件标注所属节点（编排器的运行标「编排」） */}
+                  {e.node_title && (
+                    <Tag className="erd-node">{e.node_title}</Tag>
+                  )}
                   {d.text}
                 </li>
               )

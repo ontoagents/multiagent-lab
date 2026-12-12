@@ -9,6 +9,7 @@ import LoadErrorAlert from '../../components/LoadErrorAlert'
 //（发现端点+agent card 只读预览+capabilities 如实标注）/A2A 任务列表（a2a_task 可视——
 // 外部经协议进来的任务界面可见）。诚实边界：不做协议报文级调试器（showRaw 面承载）、
 // agent card 只读预览不做在线编辑。
+// REQ-659/M467：卡片按 supportedInterfaces 显示协议版本与端点；每个请求带 A2A-Version 头协商版本。
 
 const STATE_COLOR: Record<string, string> = {
   working: 'processing', submitted: 'default', completed: 'success',
@@ -19,6 +20,29 @@ function copyText(t: string, ok = '已复制') {
   navigator.clipboard.writeText(t).then(() => undefined).catch(() => undefined)
   // 消息提示交由调用侧（本面用静态文案，避免 message 依赖注入）
   void ok
+}
+
+// REQ-659/M467：卡片接口（1.0 的 supportedInterfaces）；旧卡片只有 url／preferredTransport／protocolVersion
+interface CardInterface {
+  url?: string
+  protocolBinding?: string
+  protocolVersion?: string
+}
+
+function cardInterfaces(card: Record<string, unknown> | undefined): CardInterface[] {
+  const list = card?.supportedInterfaces
+  return Array.isArray(list) ? (list as CardInterface[]) : []
+}
+
+// 协议端点：旧字段 url 优先，只认 1.0 形态的卡片取首个接口地址
+function cardEndpoint(card: Record<string, unknown> | undefined): string {
+  return String(card?.url ?? cardInterfaces(card)[0]?.url ?? '')
+}
+
+// 协议版本标签：接口声明的版本去重拼接（如「1.0 · 0.3」），旧卡片取 protocolVersion
+function cardVersions(card: Record<string, unknown> | undefined): string {
+  const versions = [...new Set(cardInterfaces(card).map((it) => it.protocolVersion).filter(Boolean))]
+  return versions.length ? versions.join(' · ') : String(card?.protocolVersion ?? '0.3')
 }
 
 export function ProtocolPane() {
@@ -107,12 +131,13 @@ export function ProtocolPane() {
         type="info"
         showIcon
         style={{ marginBottom: 10 }}
-        message="A2A 服务面：平台智能体经 A2A 标准化对外（发现 → 委派 → 任务轮询）"
+        message="A2A 服务面：平台智能体经 A2A 标准化对外（发现 → 委派／流式 → 任务查询与取消）"
         description={
           <span>
             发现端点 <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{location.origin}/api/a2a/agents</Typography.Text>；
             每智能体一卡一端点（<Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{location.origin}/api/a2a/agents/{'{id}'}</Typography.Text>）；
-            协议子集如实标注 capabilities（message/send + tasks/get 轮询；message/stream 与 push 不做）。
+            每个请求带 A2A-Version 头协商协议版本（空＝0.3；卡片 supportedInterfaces 按序列出可用版本）；
+            协议子集如实标注 capabilities（发送／流式／查询／取消；ListTasks、订阅与 push 不做）。
           </span>
         }
       />
@@ -135,8 +160,8 @@ export function ProtocolPane() {
               <span><Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{v}</Typography.Text>{c.is_builtin && <Tag style={{ marginInlineStart: 6 }}>内置</Tag>}</span>
             ),
           },
-          { title: '协议端点', key: 'url', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{String(c.card?.url ?? '')}</Typography.Text> },
-          { title: 'transport', key: 'tp', width: 110, render: (_, c) => <Tag style={{ margin: 0 }}>{String(c.card?.preferredTransport ?? 'JSONRPC')}</Tag> },
+          { title: '协议端点', key: 'url', render: (_, c) => <Typography.Text code style={{ fontSize: 'var(--oa-fs-caption)' }}>{cardEndpoint(c.card)}</Typography.Text> },
+          { title: '协议版本', key: 'ver', width: 120, render: (_, c) => <Tag style={{ margin: 0 }}>{cardVersions(c.card)}</Tag> },
           {
             title: 'capabilities', key: 'cap', width: 200, render: (_, c) => {
               const cap = (c.card?.capabilities ?? {}) as Record<string, unknown>

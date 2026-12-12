@@ -55,10 +55,10 @@ func ExternalMemberProfile(c *store.Connector, reg *inference.Registry) map[stri
 		}
 		var card a2a.AgentCard
 		if json.Unmarshal([]byte(c.CardJSON), &card) == nil {
-			if card.ProtocolVersion != "" {
-				p["protocol"] = card.ProtocolVersion
+			if v := card.Versions(); v != "" {
+				p["protocol"] = v // 1.0 卡片＝supportedInterfaces 的版本；旧卡片＝protocolVersion
 			}
-			p["transport"] = cardTransport(&card)
+			p["transport"] = card.Transport()
 			p["streaming"] = card.Capabilities.Streaming
 			if card.Capabilities.Streaming {
 				p["inloop"] = "对端支持流式（当前同步 send+tasks/get 轮询至终态）"
@@ -95,10 +95,3 @@ func profileMatrixSummary(caps inference.Capabilities) string {
 	return strings.Join(parts, "/")
 }
 
-// cardTransport 卡片传输形态（缺省 JSONRPC；api 层同名助手口径一致）。
-func cardTransport(card *a2a.AgentCard) string {
-	if card.PreferredTransport == "" {
-		return "JSONRPC"
-	}
-	return card.PreferredTransport
-}

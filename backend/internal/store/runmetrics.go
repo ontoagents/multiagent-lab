@@ -80,17 +80,34 @@ func scanRunEventsByRun(runID string, s *Store) ([]*RunEvent, error) {
 	return out, rows.Err()
 }
 
-// RunMetrics 派生单 run 过程账本（无事件返回 nil——诚实空态）。
+// RunMetrics 派生单 run 过程账本（无事件返回 nil——诚实空态）。取数与派生分两步（REQ-657-2230）：
+// 派生是纯函数 DeriveRunMetrics，父任务级的合并事件与单 run 指标共用同一份口径。
 func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 	evs, err := scanRunEventsByRun(runID, s)
 	if err != nil {
 		return nil, err
 	}
+	return DeriveRunMetrics(runID, evs), nil
+}
+
+// DeriveRunMetrics 对一组时间正序的事件做过程账本派生（纯函数；REQ-657-2230/M465-2230）。单 run 指标与
+// 父任务级的合并事件共用：合并流里多个运行交错，成员在位区间与工作流节点按 run_id 分桶——区间只在所属
+// 运行的 run.finished 处闭合、耗时按运行取值后相加，单个运行的结果与拆分前逐项相同。runID 只作回执标识
+// （合并视图传空，此时同名工作流节点的区间合并为一条）。无事件返回 nil。
+func DeriveRunMetrics(runID string, evs []*RunEvent) *RunMetrics {
 	if len(evs) == 0 {
-		return nil, nil
+		return nil
 	}
 	m := &RunMetrics{RunID: runID, EventCount: len(evs)}
 	partByAgent := map[string]*AgentParticipation{}
+	partOf := func(name string) *AgentParticipation {
+		p := partByAgent[name]
+		if p == nil {
+			p = &AgentParticipation{Agent: name}
+			partByAgent[name] = p
+		}
+		return p
+	}
 	agentOf := func(e *RunEvent) string {
 		var d struct {
 			Agent string `json:"agent"`
@@ -100,10 +117,12 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 		}
 		return ""
 	}
-	enterAt := map[string]string{} // 成员 → enter 时间（未闭合计到末事件）
-	// 工作流节点区间
+	enterAt := map[string]map[string]string{} // 运行 → 成员 → enter 时间（未闭合计到所属运行末尾）
+	// 工作流节点区间（运行内按节点名配对）
 	nodeStart := map[string]string{}
 	nodeOpen := map[string]bool{}
+	nodeOrder := []string{}
+	elapsedByRun := map[string]int64{}
 
 	for _, e := range evs {
 		if m.ConversationID == "" {
@@ -116,7 +135,7 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 
 		switch e.Type {
 		case "run.finished":
-			m.Phases.ElapsedMS = int64(numOf("elapsed_ms"))
+			elapsedByRun[e.RunID] = int64(numOf("elapsed_ms"))
 			// usage_by_agent 参与度 token（发射点归因口径单源——前端不复算）
 			if arr, ok := d["usage_by_agent"].([]any); ok {
 				for _, it := range arr {
@@ -126,46 +145,32 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 					if name == "" {
 						continue
 					}
-					p := partByAgent[name]
-					if p == nil {
-						p = &AgentParticipation{Agent: name}
-						partByAgent[name] = p
-					}
-					p.TotalTokens += int(tok)
+					partOf(name).TotalTokens += int(tok)
 				}
 			}
-			// 未闭合成员在位计到 run 末
-			for name, at := range enterAt {
-				p := partByAgent[name]
-				if p != nil {
+			// 未闭合成员在位计到所属运行的末尾
+			for name, at := range enterAt[e.RunID] {
+				if p := partByAgent[name]; p != nil {
 					p.DurationMS += msBetween(at, e.CreatedAt)
 				}
 			}
-			enterAt = map[string]string{}
+			delete(enterAt, e.RunID)
 		case "tool.call":
 			if a := agentOf(e); a != "" {
-				p := partByAgent[a]
-				if p == nil {
-					p = &AgentParticipation{Agent: a}
-					partByAgent[a] = p
-				}
-				p.ToolCalls++
+				partOf(a).ToolCalls++
 			}
 		case "subagent.enter":
-			name := strOf("agent")
-			if name != "" {
-				enterAt[name] = e.CreatedAt
+			if name := strOf("agent"); name != "" {
+				if enterAt[e.RunID] == nil {
+					enterAt[e.RunID] = map[string]string{}
+				}
+				enterAt[e.RunID][name] = e.CreatedAt
 			}
 		case "subagent.exit":
 			name := strOf("agent")
-			if at, ok := enterAt[name]; ok {
-				p := partByAgent[name]
-				if p == nil {
-					p = &AgentParticipation{Agent: name}
-					partByAgent[name] = p
-				}
-				p.DurationMS += msBetween(at, e.CreatedAt)
-				delete(enterAt, name)
+			if at, ok := enterAt[e.RunID][name]; ok {
+				partOf(name).DurationMS += msBetween(at, e.CreatedAt)
+				delete(enterAt[e.RunID], name)
 			}
 		case "approval.request":
 			m.Interventions.ApprovalRequests++
@@ -200,8 +205,11 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 		case "workflow.node":
 			name := strOf("node")
 			ph := strOf("phase")
-			key := "started\x00" + name // started/completed 同名配对（键统一 started 前缀）
+			key := e.RunID + "\x00" + name // started/completed 同名配对
 			if ph == "started" {
+				if _, seen := nodeStart[key]; !seen {
+					nodeOrder = append(nodeOrder, key)
+				}
 				nodeStart[key] = e.CreatedAt
 				nodeOpen[key] = true
 			} else if ph == "completed" {
@@ -215,20 +223,23 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 	}
 	// 收尾：仍在位的成员区间（enter 无 exit——计到末事件）
 	last := evs[len(evs)-1]
-	for name, at := range enterAt {
-		p := partByAgent[name]
-		if p == nil {
-			p = &AgentParticipation{Agent: name}
-			partByAgent[name] = p
+	for _, spans := range enterAt {
+		for name, at := range spans {
+			partOf(name).DurationMS += msBetween(at, last.CreatedAt)
 		}
-		p.DurationMS += msBetween(at, last.CreatedAt)
 	}
 	// 未闭合工作流节点（started 无 completed——Open 如实标注）
-	for key, at := range nodeStart {
+	for _, key := range nodeOrder {
 		if nodeOpen[key] {
 			name := key[strings.IndexByte(key, 0)+1:]
-			m.Phases.WorkflowNodes = append(m.Phases.WorkflowNodes, PhaseSpan{Name: name, DurationMS: msBetween(at, last.CreatedAt), Open: true})
+			m.Phases.WorkflowNodes = append(m.Phases.WorkflowNodes, PhaseSpan{Name: name, DurationMS: msBetween(nodeStart[key], last.CreatedAt), Open: true})
 		}
+	}
+	for _, v := range elapsedByRun {
+		m.Phases.ElapsedMS += v
+	}
+	if runID == "" {
+		m.Phases.WorkflowNodes = foldPhaseSpans(m.Phases.WorkflowNodes)
 	}
 	// 委派成功率
 	if m.Interventions.DelegatePhases != nil {
@@ -238,21 +249,43 @@ func (s *Store) RunMetrics(runID string) (*RunMetrics, error) {
 			m.Interventions.DelegateSuccess = float64(done) / float64(done+fail)
 		}
 	}
-	// 参与度输出（token 降序）
+	// 参与度输出（token 降序，同 token 按成员名——输出次序确定）
 	for _, p := range partByAgent {
 		m.Participation = append(m.Participation, *p)
 	}
-	if len(m.Participation) > 1 {
-		for i := 1; i < len(m.Participation); i++ {
-			for j := i; j > 0 && m.Participation[j].TotalTokens > m.Participation[j-1].TotalTokens; j-- {
-				m.Participation[j], m.Participation[j-1] = m.Participation[j-1], m.Participation[j]
-			}
+	for i := 1; i < len(m.Participation); i++ {
+		for j := i; j > 0 && beforeParticipant(m.Participation[j], m.Participation[j-1]); j-- {
+			m.Participation[j], m.Participation[j-1] = m.Participation[j-1], m.Participation[j]
 		}
 	}
-	return m, nil
+	return m
 }
 
-// msBetween 两 RFC3339/Nano 时间戳差值毫秒（解析失败按 0——诚实不计）。
+// beforeParticipant 参与度排序键：token 多的在前，同 token 按成员名。
+func beforeParticipant(a, b AgentParticipation) bool {
+	if a.TotalTokens != b.TotalTokens {
+		return a.TotalTokens > b.TotalTokens
+	}
+	return a.Agent < b.Agent
+}
+
+// foldPhaseSpans 合并视图的区间归并：同名区间时长相加，任一未闭合即标未闭合（次序沿首次出现）。
+func foldPhaseSpans(spans []PhaseSpan) []PhaseSpan {
+	idx := map[string]int{}
+	out := make([]PhaseSpan, 0, len(spans))
+	for _, sp := range spans {
+		if i, ok := idx[sp.Name]; ok {
+			out[i].DurationMS += sp.DurationMS
+			out[i].Open = out[i].Open || sp.Open
+			continue
+		}
+		idx[sp.Name] = len(out)
+		out = append(out, sp)
+	}
+	return out
+}
+
+// msBetween 两个时间戳的差值毫秒（解析失败按 0——诚实不计）。
 func msBetween(a, b string) int64 {
 	ta, err1 := parseTimePtr(a)
 	tb, err2 := parseTimePtr(b)
@@ -337,7 +370,18 @@ func (s *Store) MemberUsageStats(rng UsageRange) ([]*MemberUsage, error) {
 	return out, nil
 }
 
-// parseTimePtr RFC3339/Nano 宽容解析（SQLite 时间戳形态）。
+// parseTimePtr 时间戳宽容解析：run_event 的 created_at 由驱动按 Go 默认形态落库（"2006-01-02 15:04:05.999999999 -0700 MST"），
+// 测试数据与外部载荷多是 RFC3339——两种都认（此前只认 RFC3339，库内时间戳解析失败被当成 0，在位时长与
+// 节点耗时恒为 0；REQ-657 随过程视图修正）。
 func parseTimePtr(v string) (time.Time, error) {
-	return time.Parse(time.RFC3339Nano, strings.TrimSpace(v))
+	v = strings.TrimSpace(v)
+	var lastErr error
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999 -0700 MST", "2006-01-02 15:04:05.999999999 -0700"} {
+		t, err := time.Parse(layout, v)
+		if err == nil {
+			return t, nil
+		}
+		lastErr = err
+	}
+	return time.Time{}, lastErr
 }

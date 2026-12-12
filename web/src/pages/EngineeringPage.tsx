@@ -23,6 +23,8 @@ import SaveToNotebookModal from '../components/SaveToNotebookModal'
 import EngineeringSidePanel, { type EngineeringPanelView } from '../components/EngineeringSidePanel'
 // REQ-654/656：计划预览卡（依赖/负责人）与阶段视图（节点状态/受阻处置）——自本页抽出
 import { PlanPreviewCard, StageStrip, assigneeOptions, NODE_STATE_LABEL } from '../components/PlanNodes'
+// REQ-657-2230：父任务级过程视图（指标＋节点状态图＋合并事件＋回放导出）——自本页抽出
+import TaskProcessView from '../components/TaskProcessView'
 
 /**
  * 工程专页（REQ-638-cf06/M446-cf06，124 号 §6——工作区模块改造为「工程任务工作台」并更名；
@@ -893,6 +895,8 @@ function TaskDetail({
   // T7 分层面：子任务按阶段分组＋子任务详情内嵌导航（复用任务详情）
   const [stageGroups, setStageGroups] = useState<TaskStageGroup[]>([])
   const [subTaskId, setSubTaskId] = useState<string | null>(null)
+  // REQ-657-2230：右窗视图切换（时间线／过程）——只对有子任务的父任务开放
+  const [pane, setPane] = useState<'timeline' | 'process'>('timeline')
   // T8 沉淀面：整体确认后可把走通的编排沉淀为工作流技能草稿（确认后入库）
   const [draft, setDraft] = useState<{ name: string; description: string; instruction: string } | null>(null)
   const [distilling, setDistilling] = useState(false)
@@ -907,6 +911,7 @@ function TaskDetail({
   useEffect(load, [taskId, dataVersion])
   // 切换任务主体时重置子详情导航
   useEffect(() => setSubTaskId(null), [taskId])
+  useEffect(() => setPane('timeline'), [taskId])
   const refresh = () => {
     load()
     onChanged()
@@ -954,6 +959,8 @@ function TaskDetail({
   }
   const t = detail
   const open = ['todo', 'in_progress', 'waiting'].includes(t.status)
+  // REQ-657-2230：顶层任务且有拆分计划或已有子任务——开放「过程」视图
+  const processable = !t.parent_id && (!!t.plan?.split || stageGroups.length > 0)
   const engName = engineerings.find((w) => w.id === t.engineering_id)?.name ?? t.engineering_id
   // T7：选中子任务→内嵌渲染子任务详情（复用任务详情，带返回父任务）
   if (subTaskId) {
@@ -1077,9 +1084,34 @@ function TaskDetail({
           </div>
         </div>
 
-        {/* 右：时间线（124 号 §4.4 四类条目：运行卡/评论/状态记录/交付卡——REQ-639） */}
+        {/* 右：时间线（124 号 §4.4 四类条目：运行卡/评论/状态记录/交付卡——REQ-639）；
+            REQ-657-2230：有子任务的父任务可切到「过程」视图（全家事件合并＋聚合指标＋回放导出） */}
         <div style={{ flex: 1, minWidth: 0, overflowY: 'auto' }} data-testid="task-timeline">
-          <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>时间线</Typography.Text>
+          <div className="task-pane-head">
+            {processable ? (
+              <span data-testid="task-pane-switch">
+                <Segmented
+                  size="small"
+                  value={pane}
+                  onChange={(v) => setPane(v as 'timeline' | 'process')}
+                  options={[{ label: '时间线', value: 'timeline' }, { label: '过程', value: 'process' }]}
+                />
+              </span>
+            ) : (
+              <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>时间线</Typography.Text>
+            )}
+          </div>
+          {pane === 'process' && processable ? (
+            <TaskProcessView
+              taskId={t.id}
+              title={t.title}
+              agents={agents}
+              projects={projects}
+              dataVersion={dataVersion}
+              onOpenTask={setSubTaskId}
+            />
+          ) : (
+            <>
           {/* T7 计划预览卡：路线图待确认（waiting·decision＋plan.split）时置于时间线顶部 */}
           {!t.parent_id && t.status === 'waiting' && t.waiting_kind === 'decision' && t.plan?.split && (
             <div style={{ marginTop: 8 }}>
@@ -1149,6 +1181,8 @@ function TaskDetail({
                 </li>
               ))}
             </ul>
+          )}
+            </>
           )}
         </div>
       </div>

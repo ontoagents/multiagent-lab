@@ -347,7 +347,11 @@ func (s *Server) probeConnector(ctx context.Context, c *store.Connector) (ok boo
 		}
 		names := skillNamesOf(hd)
 		_ = json.Unmarshal(raw, &card)
-		return true, fmt.Sprintf("握手成功：%s（%d 项技能，transport %s）", hd.Name, len(names), transportOf(hd)), names, card
+		detail := fmt.Sprintf("握手成功：%s（%d 项技能，transport %s）", hd.Name, len(names), transportOf(hd))
+		if v := hd.Versions(); v != "" {
+			detail += "，A2A " + v // REQ-659/M467：卡片声明的协议版本（1.0 卡片＝supportedInterfaces）
+		}
+		return true, detail, names, card
 	case store.ConnectorKindKubernetes:
 		ok, detail = s.testKubernetesConnector(ctx, c)
 		if ok {
@@ -434,12 +438,8 @@ func skillNamesOf(card *a2a.AgentCard) []string {
 	return names
 }
 
-func transportOf(card *a2a.AgentCard) string {
-	if card.PreferredTransport == "" {
-		return "JSONRPC"
-	}
-	return card.PreferredTransport
-}
+// transportOf 卡片传输形态（接口声明优先，其次旧字段，缺省 JSONRPC）。
+func transportOf(card *a2a.AgentCard) string { return card.Transport() }
 
 // mcpHeaders mcp 直通连接器的认证头（credentials.headers 凭据态，REQ-214 P2③；明文仅调用栈内存）。
 func (s *Server) mcpHeaders(c *store.Connector) map[string]string {

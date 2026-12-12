@@ -26,6 +26,10 @@ func (s *Server) registerTaskRoutes() {
 	m.HandleFunc("POST /api/tasks/{id}/stop", s.stopTask)
 	m.HandleFunc("POST /api/tasks/{id}/cancel", s.cancelTask)
 	m.HandleFunc("GET /api/tasks/{id}/timeline", s.taskTimeline)
+	// REQ-657-2230：父任务级过程视图与回放导出（聚合视图／合并事件／导出）
+	m.HandleFunc("GET /api/tasks/{id}/process", s.taskProcess)
+	m.HandleFunc("GET /api/tasks/{id}/process/events", s.taskProcessEvents)
+	m.HandleFunc("GET /api/tasks/{id}/process/export", s.taskProcessExport)
 	// REQ-642-c3b2 T7：分层任务（子任务按阶段分组/路线图确认与打回）
 	m.HandleFunc("GET /api/tasks/{id}/children", s.taskChildren)
 	m.HandleFunc("POST /api/tasks/{id}/plan/confirm", s.taskPlanConfirm)

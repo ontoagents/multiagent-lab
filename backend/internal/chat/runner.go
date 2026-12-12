@@ -539,6 +539,7 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 	}
 
 	rc := newRunConsumer(s, runCtx, conv, runID, rt, emit, start, debugPersist, agentRef)
+	rc.assistantMeta = opts.AssistantMeta
 	// REQ-453/M249：callbacks 统一执行观测面（model/tool 计时/错误/token 落 obs.timing，
 	// level>0 才激活——与 model.step 同门控；debugModel 维持现状评估结论见 callbacks.go 注）
 	obs := &obsHandler{level: DebugLevel(debug)}
@@ -584,6 +585,9 @@ func (s *Service) runFinalize(ctx context.Context, rc *runConsumer, conv *store.
 		} else {
 			log.Printf("[chat] save assistant message: %v", err)
 		}
+	} else if res.AssistantMessageID == "" {
+		// TurnLoop 轮界已把本轮助手产物落库（flushTurnAssistant 清空 buf）——最终消息取那一条
+		res.AssistantMessageID = rc.lastTurnAssistantID
 	}
 	finishData := func(reason string) map[string]any {
 		data := map[string]any{"reason": reason, "elapsed_ms": time.Since(start).Milliseconds()}
@@ -1095,6 +1099,12 @@ type runConsumer struct {
 	lastAgent     string
 	paused        bool // REQ-558/M365：pause 安全点挂起（终态 run.finished reason=paused）
 	maxIterHit    bool // REQ-628-3f9a/M436②：迭代上限优雅收尾标记（runFinalize 发一次无工具收尾调用；终态 reason=max_iterations）
+
+	// lastTurnAssistantID TurnLoop 轮界落库的最后一条助手消息 id（flushTurnAssistant 置位——轮循环自己落库
+	// 后 buf 清空，收尾无法再落一次）；runFinalize 以它回填 res.AssistantMessageID——A2A 执行器／后台委派／
+	// 引用归因按这个 id 回读最终消息。assistantMeta 对比窗格 meta，轮界落库同样带上。
+	lastTurnAssistantID string
+	assistantMeta       string
 }
 
 // newRunConsumer 构造事件消费者（Run 与 Resume 共用；闭包绑定自身状态）。
