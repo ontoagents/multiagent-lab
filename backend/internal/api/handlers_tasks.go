@@ -30,6 +30,8 @@ func (s *Server) registerTaskRoutes() {
 	m.HandleFunc("GET /api/tasks/{id}/children", s.taskChildren)
 	m.HandleFunc("POST /api/tasks/{id}/plan/confirm", s.taskPlanConfirm)
 	m.HandleFunc("POST /api/tasks/{id}/plan/reject", s.taskPlanReject)
+	// REQ-654-e9bf：受阻节点的人工处置（跳过／仍然启动）
+	m.HandleFunc("POST /api/tasks/{id}/plan/nodes/{node}/resolve", s.taskPlanNodeResolve)
 	// REQ-643-034b T8：沉淀为工作流技能
 	m.HandleFunc("POST /api/tasks/{id}/distill", s.taskDistill)
 }
@@ -120,14 +122,27 @@ type taskDetail struct {
 	*store.Task
 	Conversation *store.Conversation `json:"conversation"` // 绑定的执行会话（未启动= null；会话生效值即其自身字段）
 	Context      taskContext         `json:"context"`
+	// Node REQ-654-e9bf：子任务在其父计划里的节点视图（依赖与完成情况；顶层任务省略）
+	Node *store.PlanNodeView `json:"node,omitempty"`
 }
 
-// taskContext 上下文回执数据（只做呈现，不新增机制）：工程默认值、记忆作用域、任务工作目录及其生效值。
+// taskContext 上下文回执数据（只做呈现，不新增机制）：工程默认值、记忆作用域、任务工作目录及其生效值、
+// 本任务的生效上游。
 type taskContext struct {
 	Engineering      *store.Engineering `json:"engineering"`        // 任务所属工程（默认知识库/本体方案/默认智能体）
 	MemoryScope      string             `json:"memory_scope"`       // engineering=参与工程记忆读写；空=不参与
 	WorkDir          string             `json:"work_dir"`           // 任务填写的目录（空=未填）
 	WorkDirEffective string             `json:"work_dir_effective"` // 生效目录：任务目录 > 智能体目录 > 平台默认
+	// Upstream REQ-655-8c1b：本任务生效上游的落实情况（子任务运行时已完成的上游交付摘要会注入其简报）
+	Upstream []taskUpstreamRef `json:"upstream,omitempty"`
+}
+
+// taskUpstreamRef 上游节点行。
+type taskUpstreamRef struct {
+	NodeID string `json:"node_id"`
+	Title  string `json:"title"`
+	State  string `json:"state"`
+	TaskID string `json:"task_id,omitempty"`
 }
 
 func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
@@ -147,6 +162,19 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	d.Context.WorkDirEffective = s.Chat.TaskWorkRootOf(t, d.Conversation)
+	// 子任务：节点视图（依赖完成情况）与生效上游
+	if node, all, err := s.Store.TaskPlanNode(t); err == nil && node != nil {
+		d.Node = node
+		byID := map[string]*store.PlanNodeView{}
+		for i := range all {
+			byID[all[i].ID] = &all[i]
+		}
+		for _, uid := range node.Upstream {
+			if u := byID[uid]; u != nil {
+				d.Context.Upstream = append(d.Context.Upstream, taskUpstreamRef{NodeID: u.ID, Title: u.Title, State: u.State, TaskID: u.TaskID})
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, d)
 }
 
@@ -223,9 +251,18 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteTask(w http.ResponseWriter, r *http.Request) {
-	if err := s.Store.DeleteTask(r.PathValue("id")); err != nil {
+	prev, err := s.Store.GetTask(r.PathValue("id"))
+	if err != nil {
 		writeErr(w, err)
 		return
+	}
+	if err := s.Store.DeleteTask(prev.ID); err != nil {
+		writeErr(w, err)
+		return
+	}
+	// REQ-654-e9bf：删除子任务行可能让计划整体了结，或让其显式下游受阻——推进一次调度
+	if prev.ParentID != "" {
+		s.advancePlan(prev.ParentID, "child_deleted")
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"ok": "1"})
 }

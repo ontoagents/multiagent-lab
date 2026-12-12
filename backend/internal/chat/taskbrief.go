@@ -83,9 +83,12 @@ func (s *Service) TaskWorkRootOf(task *store.Task, conv *store.Conversation) str
 	return s.Assembler.TaskWorkRootOf(task, conv)
 }
 
-// taskBrief 任务简报段（透镜来源 task_brief）：标题/目标/验收标准＋交付块协议。
+// taskBrief 任务简报段（透镜来源 task_brief）：标题/目标/验收标准＋交付块协议＋上游交付。
 // 交付块由 REQ-639 解析成交付卡；「后台委派未全部完成不输出交付块」对应协调者自动回喂（REQ-640）。
-func taskBrief(t *store.Task) string {
+// 上游交付（REQ-655-8c1b/M463-8c1b，兑现 124 号 §4.8:363「子任务简报自动附上游交付物」）：子任务生效
+// 上游里已完成节点的交付摘要与产物路径——指针不是全文，全文由文件工具从工作目录按需读。团队负责人
+// 的子任务同样适用。upstream 为空（顶层任务、上游未完成）不输出该段。
+func taskBrief(t *store.Task, upstream []store.UpstreamItem) string {
 	var b strings.Builder
 	b.WriteString("\n\n# 当前任务\n")
 	b.WriteString("标题：" + strings.TrimSpace(t.Title) + "\n")
@@ -102,6 +105,29 @@ func taskBrief(t *store.Task) string {
 		b.WriteString("验收标准：\n")
 		for i, a := range acceptance {
 			fmt.Fprintf(&b, "%d. %s\n", i+1, a)
+		}
+	}
+	if len(upstream) > 0 {
+		b.WriteString("上游交付（你依赖的子任务已完成——下面是摘要与产物路径，全文用文件工具从工作目录读取）：\n")
+		for _, u := range upstream {
+			line := "- 「" + u.Title + "」："
+			if u.Summary != "" {
+				line += u.Summary
+			} else {
+				line += "（未申报交付摘要）"
+			}
+			if len(u.Artifacts) > 0 {
+				names := make([]string, 0, len(u.Artifacts))
+				for _, a := range u.Artifacts {
+					if a.Path != "" {
+						names = append(names, a.Path)
+					} else {
+						names = append(names, a.Name)
+					}
+				}
+				line += "（产物：" + strings.Join(names, "、") + "）"
+			}
+			b.WriteString(line + "\n")
 		}
 	}
 	b.WriteString("交付要求：构成对任务的交付时，在回复末尾输出交付块\n" +

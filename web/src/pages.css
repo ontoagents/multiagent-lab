@@ -599,6 +599,41 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .proj-entry-size { flex: none; font-size: 11px; color: var(--oa-fg-3); font-variant-numeric: tabular-nums; }
 .proj-entry-empty { padding: 6px; font-size: 12px; color: var(--oa-fg-3); }
 
+/* REQ-654/656：分层任务的计划面（components/PlanNodes.tsx——计划预览卡＋阶段视图），自工程页抽出；
+   内联样式归类（令牌防回流闸基线不增，125 号 §5.8） */
+.pn-card { border: 1px solid var(--oa-line); border-radius: var(--oa-r-md, 8px); padding: 8px 10px; background: var(--oa-bg-subtle); }
+.pn-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.pn-head-text { flex: 1; font-size: var(--oa-fs-caption); }
+.pn-tag { margin: 0; font-size: var(--oa-fs-caption); }
+.pn-stage { padding: 6px 0; }
+.pn-stage + .pn-stage { border-top: 1px dashed var(--oa-line); }
+.pn-stage-row { display: flex; align-items: center; gap: 4px; }
+.pn-stage-name { width: 180px; }
+.pn-stage-gate { width: 110px; }
+.pn-sub { margin-top: 4px; padding-left: 24px; }
+.pn-sub-row { display: flex; align-items: center; gap: 4px; }
+.pn-sub-title { width: 150px; }
+.pn-sub-goal { flex: 1; }
+.pn-sub-accept { width: 170px; }
+.pn-sub-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.pn-deps { flex: 1; min-width: 120px; }
+.pn-assignee { flex: 1; min-width: 140px; }
+.pn-hint { font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
+.pn-hint.warn { color: var(--oa-warn); }
+.pn-add-sub { margin-top: 2px; margin-left: 24px; font-size: var(--oa-fs-caption); }
+.pn-add-stage { margin-top: 4px; }
+.pn-strip { border-top: 1px solid var(--oa-line); padding-top: 6px; }
+.pn-stages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pn-group { margin-top: 6px; }
+.pn-group-label { font-size: var(--oa-fs-caption); }
+.pn-node { margin-top: 2px; }
+.pn-node-row { display: flex; align-items: center; gap: 6px; }
+.pn-node-link { font-size: var(--oa-fs-caption); }
+.pn-node-note { padding-left: 4px; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
+.pn-node-actions { padding-left: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pn-node-btns { display: inline-flex; gap: 6px; }
+.pn-empty { display: block; margin-top: 4px; font-size: var(--oa-fs-caption); }
+
 /* 文件预览（inline，等宽） */
 .proj-preview {
   margin: 0; flex: 1; min-height: 0; overflow: auto;

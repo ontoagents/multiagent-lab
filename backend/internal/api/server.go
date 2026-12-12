@@ -52,6 +52,11 @@ type Server struct {
 	mcpHTTP       http.Handler // REQ-131/M18：Streamable HTTP handler（mcp_serve 变更后重建）
 	// taskMu REQ-637-6740/M445-6740：任务绑定会话的「取/建/绑」串行化（同任务并发启动以先绑上者为准）
 	taskMu sync.Mutex
+	// planMu REQ-654-e9bf/M462-e9bf：调度器的父任务级互斥——多个子任务同时到终态会并发触发推进，
+	// 串行化保证不重复落实（路线图确认、编排器 subtask_create、受阻节点处置同走此锁）
+	planMu sync.Mutex
+	// planLauncher 调度器启动子任务的测试桩（nil=生产路径：建绑定会话＋脱离请求发起运行）
+	planLauncher func(*store.Task)
 }
 
 // NewServer 构造并注册全部路由。
@@ -199,16 +204,11 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	s.Delegates.StopRun = chatSvc.Stop
 	chatSvc.Assembler.Delegates = s.Delegates
 	s.Delegates.LoadOrphans()
-	// REQ-642-c3b2 T7：分层编排器落实阶段子任务后的启动回调（与 plan/confirm 端点落实第一阶段
-	// 同语义：建绑定会话＋detached 启动——第二阶段起由编排器 subtask_create 落实并经此启动）
-	chatSvc.Assembler.OnSubtasksCreated = func(created []*store.Task) {
-		for _, sub := range created {
-			if conv, err := s.ensureTaskConversation(sub); err == nil {
-				s.launchTaskRunDetached(conv.ID, taskStartInstruction)
-			} else {
-				log.Printf("[task] 子任务 %s 绑定会话失败: %v", sub.ID, err)
-			}
-		}
+	// REQ-642-c3b2 T7／REQ-654-e9bf：分层编排器把子任务写入计划后的推进回调——落实与启动统一走
+	// 调度器单入口 advancePlan（与 plan/confirm 端点同语义：按就绪集落实＋建绑定会话＋detached 启动；
+	// 编排器自己的运行进行中，本次推进不会再次唤醒它）
+	chatSvc.Assembler.OnPlanNodesAdded = func(taskID string) {
+		s.advancePlan(taskID, "subtask_create")
 	}
 	// REQ-637-6740/M445-6740：任务状态联动观察器挂核心运行路径——Run/Resume/定时续跑/A2A/后台委派
 	// 同一 chatSvc，一次登记全覆盖（非任务会话观察器自行短路）。启动对账在委派孤儿清点之后：
@@ -219,7 +219,7 @@ func NewServer(st *store.Store, box *secrets.Box, chatSvc *chat.Service, tools *
 	// REQ-640-e9c6/M448-e9c6：协调者自动回喂——父会话名下委派全部到终态时按回喂四规则校验并发起
 	// 协调者运行（仅任务绑定会话启用 D7，存量零变化）
 	s.Delegates.OnParentIdle = s.wakeTaskCoordinator
-	// REQ-642-c3b2 T7：子任务状态变化→父任务上卷＋阶段门检测（阶段完成唤醒编排器/末阶段整体确认）
+	// REQ-642-c3b2 T7／REQ-654-e9bf：子任务运行终态→调度器推进父任务（就绪集落实/整体确认/唤醒编排器）
 	s.wireTaskStageHooks(taskObs)
 	// REQ-387/M183：A2A 任务启动对账——悬挂 working 标 failed（重启中断诚实报错重新委派）
 	if n, err := st.MarkOrphanA2ATasks(); err == nil && n > 0 {

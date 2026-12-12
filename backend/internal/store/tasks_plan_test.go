@@ -142,7 +142,10 @@ func TestStageAutoGate(t *testing.T) {
 	_ = fx
 	parent, _ := st.CreateTask(&Task{EngineeringID: fx.eng.ID, Title: "自动门父任务", AssigneeID: fx.agent.ID})
 	plan := testPlan()
-	// 阶段 3 是 auto 门
+	// 阶段 3 是 auto 门（REQ-654 起落实必须对应已落库的计划——门取自计划，入参不再决定）
+	if err := st.SetTaskPlan(parent.ID, plan); err != nil {
+		t.Fatal(err)
+	}
 	created, err := st.FulfilPlanStage(parent, 3, plan.Stages[2].Subtasks, plan.Stages[2].Gate)
 	if err != nil || len(created) != 1 {
 		t.Fatalf("阶段 3 落实失真: %v", err)

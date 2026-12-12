@@ -63,10 +63,9 @@ type Assembler struct {
 	// KBRetriever REQ-430/M226：知识库检索闭包（外部成员上下文供给源之二；nil=KB 源不参与。
 	// 生产装配在 main.go 从 KBSource 适配器注入——经接口反转防包环，沿 REQ-355 R1 先例）。
 	KBRetriever func(ctx context.Context, kb *store.KnowledgeBase, query string, topK int, minScore float64) (string, error)
-	// OnSubtasksCreated REQ-642-c3b2/M450-c3b2 T7：分层编排器落实阶段子任务后的启动回调
-	// （api 接线：建绑定会话＋detached 启动——与 plan/confirm 端点落实第一阶段同语义；
-	// nil=只落任务不启动，单测/旧构造路径兼容）。
-	OnSubtasksCreated func(created []*store.Task)
+	// OnPlanNodesAdded REQ-642-c3b2/M450-c3b2 T7／REQ-654-e9bf/M462-e9bf：分层编排器把子任务写入计划后的
+	// 推进回调（api 接线：调度器按就绪集落实＋建绑定会话＋detached 启动；nil=只写计划不推进，单测兼容）。
+	OnPlanNodesAdded func(taskID string)
 }
 
 // WorkflowMeta 工作流装配元数据（REQ-205/M40：workflow_mode 兑现——节点清单与模式，
@@ -91,6 +90,9 @@ type BuildResult struct {
 	MaxIteration    int               // REQ-311 A4：根 Agent 归一后的迭代上限（run.started max_iteration_effective——生效值可感知）
 	// Workflow REQ-205/M40：工作流装配元数据（nil=非工作流；消费侧 workflow.node 事件与前端进度高亮数据源）
 	Workflow *WorkflowMeta
+	// TaskUpstream REQ-655-8c1b/M463-8c1b：本次运行注入简报的上游节点标题（run.started 事件数据
+	// task_upstream——父任务级过程视图据此显示每个节点收到了什么；非子任务为空）
+	TaskUpstream []string
 }
 
 // Runtime 兼容别名（历史调用方）。
@@ -117,6 +119,10 @@ type assembleScope struct {
 	// TaskWorkDir 任务工作目录（REQ-637；仅智能体任务会话取值）——文件工具安全根首位优先
 	// （resolveWorkRoot）；团队任务是项目会话，写项目绑定目录，任务目录对其不生效。
 	TaskWorkDir string
+	// Upstream REQ-655-8c1b/M463-8c1b：子任务生效上游里已完成节点的交付摘要（注入任务简报段；
+	// 顶层任务或上游未完成为空）。UpstreamNodes 为注入的节点标题（run.started 留痕）。
+	Upstream      []store.UpstreamItem
+	UpstreamNodes []string
 }
 
 // resolveWorkRoot REQ-202 ①：文件原语工具的安全根解析——项目会话沿用项目文件根
@@ -286,11 +292,31 @@ func (a *Assembler) Assemble(ctx context.Context, agent *store.Agent, conv *stor
 			if conv.Scope != "project" {
 				sc.TaskWorkDir = taskWorkDir(task.WorkDir)
 			}
+			// REQ-655-8c1b：子任务的上游交付摘要（显式依赖；没写依赖取上一阶段）
+			if node, all, err := a.Store.TaskPlanNode(task); err == nil && node != nil {
+				sc.Upstream = store.UpstreamDeliverables(all, node)
+				for _, u := range sc.Upstream {
+					sc.UpstreamNodes = append(sc.UpstreamNodes, u.Title)
+				}
+			}
 		}
 	}
+	var res *BuildResult
+	var err error
 	if conv == nil || conv.Scope != "project" {
-		return a.assembleSingle(ctx, sc.skillGated(agent), sc)
+		res, err = a.assembleSingle(ctx, sc.skillGated(agent), sc)
+	} else {
+		res, err = a.assembleProjectConv(ctx, sc)
 	}
+	if err != nil {
+		return nil, err
+	}
+	res.TaskUpstream = sc.UpstreamNodes
+	return res, nil
+}
+
+// assembleProjectConv 项目会话装配（@ 点名注入→项目加载→按协作模式装配）。
+func (a *Assembler) assembleProjectConv(ctx context.Context, sc assembleScope) (*BuildResult, error) {
 	sc.Mentions = MentionTargetsFromCtx(ctx) // REQ-623：@ 点名（mention 分散模式/既有模式直投增强）
 	if sc.ProjectID == "" {
 		return nil, fmt.Errorf("project conversation missing project_id")
@@ -1249,18 +1275,20 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 	// REQ-642-c3b2/M450-c3b2：分层编排器——顶层任务（parent_id 空）的绑定会话挂编排器工具族
 	// （plan_propose/subtask_create/subtask_list/deliverable_read）＋编排简报（计划进度/当前阶段/
 	// 只编排不干活纪律）。子任务会话与普通会话不挂载。
+	// REQ-654/656：简报按节点状态列进度并带可指派成员清单（装配期组装）。
 	if sc.Task != nil && sc.Task.ParentID == "" {
-		ot := orchestratorTools(OrchestratorToolDeps{Store: a.Store, TaskID: sc.Task.ID, ConvID: sc.ConversationID, OnSubtasksCreated: a.OnSubtasksCreated})
+		ot := orchestratorTools(OrchestratorToolDeps{Store: a.Store, TaskID: sc.Task.ID, ConvID: sc.ConversationID, OnPlanNodesAdded: a.OnPlanNodesAdded})
 		for _, t := range ot {
 			if ti, ierr := t.Info(ctx); ierr == nil && ti != nil && ti.Name != "" {
 				tb.SourceOf[ti.Name] = "builtin:orchestrator"
 			}
 			tb.Tools = append(tb.Tools, t)
 		}
+		roster := a.planRosterSection(sc.Task.EngineeringID)
 		if plan, _ := store.ParseStagePlan(sc.Task.Plan); plan != nil {
-			instruction += orchestratorBriefing(sc.Task, plan)
+			instruction += orchestratorBriefing(sc.Task, plan, a.planNodesOf(sc.Task), roster)
 		} else {
-			instruction += orchestratorProtocolBriefing(sc.Task)
+			instruction += orchestratorProtocolBriefing(sc.Task, roster)
 		}
 		tb.Warnings = append(tb.Warnings, "已装配分层编排器工具族（plan_propose/subtask_create/subtask_list/deliverable_read）——只编排不干活，路线图提交后收束")
 	}
@@ -1960,8 +1988,9 @@ func (a *Assembler) composeInstructionWithScope(ag *store.Agent, sc assembleScop
 	// REQ-366/M164：本体操作能力开关 on 时注入内置纪律段（source=onto_ops，三路径共用）
 	inst += ontoOpsDiscipline(ag)
 	// REQ-637-6740/M445：任务简报段＋任务工作目录说明（任务绑定会话才有；透镜来源 task_brief/task_workdir）
+	// REQ-655-8c1b：子任务简报附上游交付摘要
 	if sc.Task != nil {
-		inst += taskBrief(sc.Task)
+		inst += taskBrief(sc.Task, sc.Upstream)
 	}
 	if sc.TaskWorkDir != "" {
 		inst += "\n\n# 任务工作目录\n" +

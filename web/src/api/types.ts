@@ -806,6 +806,8 @@ export interface Engineering {
   default_kb_id: string
   default_profile_id: string
   default_agent_id: string
+  /** REQ-661-4ae7：可选「默认团队」（指向一个项目）——建任务未填工作目录时预填其绑定目录；编排器清单把它和成员置顶 */
+  default_project_id?: string
   created_at: string
   updated_at: string
   /** REQ-636-0ed0/M444-0ed0 任务计数尾列（顶层任务口径；树徽标「N 进行中 · M 等你」与侧栏等你总数数据源） */
@@ -871,6 +873,34 @@ export interface StageSubtaskSpec {
   goal: string
   acceptance: string[]
   parallel?: boolean
+  /** REQ-654-e9bf 任务依赖调度（场景方案 §5.1）：节点标识、依赖与落实回写（存量计划无这些字段，标识按缺省取） */
+  id?: string
+  depends_on?: string[]
+  task_id?: string
+  launched?: boolean
+  skipped?: boolean
+}
+
+/** 计划节点状态视图（GET /api/tasks/{id}/children 的 nodes；REQ-654-e9bf）——未落实/受阻/已跳过的节点也在 */
+export interface PlanNodeView {
+  id: string
+  stage_no: number
+  index: number
+  title: string
+  depends_on?: string[]
+  task_id?: string
+  launched?: boolean
+  /** pending=未落实；blocked=受阻（依赖已取消/被跳过）；其余沿任务行状态 todo/in_progress/waiting/done/cancelled；skipped=已跳过 */
+  state: string
+  /** 未落实节点此刻是否就绪 */
+  ready?: boolean
+  blocked_reason?: string
+  waiting_reason?: string
+  skipped?: boolean
+  deps?: { id: string; title: string; state: string; done: boolean }[]
+  /** 生效上游（显式依赖；没写依赖=上一阶段全部节点） */
+  upstream?: string[]
+  task?: Task
 }
 
 /** 子任务按阶段分组（GET /api/tasks/{id}/children，T7 阶段视图数据面） */
@@ -879,6 +909,16 @@ export interface TaskStageGroup {
   gate?: string
   name?: string
   tasks: Task[]
+  /** REQ-654-e9bf：该阶段全部计划节点（含未落实、受阻、已跳过） */
+  nodes?: PlanNodeView[]
+}
+
+/** 任务详情里子任务的生效上游行（上下文回执；REQ-655-8c1b） */
+export interface TaskUpstreamRef {
+  node_id: string
+  title: string
+  state: string
+  task_id?: string
 }
 
 /** 沉淀出的工作流技能草稿（POST /api/tasks/{id}/distill，T8——入库走 POST /api/skills 由用户确认） */
@@ -902,11 +942,15 @@ export interface TaskDeliverable {
 /** 任务详情（GET /api/tasks/{id}）：任务字段＋绑定会话＋上下文回执 */
 export interface TaskDetailResp extends Task {
   conversation: Conversation | null
+  /** REQ-654-e9bf：子任务在其父计划里的节点视图（依赖与完成情况）；顶层任务省略 */
+  node?: PlanNodeView | null
   context: {
     engineering: Engineering | null
     memory_scope: string
     work_dir: string
     work_dir_effective: string
+    /** REQ-655-8c1b：本任务生效上游的落实情况 */
+    upstream?: TaskUpstreamRef[]
   }
 }
 

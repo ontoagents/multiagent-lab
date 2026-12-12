@@ -18,6 +18,7 @@ import type {
   TaskComment,
   TaskDetailResp,
   TaskStageGroup,
+  PlanNodeView,
   TaskTimelineItem,
   StagePlan,
   SkillDraft,
@@ -202,7 +203,7 @@ export const taskTimeline = (id: string) =>
 
 /** REQ-642-c3b2/M450-c3b2 分层任务 API（124 号 §4.8）：子任务按阶段分组、路线图确认（可带修订）/打回。 */
 export const taskChildren = (id: string) =>
-  req<{ groups: TaskStageGroup[]; total: number }>(`/api/tasks/${encodeURIComponent(id)}/children`)
+  req<{ groups: TaskStageGroup[]; total: number; nodes?: PlanNodeView[] }>(`/api/tasks/${encodeURIComponent(id)}/children`)
 export const taskPlanConfirm = (id: string, plan?: StagePlan) =>
   req<{ started: number; stage_no: number }>(`/api/tasks/${encodeURIComponent(id)}/plan/confirm`, {
     method: 'POST',
@@ -210,6 +211,12 @@ export const taskPlanConfirm = (id: string, plan?: StagePlan) =>
   })
 export const taskPlanReject = (id: string, content: string) =>
   req<{ ok: string }>(`/api/tasks/${encodeURIComponent(id)}/plan/reject`, { method: 'POST', body: JSON.stringify({ content }) })
+/** 受阻节点的人工处置（REQ-654-e9bf）：skip=跳过（计为终态）；launch=仍然启动（不再等依赖） */
+export const taskPlanNodeResolve = (id: string, node: string, action: 'skip' | 'launch') =>
+  req<{ ok: string }>(`/api/tasks/${encodeURIComponent(id)}/plan/nodes/${encodeURIComponent(node)}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify({ action }),
+  })
 /** 沉淀为工作流技能草稿（T8：只产草稿——入库走 createSkill 由用户确认） */
 export const taskDistill = (id: string) =>
   req<SkillDraft>(`/api/tasks/${encodeURIComponent(id)}/distill`, { method: 'POST', body: '{}' })
@@ -1100,6 +1107,7 @@ export const api = {
   taskChildren,
   taskPlanConfirm,
   taskPlanReject,
+  taskPlanNodeResolve,
   taskDistill,
   startTask: (taskId: string, body: { input?: string; debug_level?: number; debug_persist?: boolean } = {}, onEvent: (ev: { event: string; data: any }) => void) =>
     startTask(taskId, body, onEvent),

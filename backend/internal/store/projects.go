@@ -126,7 +126,8 @@ func (s *Store) UpdateProject(p *Project) (*Project, error) {
 	return s.GetProject(p.ID)
 }
 
-// DeleteProject 删除项目（级联对话）。
+// DeleteProject 删除项目（级联对话）。REQ-661-4ae7：它若是某工程的「默认团队」，引用列无 FK 故保留——
+// 沿既有默认值口径静默回落零值，侧板如实显示「已失效」。
 func (s *Store) DeleteProject(id string) error {
 	res, err := s.DB.Exec(`DELETE FROM project WHERE id = ?`, id)
 	if err != nil {

@@ -401,6 +401,9 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 	if len(rt.Warnings) > 0 {
 		startData["warnings"] = rt.Warnings
 	}
+	if len(rt.TaskUpstream) > 0 { // REQ-655-8c1b：子任务本次运行收到的上游交付（过程留痕）
+		startData["task_upstream"] = rt.TaskUpstream
+	}
 	// REQ-117 装配快照（REQ-311 A2 口径变更：debug≥1 恒含 instruction 全文与分段——instruction
 	// 为用户自配内容非第三方注入，剥离原本防的是召回文本泄漏，该顾虑由调试档 model.step 承载不变）
 	if debug >= 1 && rt.Snapshot != nil {
@@ -1428,6 +1431,9 @@ func (s *Service) Resume(ctx context.Context, conv *store.Conversation, agent *s
 	// REQ-311 A2 口径：debug≥1 恒含 instruction 全文与分段（与 runOnce 一致）
 	if debug >= 1 && rt.Snapshot != nil {
 		startData["assembly"] = rt.Snapshot
+	}
+	if len(rt.TaskUpstream) > 0 { // REQ-655-8c1b：恢复路径同构带出上游交付留痕
+		startData["task_upstream"] = rt.TaskUpstream
 	}
 	s.emitAndRecord(runCtx, conv, runID, newEvent("run.started", runID, startData), emit)
 	// 先清挂起状态：恢复过程中若再次中断，handleInterrupted 会写入新状态

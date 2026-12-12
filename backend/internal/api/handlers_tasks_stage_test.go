@@ -1,8 +1,9 @@
 package api
 
 // REQ-642-c3b2/M450-c3b2 分层任务端点单测（124 号 §4.8）：子任务按阶段分组、路线图确认（服务端
-// 落实第一阶段＋启动＋父回进行中；可带修订计划；无计划/状态不符 409）、打回（父回进行中＋时间线
-// 评论＋编排器重出）、阶段门检测（非末阶段唤醒编排器去重＋计数、末阶段整体确认）。
+// 落实就绪节点＋启动＋父回进行中；可带修订计划；无计划/状态不符 409）、打回（父回进行中＋时间线
+// 评论＋编排器重出）。调度器本体（就绪集/并发上限/受阻/唤醒/收束）的单测见
+// handlers_tasks_plan_sched_test.go（REQ-654-e9bf）。
 // 运行发起走 detached goroutine——无模型装配失败→run.error 补记→任务回执等你·失败（断言轮询终态）。
 
 import (
@@ -66,10 +67,11 @@ func TestTaskChildrenStages(t *testing.T) {
 	raw, _ := json.Marshal(body)
 	var resp struct {
 		Groups []struct {
-			StageNo int           `json:"stage_no"`
-			Gate    string        `json:"gate"`
-			Name    string        `json:"name"`
-			Tasks   []*store.Task `json:"tasks"`
+			StageNo int                  `json:"stage_no"`
+			Gate    string               `json:"gate"`
+			Name    string               `json:"name"`
+			Tasks   []*store.Task        `json:"tasks"`
+			Nodes   []store.PlanNodeView `json:"nodes"`
 		} `json:"groups"`
 		Total int `json:"total"`
 	}
@@ -87,6 +89,10 @@ func TestTaskChildrenStages(t *testing.T) {
 	}
 	if resp.Groups[1].Gate != store.GateAuto || resp.Groups[1].Name != "验收" {
 		t.Fatalf("组 2 元数据失真: %+v", resp.Groups[1])
+	}
+	// REQ-654-e9bf：每组同时带计划节点（落实后节点指向任务行）
+	if len(resp.Groups[0].Nodes) != 1 || resp.Groups[0].Nodes[0].TaskID != resp.Groups[0].Tasks[0].ID {
+		t.Fatalf("组 1 应带指向任务行的计划节点: %+v", resp.Groups[0].Nodes)
 	}
 }
 
@@ -197,72 +203,6 @@ func TestTaskPlanReject(t *testing.T) {
 			t.Fatalf("打回应触发编排器重出（运行失败回执）: %+v", got)
 		}
 		time.Sleep(50 * time.Millisecond)
-	}
-}
-
-func TestStageGateCheck(t *testing.T) {
-	srv, _, parent, _ := stageFixture(t)
-	// 绑定父会话（阶段门唤醒目标）
-	conv, err := srv.Store.CreateConversation(&store.Conversation{Scope: "agent", AgentID: &parent.AssigneeID, Title: parent.Title})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, bound, err := srv.Store.BindTaskConversation(parent.ID, conv.ID); err != nil || !bound {
-		t.Fatalf("绑定失败: %v", err)
-	}
-	// 落实阶段 1 子任务并推进到 done（confirm 门：跑完等你→用户确认）
-	created, err := srv.Store.FulfilPlanStage(parent, 1, testStagePlan().Stages[0].Subtasks, store.GateConfirm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub := created[0]
-	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvStart}, store.ActorUser, "r1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvRunFinished, Reason: store.RunCompleted}, store.ActorSystem, "r1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := srv.Store.ApplyTaskEvent(sub.ID, store.TaskEvent{Kind: store.EvUserConfirm}, store.ActorUser, "r1"); err != nil {
-		t.Fatal(err)
-	}
-	// 非末阶段完成 → 编排器唤醒（计数 +1＋detached 运行失败→父任务回执等你·失败）
-	srv.stageGateCheck(sub)
-	if got, _ := srv.Store.GetTask(parent.ID); got.WakeCount != 1 {
-		t.Fatalf("阶段完成应唤醒编排器（计数 +1）: %d", got.WakeCount)
-	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if s, _ := srv.Store.GetTask(parent.ID); s.Status == store.TaskWaiting && s.WaitingKind == store.WaitFailed {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("阶段门唤醒应发起编排器运行: %+v", parent)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	// 末阶段完成 → 父任务 waiting·deliverable 整体确认（不经唤醒）
-	parent2, err := srv.Store.CreateTask(&store.Task{EngineeringID: parent.EngineeringID, Title: "末阶段父", AssigneeID: parent.AssigneeID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := srv.Store.SetTaskPlan(parent2.ID, testStagePlan()); err != nil {
-		t.Fatal(err)
-	}
-	created2, err := srv.Store.FulfilPlanStage(parent2, 2, testStagePlan().Stages[1].Subtasks, store.GateAuto)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub2 := created2[0]
-	if _, _, err := srv.Store.ApplyTaskEvent(sub2.ID, store.TaskEvent{Kind: store.EvStart}, store.ActorUser, "r2"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := srv.Store.ApplyTaskEvent(sub2.ID, store.TaskEvent{Kind: store.EvRunFinished, Reason: store.RunCompleted}, store.ActorSystem, "r2"); err != nil {
-		t.Fatal(err)
-	}
-	srv.stageGateCheck(sub2)
-	got2, _ := srv.Store.GetTask(parent2.ID)
-	if got2.Status != store.TaskWaiting || got2.WaitingKind != store.WaitDeliverable {
-		t.Fatalf("末阶段完成应整体确认: %s/%s", got2.Status, got2.WaitingKind)
 	}
 }
 

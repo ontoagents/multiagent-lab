@@ -309,9 +309,9 @@ func (s *Server) confirmTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	// REQ-642 T7：子任务确认→阶段门检测（全部 done→唤醒编排器/末阶段整体确认）＋父任务上卷
+	// REQ-642 T7／REQ-654-e9bf：子任务确认→调度器推进父任务（就绪的下游落实启动／整体确认／唤醒编排器）
 	if t.ParentID != "" {
-		s.stageGateCheck(t)
+		s.advancePlan(t.ParentID, "child_confirmed")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"task": t, "confirmed": true})
 }
@@ -400,6 +400,10 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, err)
 		return
+	}
+	// REQ-654-e9bf：取消子任务可能让计划整体了结，或让其显式下游受阻——推进一次调度
+	if t.ParentID != "" {
+		s.advancePlan(t.ParentID, "child_cancelled")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"task": t, "cancelled": t.Status == store.TaskCancelled})
 }

@@ -5,13 +5,12 @@ import {
   CheckOutlined,
   DeleteOutlined,
   PlayCircleOutlined,
-  PlusOutlined,
   RedoOutlined,
   StopOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
 import { StatusTag, TypeTag } from '../components/templates'
-import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Skill, StageGate, StagePlan, StageSubtaskSpec, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Skill, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -22,6 +21,8 @@ import Sidebar from '../components/Sidebar'
 import ChatWindow from '../components/ChatWindow'
 import SaveToNotebookModal from '../components/SaveToNotebookModal'
 import EngineeringSidePanel, { type EngineeringPanelView } from '../components/EngineeringSidePanel'
+// REQ-654/656：计划预览卡（依赖/负责人）与阶段视图（节点状态/受阻处置）——自本页抽出
+import { PlanPreviewCard, StageStrip, assigneeOptions, NODE_STATE_LABEL } from '../components/PlanNodes'
 
 /**
  * 工程专页（REQ-638-cf06/M446-cf06，124 号 §6——工作区模块改造为「工程任务工作台」并更名；
@@ -364,6 +365,7 @@ export default function EngineeringPage() {
             <EngineeringSidePanel
               engineering={activeEngineering}
               agents={agents}
+              projects={projects}
               open={sidePanelOpen}
               view={panelView}
               onViewChange={setPanelView}
@@ -373,7 +375,7 @@ export default function EngineeringPage() {
           )}
         </div>
 
-        {createOpen && <EngineeringModal onClose={() => setCreateOpen(false)} onCreated={onEngineeringCreated} engineerings={engineerings} />}
+        {createOpen && <EngineeringModal onClose={() => setCreateOpen(false)} onCreated={onEngineeringCreated} engineerings={engineerings} projects={projects} />}
       </Splitter.Panel>
     </Splitter>
   )
@@ -680,6 +682,8 @@ function TaskBoard({
   }
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id
+  // REQ-661：工程设了默认团队且其绑定了目录时，建任务留空工作目录即预填该目录（服务端写时复制）
+  const defaultTeamDir = projects.find((p) => p.id === eng.default_project_id)?.local_dir ?? ''
   const kwTrim = kw.trim().toLowerCase()
   const visible = tasks.filter((t) => {
     if (t.status === 'cancelled') return false // 已取消不占看板列（详情可查证）
@@ -754,17 +758,18 @@ function TaskBoard({
                   // 选中的是项目 → 负责人类型=团队（REQ-640：执行环境来自该项目，D8）
                   setAssigneeType(projects.some((p) => p.id === v) ? 'project' : 'agent')
                 }}
-                options={[
-                  ...agents.map((a) => ({ value: a.id, label: a.is_builtin ? `${a.name}（内置）` : a.name })),
-                  // REQ-640：负责人=项目（团队）——跨工程全部项目可选；执行环境来自该项目（D8）
-                  ...projects.map((p) => ({ value: p.id, label: `团队《${p.name}》` })),
-                ]}
+                // REQ-640：负责人=项目（团队）——跨工程全部项目可选；执行环境来自该项目（D8）；
+                // 候选单源 assigneeOptions（与路线图预览卡一致，REQ-656）
+                options={assigneeOptions(agents, projects)}
                 data-testid="eng-task-quick-assignee"
               />
               <Input
                 size="small"
                 style={{ flex: 1 }}
-                placeholder="工作目录（可选，绝对路径；~ 自动展开）"
+                placeholder={
+                  // REQ-661：工程设了默认团队且其绑定了目录 → 留空即预填该目录（写时复制）
+                  defaultTeamDir ? `工作目录（可选；留空取默认团队目录 ${defaultTeamDir}）` : '工作目录（可选，绝对路径；~ 自动展开）'
+                }
                 value={workDir}
                 onChange={(e) => setWorkDir(e.target.value)}
                 data-testid="eng-task-quick-workdir"
@@ -843,169 +848,6 @@ function TaskBoard({
           )
         })}
       </div>
-    </div>
-  )
-}
-
-/** 计划预览卡（REQ-642-c3b2/M450-c3b2，124 号 §5「计划预览卡（T7）」）：时间线顶部——路线图待确认
- *  （waiting·decision＋plan.split）时出现；可改阶段与门、增删阶段、改子任务；确认（服务端按计划
- *  落实第一阶段并启动，不再经模型）／打回（编排器重出）。testid=task-plan-preview。 */
-function PlanPreviewCard({
-  taskId,
-  plan,
-  onDone,
-}: {
-  taskId: string
-  plan: StagePlan
-  onDone: () => void
-}) {
-  const { showToast } = useUI()
-  const [stages, setStages] = useState<StageGate[]>(() => JSON.parse(JSON.stringify(plan.stages ?? [])))
-  const [rejectOpen, setRejectOpen] = useState(false)
-  const [rejectText, setRejectText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const patchStage = (i: number, p: Partial<StageGate>) =>
-    setStages((ss) => ss.map((s, j) => (j === i ? { ...s, ...p } : s)))
-  const patchSub = (i: number, j: number, p: Partial<StageSubtaskSpec>) =>
-    setStages((ss) => ss.map((s, x) => (x === i ? { ...s, subtasks: (s.subtasks ?? []).map((sub, y) => (y === j ? { ...sub, ...p } : sub)) } : s)))
-  const doConfirm = async () => {
-    setBusy(true)
-    try {
-      const revised: StagePlan = { ...plan, split: true, stages }
-      const r = await api.taskPlanConfirm(taskId, revised)
-      showToast(`已确认——第 ${r.stage_no} 阶段 ${r.started} 个子任务已启动`)
-      onDone()
-    } catch (e: any) {
-      showToast(e.message, 'err')
-    } finally {
-      setBusy(false)
-    }
-  }
-  const doReject = async () => {
-    const content = rejectText.trim()
-    if (!content) {
-      showToast('打回意见不能为空', 'err')
-      return
-    }
-    setRejectOpen(false)
-    try {
-      await api.taskPlanReject(taskId, content)
-      showToast('已打回——编排者将按意见重新出路线图')
-      onDone()
-    } catch (e: any) {
-      showToast(e.message, 'err')
-    }
-  }
-  return (
-    <div data-testid="task-plan-preview" style={{ border: '1px solid var(--oa-line)', borderRadius: 8, padding: '8px 10px', background: 'var(--oa-bg-subtle)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-        <Tag color="warning" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>路线图待确认</Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', flex: 1 }}>可直接修改阶段/门/子任务，确认后按此计划落实第一阶段并启动</Typography.Text>
-        <Button size="small" type="primary" loading={busy} onClick={doConfirm} data-testid="task-plan-confirm">确认路线图</Button>
-        <Button size="small" onClick={() => { setRejectText(''); setRejectOpen(true) }} data-testid="task-plan-reject">打回</Button>
-      </div>
-      {stages.map((st, i) => (
-        <div key={i} style={{ borderTop: i > 0 ? '1px dashed var(--oa-line)' : undefined, padding: '6px 0' }}>
-          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{i + 1}</Tag>
-            <Input size="small" value={st.name} onChange={(e) => patchStage(i, { name: e.target.value })} style={{ width: 180 }} placeholder={`阶段 ${i + 1} 名称`} data-testid={`task-plan-stage-name-${i + 1}`} />
-            <Select size="small" value={st.gate} onChange={(v) => patchStage(i, { gate: v })} style={{ width: 110 }} data-testid={`task-plan-gate-${i + 1}`}
-              options={[{ value: 'confirm', label: '逐个确认' }, { value: 'auto', label: '免确认' }]} />
-            <Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={stages.length <= 1}
-              onClick={() => setStages((ss) => ss.filter((_, j) => j !== i))} data-testid={`task-plan-stage-del-${i + 1}`} />
-          </div>
-          {(st.subtasks ?? []).map((sub, j) => (
-            <div key={j} style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 4, paddingLeft: 24 }}>
-              <Input size="small" value={sub.title} onChange={(e) => patchSub(i, j, { title: e.target.value })} style={{ width: 150 }} placeholder="子任务标题" />
-              <Input size="small" value={sub.goal} onChange={(e) => patchSub(i, j, { goal: e.target.value })} style={{ flex: 1 }} placeholder="目标" />
-              <Input size="small" value={(sub.acceptance ?? []).join('；')} style={{ width: 170 }}
-                onChange={(e) => patchSub(i, j, { acceptance: e.target.value.split(/[；;]/).map((x) => x.trim()).filter(Boolean) })} placeholder="验收（分号分隔）" />
-              <Button size="small" type="text" danger icon={<DeleteOutlined />}
-                onClick={() => setStages((ss) => ss.map((s, x) => (x === i ? { ...s, subtasks: (s.subtasks ?? []).filter((_, y) => y !== j) } : s)))} />
-            </div>
-          ))}
-          <Button size="small" type="text" icon={<PlusOutlined />} style={{ marginTop: 2, marginLeft: 24, fontSize: 'var(--oa-fs-caption)' }}
-            onClick={() => patchStage(i, { subtasks: [...(st.subtasks ?? []), { title: '', goal: '', acceptance: [] }] })}>
-            加子任务
-          </Button>
-        </div>
-      ))}
-      <Button size="small" type="dashed" block icon={<PlusOutlined />} style={{ marginTop: 4 }}
-        disabled={stages.length >= 8}
-        onClick={() => setStages((ss) => [...ss, { name: `阶段 ${ss.length + 1}`, gate: 'confirm', subtasks: [] }])}>
-        加阶段
-      </Button>
-      <Modal
-        title="打回路线图"
-        open={rejectOpen}
-        onCancel={() => setRejectOpen(false)}
-        onOk={doReject}
-        okText="打回"
-        cancelText="取消"
-      >
-        <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} placeholder="哪里拆得不合适？编排者会按意见重新出路线图（意见落时间线）"
-          value={rejectText} onChange={(e) => setRejectText(e.target.value)} data-testid="task-plan-reject-input" />
-      </Modal>
-    </div>
-  )
-}
-
-/** 阶段视图（REQ-642-c3b2/M450-c3b2，124 号 §5「父任务详情『阶段』区（T7）」）：路线图条（阶段名、
- *  门、落实状态）＋各阶段子任务卡（点开进子任务详情——复用任务详情）。testid=task-stages。 */
-function StageStrip({
-  plan,
-  groups,
-  currentStageNo,
-  onOpenTask,
-}: {
-  plan: StagePlan | null
-  groups: TaskStageGroup[]
-  currentStageNo: number
-  onOpenTask: (id: string) => void
-}) {
-  const stat = (n: number) => {
-    const g = groups.find((x) => x.stage_no === n)
-    if (!g || g.tasks.length === 0) return null
-    return { total: g.tasks.length, done: g.tasks.filter((t) => t.status === 'done').length }
-  }
-  return (
-    <div data-testid="task-stages" style={{ borderTop: '1px solid var(--oa-line)', paddingTop: 6 }}>
-      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>阶段</Typography.Text>
-      {plan && plan.stages.length > 0 && (
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-          {plan.stages.map((st, i) => {
-            const n = i + 1
-            const s = stat(n)
-            const label = s ? `${s.done}/${s.total}` : n < currentStageNo ? '已落实' : n === currentStageNo ? '当前' : '未落实'
-            const color = s ? (s.done === s.total ? 'success' : 'processing') : n === currentStageNo ? 'warning' : 'default'
-            return (
-              <Tooltip key={n} title={`阶段 ${n} ${st.name} · ${st.gate === 'auto' ? '免确认' : '逐个确认'} · ${label}`}>
-                <Tag color={color} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }} data-testid={`task-stage-${n}`}>
-                  {n} {st.name}·{st.gate === 'auto' ? '免确认' : '确认'} {label}
-                </Tag>
-              </Tooltip>
-            )
-          })}
-        </div>
-      )}
-      {groups.filter((g) => g.tasks.length > 0).map((g) => (
-        <div key={g.stage_no} style={{ marginTop: 6 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>
-            阶段 {g.stage_no}{g.name ? ` · ${g.name}` : ''}{g.gate === 'auto' ? ' · 免确认' : ''}
-          </Typography.Text>
-          {g.tasks.map((c) => (
-            <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-              <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }} color={c.status === 'done' ? 'success' : c.status === 'in_progress' ? 'processing' : c.status === 'waiting' ? 'warning' : 'default'}>
-                {STATUS_LABEL[c.status]}{c.status === 'waiting' && c.waiting_kind ? `·${WAITING_LABEL[c.waiting_kind]}` : ''}
-              </Tag>
-              <a style={{ fontSize: 'var(--oa-fs-caption)' }} data-testid={`task-stage-sub-${c.id}`} onClick={() => onOpenTask(c.id)}>{c.title}</a>
-            </div>
-          ))}
-        </div>
-      ))}
-      {groups.length === 0 && (!plan || plan.stages.length === 0) && (
-        <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 4 }}>尚无阶段——启动后由编排者出路线图。</Typography.Text>
-      )}
     </div>
   )
 }
@@ -1170,10 +1012,23 @@ function TaskDetail({
             {detail.context.engineering && (
               <div>默认知识库/方案：{detail.context.engineering.default_kb_id || '未设'} / {detail.context.engineering.default_profile_id || '未设'}</div>
             )}
+            {/* REQ-654/655：子任务的依赖完成情况与生效上游（已完成上游的交付摘要随运行注入简报） */}
+            {detail.node && (detail.node.deps?.length ?? 0) > 0 && (
+              <div data-testid="task-node-deps">
+                依赖：{detail.node!.deps!.map((d) => `${d.title}${d.done ? '✓' : `（${NODE_STATE_LABEL[d.state] ?? d.state}）`}`).join('、')}
+              </div>
+            )}
+            {(detail.context.upstream ?? []).length > 0 && (
+              <div data-testid="task-upstream">
+                上游：{detail.context.upstream!.map((u) => `${u.title}（${NODE_STATE_LABEL[u.state] ?? u.state}）`).join('、')}
+                {detail.context.upstream!.some((u) => u.state === 'done') ? '——已完成上游的交付摘要随运行注入简报' : ''}
+              </div>
+            )}
           </div>
           {/* T7 阶段视图：父任务（parent_id 空）在字段栏下挂路线图条＋子任务卡；动作区置底不变 */}
           {!t.parent_id && (t.plan?.split || stageGroups.length > 0) && (
-            <StageStrip plan={t.plan ?? null} groups={stageGroups} currentStageNo={t.stage_no} onOpenTask={setSubTaskId} />
+            <StageStrip plan={t.plan ?? null} groups={stageGroups} currentStageNo={t.stage_no} onOpenTask={setSubTaskId}
+              onResolve={(nodeId, action) => doAction(() => api.taskPlanNodeResolve(t.id, nodeId, action), action === 'skip' ? '已跳过' : '已启动')} />
           )}
           {/* 动作区（按状态；「已完成」只有用户能点——D5） */}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 8 }}>
@@ -1228,7 +1083,15 @@ function TaskDetail({
           {/* T7 计划预览卡：路线图待确认（waiting·decision＋plan.split）时置于时间线顶部 */}
           {!t.parent_id && t.status === 'waiting' && t.waiting_kind === 'decision' && t.plan?.split && (
             <div style={{ marginTop: 8 }}>
-              <PlanPreviewCard taskId={t.id} plan={t.plan} onDone={refresh} />
+              <PlanPreviewCard
+                taskId={t.id}
+                plan={t.plan}
+                agents={agents}
+                projects={projects}
+                engineeringId={t.engineering_id}
+                parentWorkDir={t.work_dir || detail.context.work_dir_effective}
+                onDone={refresh}
+              />
             </div>
           )}
           {timeline.length === 0 ? (
@@ -1412,7 +1275,7 @@ const ENG_TEMPLATES = (() => {
   }
 })()
 
-function EngineeringModal({ onClose, onCreated, engineerings }: { onClose: () => void; onCreated: (id: string) => void; engineerings: Engineering[] }) {
+function EngineeringModal({ onClose, onCreated, engineerings, projects }: { onClose: () => void; onCreated: (id: string) => void; engineerings: Engineering[]; projects: Project[] }) {
   const { showToast } = useUI()
   const [form] = Form.useForm()
   const [saving, setSaving] = useState(false)
@@ -1454,12 +1317,14 @@ function EngineeringModal({ onClose, onCreated, engineerings }: { onClose: () =>
     }
     setSaving(true)
     try {
-      // 快照继承：复制起点把源工程三默认落新工程自身列（改动不回传；空值=未设置同既有零值语义）
+      // 快照继承：复制起点把源工程四默认落新工程自身列（改动不回传；空值=未设置同既有零值语义）
       const payload: Partial<Engineering> = { name: v.name, description: v.description ?? '' }
       if (origin === 'copy' && source) {
         payload.default_kb_id = source.default_kb_id || ''
         payload.default_profile_id = source.default_profile_id || ''
         payload.default_agent_id = source.default_agent_id || ''
+        // REQ-661-4ae7：默认团队随快照复制；源值已悬空（团队被删）则不带走——新指派必须指向存在的项目
+        payload.default_project_id = projects.some((p) => p.id === source.default_project_id) ? source.default_project_id : ''
       }
       const eng = await api.createEngineering(payload)
       onCreated(eng.id)
@@ -1546,7 +1411,12 @@ function EngineeringModal({ onClose, onCreated, engineerings }: { onClose: () =>
               <div data-testid="eng-wizard-preview-kb">· 默认知识库：{refs ? resolveName(refs.kbs, source.default_kb_id) : '解析中…'}</div>
               <div data-testid="eng-wizard-preview-profile">· 默认本体方案：{refs ? resolveName(refs.profiles, source.default_profile_id) : '解析中…'}{source.default_profile_id && refs && !refs.profiles.some(([k]) => k === source.default_profile_id) ? '（源值当前不在 running 列表——创建后可调整）' : ''}</div>
               <div data-testid="eng-wizard-preview-agent">· 默认智能体：{refs ? resolveName(refs.agents, source.default_agent_id) : '解析中…'}</div>
-              {source.default_kb_id === '' && source.default_profile_id === '' && source.default_agent_id === '' && (
+              {source.default_project_id && (
+                <div data-testid="eng-wizard-preview-team">
+                  · 默认团队：{projects.find((p) => p.id === source.default_project_id)?.name ?? '（源值已失效——团队被删，不带走）'}
+                </div>
+              )}
+              {source.default_kb_id === '' && source.default_profile_id === '' && source.default_agent_id === '' && source.default_project_id === '' && (
                 <div>源工程未配置默认值——创建后可在右侧板配置。</div>
               )}
             </div>

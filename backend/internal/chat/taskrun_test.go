@@ -653,7 +653,7 @@ func TestResolveWorkRootTaskDirPriority(t *testing.T) {
 // 简报段与目录说明在指令里各成一段。
 func TestInstructionSegmentsTaskBrief(t *testing.T) {
 	task := &store.Task{Title: "  T  ", Description: "  目标D  ", Acceptance: []string{"  ", "A1", "", "A2"}}
-	brief := taskBrief(task)
+	brief := taskBrief(task, nil)
 	for _, want := range []string{"# 当前任务", "标题：T", "目标：目标D", "验收标准：\n1. A1\n2. A2\n", "交付要求：", "<deliverable>{\"summary\""} {
 		if !strings.Contains(brief, want) {
 			t.Fatalf("简报段缺 %q:\n%s", want, brief)

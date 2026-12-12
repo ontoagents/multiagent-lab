@@ -25,8 +25,9 @@ const TaskWakeLimit = 5
 // taskWakeInstruction 回喂固定指令（协调者收取全部成员结果并对照验收标准交付；124 号 §4.6）。
 const taskWakeInstruction = "后台委派已全部结束。用 delegate_collect 收取全部成员结果，对照验收标准汇总并交付；确需再委派请说明理由。"
 
-// taskStageWakeInstruction 阶段门唤醒指令（REQ-642 T7，124 号 §4.8）：编排器核对进度并落实下一阶段。
-const taskStageWakeInstruction = "当前阶段的子任务已全部完成。请核对进度并落实下一阶段的子任务（subtask_create）；若发现当前阶段尚有收尾未竟，可先补做再落实。"
+// taskStageWakeInstruction 阶段待填实时唤醒编排器的指令（REQ-642 T7／REQ-654-e9bf，124 号 §4.8）：
+// 前面的阶段已全部了结，计划里下一个阶段还没有子任务——核对进度并落实它。
+const taskStageWakeInstruction = "前面的阶段已全部了结，计划里的下一个阶段还没有子任务。请用 subtask_list 核对进度、用 deliverable_read 读取已完成子任务的交付，然后用 subtask_create 落实该阶段的子任务（可声明依赖、指派负责人）；落实后本轮收束。"
 
 // wakeTaskCoordinator 回喂入口（OnParentIdle 回调）。
 func (s *Server) wakeTaskCoordinator(parentConvID string) {

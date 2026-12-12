@@ -9,7 +9,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
-import type { Agent, KnowledgeBase, MemoryRec, Notebook, RuntimeProfile, Engineering } from '../api/types'
+import type { Agent, KnowledgeBase, MemoryRec, Notebook, Project, RuntimeProfile, Engineering } from '../api/types'
 import { useUI } from '../store/ui'
 import RelationConsequenceBlock from './RelationConsequenceBlock'
 import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句单源——ws-anchor 落点）
@@ -41,7 +41,7 @@ const PANEL_BAR_WIDTH = 44
 
 /**
  * 工作区右侧侧边栏（REQ-549/M356 M1b；activity bar 范式沿 ProjectSidePanel）：
- * config 视图（名称/描述/默认知识库/默认本体方案/默认智能体/笔记本绑定）；
+ * config 视图（名称/描述/默认知识库/默认本体方案/默认智能体/默认团队/笔记本绑定）；
  * REQ-495②段尾项：笔记本绑定自只读占位转正为绑定/换绑/解绑交互（PUT /api/notebooks 全量语义，
  * 解绑空串后端归一 NULL）——「存笔记本」产物去向动作（ProjectSidePanel FilesView）按此绑定解析目标。
  * 目录绑定与 Git 视图刻意不做——那是项目（执行容器）职责（106 号 §四 IA 边界）。
@@ -52,6 +52,7 @@ let wsMemoryRefreshBound = false
 export default function EngineeringSidePanel({
   engineering,
   agents,
+  projects,
   open,
   view,
   onViewChange,
@@ -60,6 +61,8 @@ export default function EngineeringSidePanel({
 }: {
   engineering: Engineering
   agents: Agent[]
+  /** 全部项目（REQ-661-4ae7「默认团队」候选；归属与目录绑定仍在项目模块设置） */
+  projects: Project[]
   /** 展开态（true=内容面板，false=竖条）；面板常驻挂载 */
   open: boolean
   view: EngineeringPanelView
@@ -188,7 +191,7 @@ export default function EngineeringSidePanel({
 
       {!collapsed && (
         <div className="proj-panel-view">
-          {view === 'config' && <ConfigView engineering={engineering} agents={agents} onChanged={onChanged} />}
+          {view === 'config' && <ConfigView engineering={engineering} agents={agents} projects={projects} onChanged={onChanged} />}
           {view === 'memory' && <MemoryView engineering={engineering} />}
         </div>
       )}
@@ -201,7 +204,7 @@ export default function EngineeringSidePanel({
 // （REQ-495②段尾项转正：绑定/换绑/解绑交互并持久化）
 // ---------------------------------------------------------------------------
 
-function ConfigView({ engineering, agents, onChanged }: { engineering: Engineering; agents: Agent[]; onChanged?: () => void }) {
+function ConfigView({ engineering, agents, projects, onChanged }: { engineering: Engineering; agents: Agent[]; projects: Project[]; onChanged?: () => void }) {
   const { showToast, bumpData, setPage } = useUI()
   const [form] = Form.useForm()
   const [saving, setSaving] = useState(false)
@@ -219,8 +222,22 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
       default_kb_id: engineering.default_kb_id || undefined,
       default_profile_id: engineering.default_profile_id || undefined,
       default_agent_id: engineering.default_agent_id || undefined,
+      default_project_id: engineering.default_project_id || undefined,
     })
   }, [engineering.id, form])
+
+  // REQ-661-4ae7：默认团队候选＝全部项目，归属本工程的排在前；已存值不在清单（团队已被删）→ 如实显示「已失效」
+  const ownProject = (p: Project) => (p.engineering_id ?? '') === engineering.id
+  const teamOptions = [...projects]
+    .sort((a, b) => Number(ownProject(b)) - Number(ownProject(a)) || a.name.localeCompare(b.name))
+    .map((p) => ({ value: p.id, label: ownProject(p) ? p.name : `${p.name} — 未归属本工程` }))
+  const storedTeam = engineering.default_project_id ?? ''
+  const teamDangling = !!storedTeam && !projects.some((p) => p.id === storedTeam)
+  if (teamDangling) {
+    teamOptions.unshift({ value: storedTeam, label: `${storedTeam.slice(0, 8)}…（已失效——团队已删除）` })
+  }
+  const pickedTeamId = Form.useWatch('default_project_id', form) as string | undefined
+  const pickedTeam = projects.find((p) => p.id === pickedTeamId)
 
   // 笔记本清单独立可重载（绑定/解绑后刷新本区块；REQ-495②段尾项）
   const loadNotebooks = () => {
@@ -258,6 +275,7 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
         default_kb_id: v.default_kb_id ?? '',
         default_profile_id: v.default_profile_id ?? '',
         default_agent_id: v.default_agent_id ?? '',
+        default_project_id: v.default_project_id ?? '',
       })
       bumpData()
       onChanged?.()
@@ -436,6 +454,30 @@ function ConfigView({ engineering, agents, onChanged }: { engineering: Engineeri
             options={agents.map((a) => ({ value: a.id, label: a.is_builtin ? `${a.name}（内置）` : a.name }))}
           />
         </Form.Item>
+
+        {/* REQ-661-4ae7：默认团队——目录单一来源仍是项目（106 号边界：工程不做目录绑定）；
+            这里只提供「建任务留空目录的预填来源」与编排清单置顶 */}
+        <Section hint="建任务时工作目录留空就取该团队的绑定目录（写时复制，团队之后改目录不回溯）；编排器分派子任务时把它和它的成员排在最前。团队任务不带本工程的会话默认值。">默认团队（可选）</Section>
+        <Form.Item name="default_project_id" className="item-inline" data-testid="eng-default-team">
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="未设置——工作目录逐个任务填，成员清单按名称排"
+            options={teamOptions}
+          />
+        </Form.Item>
+        {pickedTeam && (
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: -8 }} data-testid="eng-default-team-hint">
+            团队目录：{pickedTeam.local_dir || '未绑定——建任务不预填工作目录'}
+            {!ownProject(pickedTeam) ? '；该团队未归属本工程，成员不带本工程的默认知识库/本体方案' : ''}
+          </Typography.Text>
+        )}
+        {teamDangling && pickedTeamId === storedTeam && (
+          <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: -8 }} data-testid="eng-default-team-dangling">
+            团队已删除——不再预填目录、不置顶成员；改选或清除即可。
+          </Typography.Text>
+        )}
 
         {/* REQ-622-9268/M432-9268：绑定说明收悬停 Tooltip（Section hint） */}
         <Section hint="项目会话产物面板的「存笔记本」动作写入这里绑定的笔记本（一对多；自产成果资产层 REQ-495；直挂对话产物承接=REQ-586）。">笔记本绑定</Section>

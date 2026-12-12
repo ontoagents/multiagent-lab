@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -73,10 +74,18 @@ func (m *lgScriptModel) Stream(_ context.Context, _ []*schema.Message, _ ...mode
 	return nil, errors.New("stub: streaming not supported")
 }
 
+// lgEvsMu 事件收集器的追加锁：emit 会从消费协程与工具协程（UnknownToolsHandler 经 ctx 汇流）两路并发
+// 到达——不加锁在 -race 下报数据竞争（2026-12-12 回归时补，测试内竞态、产品代码无涉）。
+var lgEvsMu sync.Mutex
+
 // lgCollect emit 收集器（终态与 warning 断言用）。
 func lgCollect() (func(*Event), *[]Event) {
 	var evs []Event
-	return func(e *Event) { evs = append(evs, *e) }, &evs
+	return func(e *Event) {
+		lgEvsMu.Lock()
+		evs = append(evs, *e)
+		lgEvsMu.Unlock()
+	}, &evs
 }
 
 // evData 反序列化事件载荷（chat.Event.Data 为 json.RawMessage）。
@@ -96,7 +105,9 @@ func evData(t *testing.T, ev Event) map[string]any {
 func lgRunCtx(evs *[]Event) context.Context {
 	return tool.WithEventSink(context.Background(), func(typ string, data map[string]any) {
 		b, _ := json.Marshal(data)
+		lgEvsMu.Lock()
 		*evs = append(*evs, Event{Type: typ, Data: b})
+		lgEvsMu.Unlock()
 	})
 }
 

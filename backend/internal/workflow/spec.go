@@ -205,9 +205,29 @@ func validVarType(t string) bool {
 // 自研实现（backend 零现成——109 号亲证）。
 func findCycle(nodes []Node, edges []Edge) string {
 	adj := map[string][]string{}
+	order := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		order = append(order, n.ID)
+	}
 	for _, e := range edges {
 		adj[e.From] = append(adj[e.From], e.To)
 	}
+	return findCycleAdj(order, adj)
+}
+
+// FindCycle 通用有向图环检测的导出包装（REQ-654-e9bf/M462-e9bf：分层计划的依赖校验借用——
+// 仓库内环检测只此一处，不另造第二个）。order=遍历起点次序（决定报哪条环，可空），edges=[from,to]
+// 有向边；有环返回环路径人话形态，无环空串。
+func FindCycle(order []string, edges [][2]string) string {
+	adj := map[string][]string{}
+	for _, e := range edges {
+		adj[e[0]] = append(adj[e[0]], e[1])
+	}
+	return findCycleAdj(order, adj)
+}
+
+// findCycleAdj 邻接表上的三色 DFS（findCycle/FindCycle 共用内核）。
+func findCycleAdj(order []string, adj map[string][]string) string {
 	const (
 		white = 0 // 未访
 		gray  = 1 // 在栈（当前 DFS 路径）
@@ -243,9 +263,9 @@ func findCycle(nodes []Node, edges []Edge) string {
 		color[id] = black
 		return false
 	}
-	for _, n := range nodes {
-		if color[n.ID] == white {
-			if dfs(n.ID) {
+	for _, id := range order {
+		if color[id] == white {
+			if dfs(id) {
 				return cyc
 			}
 		}

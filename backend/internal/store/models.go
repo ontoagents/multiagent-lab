@@ -162,8 +162,8 @@ type Project struct {
 	// EngineeringID REQ-550/M357 可选归属工程（NULL=未归属存量行为不变；REFERENCES SET NULL——
 	// 删工程项目脱钩；会话创建时经 ResolveConvDefaults 项目层转发工程默认值，项目无独立覆盖面）
 	EngineeringID string   `json:"engineering_id"` // REQ-638-cf06 T3：wire 键自 workspace_id 切换（旧键仅作输入别名至 T6 摘除）
-	AgentIDs      []string `json:"agent_ids"`   // 成员 Agent
-	Coordinator   string   `json:"coordinator"` // 主 Agent（role=coordinator）
+	AgentIDs      []string `json:"agent_ids"`      // 成员 Agent
+	Coordinator   string   `json:"coordinator"`    // 主 Agent（role=coordinator）
 	CreatedAt     string   `json:"created_at"`
 	UpdatedAt     string   `json:"updated_at"`
 	// ConvCount REQ-613-b6cc/M421-b6cc 计数尾列（121 号 §4.5-①）：项目会话数标量子查询（projectCols
@@ -182,6 +182,10 @@ type Engineering struct {
 	DefaultKBID      string `json:"default_kb_id"`
 	DefaultProfileID string `json:"default_profile_id"`
 	DefaultAgentID   string `json:"default_agent_id"`
+	// DefaultProjectID REQ-661-4ae7/M469-4ae7 可选「默认团队」（指向一个项目；迁移 098）：建任务时工作
+	// 目录为空则预填为该团队的绑定目录，编排器可指派清单把该团队及其成员置顶。空=未设；团队被删除时
+	// DeleteProject 同轮清空引用。
+	DefaultProjectID string `json:"default_project_id"`
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
 	// TaskActiveCount/TaskWaitingCount REQ-636-0ed0/M444-0ed0 任务计数尾列（124 号 §4.1）：仅 ListEngineerings
@@ -232,7 +236,7 @@ type KBNotebookSource struct {
 // Conversation 对话（scope=agent 直聊 / scope=project 项目对话）。
 // EngineeringID 工程归属（REQ-548/M355：NULL=无归属存量行为不变；REFERENCES engineering SET NULL；
 // 与 ProjectID 互斥——store 层应用校验补位，scope CHECK 不动 SQLite 无法 ALTER）。JSON 键 engineering_id
-//（REQ-638-cf06 T3 自 workspace_id 切换，旧键仅作输入别名）。
+// （REQ-638-cf06 T3 自 workspace_id 切换，旧键仅作输入别名）。
 type Conversation struct {
 	ID            string  `json:"id"`
 	Scope         string  `json:"scope"`

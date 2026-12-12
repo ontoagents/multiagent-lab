@@ -16,14 +16,14 @@ import (
 
 func scanEngineering(row interface{ Scan(...any) error }) (*Engineering, error) {
 	var w Engineering
-	err := row.Scan(&w.ID, &w.Name, &w.Description, &w.DefaultKBID, &w.DefaultProfileID, &w.DefaultAgentID, &w.CreatedAt, &w.UpdatedAt)
+	err := row.Scan(&w.ID, &w.Name, &w.Description, &w.DefaultKBID, &w.DefaultProfileID, &w.DefaultAgentID, &w.DefaultProjectID, &w.CreatedAt, &w.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	return &w, nil
 }
 
-const engineeringCols = `id, name, description, default_kb_id, default_profile_id, default_agent_id, created_at, updated_at`
+const engineeringCols = `id, name, description, default_kb_id, default_profile_id, default_agent_id, default_project_id, created_at, updated_at`
 
 // engineeringColsCounted REQ-613-b6cc/M421-b6cc（121 号 §4.5-①）＋REQ-636-0ed0/M444-0ed0 任务计数尾列：
 // engineeringCols + 计数尾列（仅 ListEngineerings 使用，单条子查询出数，不做前端全量聚合）。
@@ -52,7 +52,7 @@ func (s *Store) ListEngineerings() ([]*Engineering, error) {
 	for rows.Next() {
 		var w Engineering
 		if err := rows.Scan(&w.ID, &w.Name, &w.Description, &w.DefaultKBID, &w.DefaultProfileID,
-			&w.DefaultAgentID, &w.CreatedAt, &w.UpdatedAt, &w.TaskActiveCount, &w.TaskWaitingCount,
+			&w.DefaultAgentID, &w.DefaultProjectID, &w.CreatedAt, &w.UpdatedAt, &w.TaskActiveCount, &w.TaskWaitingCount,
 			&w.ProjectCount, &w.ConvCount); err != nil {
 			return nil, err
 		}
@@ -71,7 +71,7 @@ func (s *Store) GetEngineering(id string) (*Engineering, error) {
 	return w, err
 }
 
-// CreateEngineering 新建工程。
+// CreateEngineering 新建工程。default_project_id（REQ-661-4ae7 可选「默认团队」）非空时校验项目存在。
 func (s *Store) CreateEngineering(w *Engineering) (*Engineering, error) {
 	if w.ID == "" {
 		w.ID = NewID()
@@ -79,8 +79,11 @@ func (s *Store) CreateEngineering(w *Engineering) (*Engineering, error) {
 	if w.Name == "" {
 		return nil, &HTTPError{Status: 400, Msg: "name required"}
 	}
-	_, err := s.DB.Exec(`INSERT INTO engineering (`+engineeringCols+`) VALUES (?,?,?,?,?,?,?,?)`,
-		w.ID, w.Name, w.Description, w.DefaultKBID, w.DefaultProfileID, w.DefaultAgentID, now(), now())
+	if err := s.checkEngineeringDefaultProject("", w.DefaultProjectID); err != nil {
+		return nil, err
+	}
+	_, err := s.DB.Exec(`INSERT INTO engineering (`+engineeringCols+`) VALUES (?,?,?,?,?,?,?,?,?)`,
+		w.ID, w.Name, w.Description, w.DefaultKBID, w.DefaultProfileID, w.DefaultAgentID, w.DefaultProjectID, now(), now())
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +95,11 @@ func (s *Store) UpdateEngineering(w *Engineering) (*Engineering, error) {
 	if w.Name == "" {
 		return nil, &HTTPError{Status: 400, Msg: "name required"}
 	}
-	res, err := s.DB.Exec(`UPDATE engineering SET name=?, description=?, default_kb_id=?, default_profile_id=?, default_agent_id=?, updated_at=? WHERE id=?`,
-		w.Name, w.Description, w.DefaultKBID, w.DefaultProfileID, w.DefaultAgentID, now(), w.ID)
+	if err := s.checkEngineeringDefaultProject(w.ID, w.DefaultProjectID); err != nil {
+		return nil, err
+	}
+	res, err := s.DB.Exec(`UPDATE engineering SET name=?, description=?, default_kb_id=?, default_profile_id=?, default_agent_id=?, default_project_id=?, updated_at=? WHERE id=?`,
+		w.Name, w.Description, w.DefaultKBID, w.DefaultProfileID, w.DefaultAgentID, w.DefaultProjectID, now(), w.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +107,38 @@ func (s *Store) UpdateEngineering(w *Engineering) (*Engineering, error) {
 		return nil, ErrNotFound
 	}
 	return s.GetEngineering(w.ID)
+}
+
+// checkEngineeringDefaultProject 工程「默认团队」引用校验（REQ-661-4ae7）：空=未设；非空须指向存在的项目
+// （人话 400 优先于悬空引用兜底）。团队被删后留下的悬空引用不算新指派——原值保存不被阻断，静默回落零值。
+func (s *Store) checkEngineeringDefaultProject(engineeringID, projectID string) error {
+	if projectID == "" {
+		return nil
+	}
+	_, err := s.GetProject(projectID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if cur, err := s.GetEngineering(engineeringID); err == nil && cur.DefaultProjectID == projectID {
+		return nil
+	}
+	return &HTTPError{Status: 400, Msg: "default_project_id not found"}
+}
+
+// EngineeringDefaultProjectDir 工程「默认团队」的绑定目录（REQ-661-4ae7 目录预填的数据源）：工程设了
+// 默认团队、该项目存在且绑定了目录 → 返回目录；否则空。
+func (s *Store) EngineeringDefaultProjectDir(eng *Engineering) string {
+	if eng == nil || eng.DefaultProjectID == "" {
+		return ""
+	}
+	p, err := s.GetProject(eng.DefaultProjectID)
+	if err != nil || p == nil || p.LocalDir == "" {
+		return ""
+	}
+	return p.LocalDir
 }
 
 // DeleteEngineering 删除工程。REQ-636-0ed0/M444-0ed0 前置校验（124 号 §4.7 删除语义）：名下有未完结任务
@@ -122,4 +160,3 @@ func (s *Store) DeleteEngineering(id string) error {
 	}
 	return nil
 }
-

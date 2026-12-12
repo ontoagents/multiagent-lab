@@ -136,8 +136,9 @@ func rawJSON(v json.RawMessage) string {
 	return string(v)
 }
 
-// checkTaskAssignee 负责人取值校验：类型 ∈ agent|project 且对应实体存在（人话优先于 FK 兜底）。
-func (s *Store) checkTaskAssignee(typ, id string) error {
+// CheckTaskAssignee 负责人取值校验：类型 ∈ agent|project 且对应实体存在（人话优先于 FK 兜底）。
+// 计划节点的负责人在路线图确认与编排器工具处同走此校验（REQ-654/656）。
+func (s *Store) CheckTaskAssignee(typ, id string) error {
 	if id == "" {
 		return &HTTPError{Status: 400, Msg: "assignee_id required"}
 	}
@@ -184,7 +185,12 @@ func (s *Store) CreateTask(t *Task) (*Task, error) {
 	if t.AssigneeID == "" {
 		return nil, &HTTPError{Status: 400, Msg: "assignee_id required (the engineering has no default agent)"}
 	}
-	if err := s.checkTaskAssignee(t.AssigneeType, t.AssigneeID); err != nil {
+	// REQ-661-4ae7/M469-4ae7 目录预填（写时复制）：任务未填工作目录、工程设了默认团队、且该团队绑定了
+	// 目录——三者同时满足时取团队目录；之后团队改目录不回溯。子任务经计划落实继承父任务目录。
+	if strings.TrimSpace(t.WorkDir) == "" {
+		t.WorkDir = s.EngineeringDefaultProjectDir(eng)
+	}
+	if err := s.CheckTaskAssignee(t.AssigneeType, t.AssigneeID); err != nil {
 		return nil, err
 	}
 	if t.ConfirmMode == "" {
@@ -316,7 +322,7 @@ func (s *Store) UpdateTask(t *Task) (*Task, error) {
 		return nil, &HTTPError{Status: 400, Msg: "assignee can only be changed while the task is todo"}
 	}
 	if t.AssigneeType != cur.AssigneeType || t.AssigneeID != cur.AssigneeID {
-		if err := s.checkTaskAssignee(t.AssigneeType, t.AssigneeID); err != nil {
+		if err := s.CheckTaskAssignee(t.AssigneeType, t.AssigneeID); err != nil {
 			return nil, err
 		}
 	}
