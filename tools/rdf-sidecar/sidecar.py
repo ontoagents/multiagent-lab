@@ -695,6 +695,19 @@ def export(argv) -> int:
             _bridge.setdefault(fc, []).append(f"rdfs:seeAlso <{obj_iri}>")
     _imports.sort()
 
+    # REQ-650/M458（126 号 §3③ 断点 4 修订）：跨本体父/端点/公理目标解析——reuse/import
+    # 概念级绑定按目标本体 canonical IRI 解析（与 Go ttlIRIs.parentIRIs 对拍同构；
+    # 本体级哨兵/alignment 不参与；同名多次绑定取登记序首个）。未命中维持自命名空间。
+    # 解析键=被引用的外部概念名（to_concept）；统一规则「本 spec 优先」：同名在本 spec 声明不重解析。
+    _parent_iri = {}
+    _local_names = {c.get("name") for c in (spec.get("concepts") or [])}
+    for r in xrefs:
+        rk = (r.get("ref_kind") or "").strip()
+        to_oid = (r.get("to_onto_id") or "").strip()
+        tc = (r.get("to_concept") or "").strip()
+        if rk in ("import", "reuse") and to_oid and tc and tc not in _local_names:
+            _parent_iri.setdefault(tc, f"urn:o:{sanitize(to_oid)}:concept:{sanitize(tc)}")
+
     L = []
     L.append(f'@prefix o: <{base}> .')
     L.append('@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .')
@@ -733,7 +746,7 @@ def export(argv) -> int:
         if c.get("label") and c["label"] != c["name"]:
             L[-1] += f' ;\n    rdfs:label "{esc(c["label"])}"'
         for p in c.get("parents", []):
-            L[-1] += f' ;\n    rdfs:subClassOf <{cu(p)}>'
+            L[-1] += f' ;\n    rdfs:subClassOf <{_parent_iri.get(p) or cu(p)}>'
         # REQ-479/M279：导出桥谓词段（alignment→skos 匹配 / import·reuse→rdfs:seeAlso；序=refs 遍历序）
         for seg in _bridge.get(c["name"], []):
             L[-1] += f' ;\n    {seg}'
@@ -749,9 +762,9 @@ def export(argv) -> int:
         if r.get("label") and r["label"] != r["name"]:
             L[-1] += f' ;\n    rdfs:label "{esc(r["label"])}"'
         if r.get("from"):
-            L[-1] += f' ;\n    rdfs:domain <{cu(r["from"])}>'
+            L[-1] += f' ;\n    rdfs:domain <{_parent_iri.get(r["from"]) or cu(r["from"])}>'
         if r.get("to"):
-            L[-1] += f' ;\n    rdfs:range <{cu(r["to"])}>'
+            L[-1] += f' ;\n    rdfs:range <{_parent_iri.get(r["to"]) or cu(r["to"])}>'
         # REQ-473/M273：特性附加 rdf:type 行 + owl:inverseOf（与 Go 导出器 ttlexport.go 对拍口径一致）
         _CH_IRI = {
             "transitive": "owl:TransitiveProperty",
@@ -781,9 +794,9 @@ def export(argv) -> int:
     # REQ-269/M78：公理导出回写——<概念> owl:disjointWith / owl:equivalentClass <目标>（概念同 IRI 口径）
     for ax in (spec.get("axioms") or []):
         pred = "owl:disjointWith" if ax.get("type") == "disjoint_with" else "owl:equivalentClass"
-        tgts = ", ".join(f"<{cu(t)}>" for t in (ax.get("targets") or []))
+        tgts = ", ".join(f"<{_parent_iri.get(t) or cu(t)}>" for t in (ax.get("targets") or []))
         if tgts:
-            L.append(f'<{cu(ax["subject"])}> {pred} {tgts} .')
+            L.append(f'<{_parent_iri.get(ax["subject"]) or cu(ax["subject"])}> {pred} {tgts} .')
     for it in (spec.get("instances") or []):
         u = iu(it["name"])
         L.append(f'<{u}> rdf:type owl:NamedIndividual')

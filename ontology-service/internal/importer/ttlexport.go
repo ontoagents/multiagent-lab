@@ -115,6 +115,10 @@ type ttlIRIs struct {
 	// srcIRIs=概念名→源 IRI 映射（概念级兜底，防 sanitize 不可逆）。两者皆空=canonical 现状。
 	srcBase string
 	srcIRIs map[string]string
+	// parentIRIs REQ-650/M458（126 号 §3③ 断点 4 修订）：跨本体父/端点/公理目标解析——
+	// reuse/import 绑定（FromConcept→ToOntoID+ToConcept）按目标本体 canonical IRI 解析
+	//（命中优先于 concept()；未命中维持自命名空间——同 spec 概念不受影响）。
+	parentIRIs map[string]string
 }
 
 // ExtRefBridge REQ-479/M279 导出桥：external_refs 旁挂表 → 导出层的最小字段投影。
@@ -201,6 +205,15 @@ func planBridges(refs []ExtRefBridge) bridgeSegments {
 	return p
 }
 
+// conceptRef REQ-650/M458：概念引用位（父概念/关系端点/公理目标）解析——先查跨本体绑定
+	//（reuse/import + ToOntoID 非空 → 目标本体 canonical IRI），未命中回落 concept()。
+func (w ttlIRIs) conceptRef(n string) string {
+	if u, ok := w.parentIRIs[n]; ok && u != "" {
+		return u
+	}
+	return w.concept(n)
+}
+
 func (w ttlIRIs) concept(n string) string {
 	// REQ-649：源 IRI 重建优先（映射命中→srcBase 拼接→canonical 兜底）；relation/instance/attr
 	// 维持 canonical——源形态只对概念/父引用（并置图 IRI 对齐的断点 3 面）。
@@ -259,7 +272,23 @@ func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs ma
 	if sp == nil {
 		sp = &pkgspec.Spec{}
 	}
-	w := ttlIRIs{base: "urn:o:" + ttlSanitize(ontologyID) + ":", srcBase: srcBase, srcIRIs: srcIRIs}
+	w := ttlIRIs{base: "urn:o:" + ttlSanitize(ontologyID) + ":", srcBase: srcBase, srcIRIs: srcIRIs, parentIRIs: map[string]string{}}
+	// REQ-650/M458：概念级 reuse/import 绑定 → 跨本体引用按目标本体 canonical IRI 解析。
+	// 解析键=被引用的外部概念名（ToConcept——挂父/端点/公理目标写的是外部名）；统一规则
+	// 「本 spec 优先」：同名概念在本 spec 声明时不重解析。本体级哨兵与 alignment 不参与；
+	// 同名多次绑定取登记序首个（确定性）。
+	localConcept := map[string]bool{}
+	for _, c := range sp.Concepts {
+		localConcept[c.Name] = true
+	}
+	for _, ref := range refs {
+		if (ref.RefKind == "reuse" || ref.RefKind == "import") && ref.ToOntoID != "" &&
+			ref.ToConcept != "" && !localConcept[ref.ToConcept] {
+			if _, dup := w.parentIRIs[ref.ToConcept]; !dup {
+				w.parentIRIs[ref.ToConcept] = "urn:o:" + ttlSanitize(ref.ToOntoID) + ":concept:" + ttlSanitize(ref.ToConcept)
+			}
+		}
+	}
 	bridge := planBridges(refs)
 	var esc = ttlEsc
 	// REQ-419：skos 前缀条件性——仅存在同义词时引入（TTLGoExport 与 sidecar 字节级对拍锁，
@@ -344,7 +373,7 @@ func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs ma
 			n++
 		}
 		for _, p := range c.Parents {
-			line += fmt.Sprintf(" ;\n    rdfs:subClassOf <%s>", w.concept(p))
+			line += fmt.Sprintf(" ;\n    rdfs:subClassOf <%s>", w.conceptRef(p))
 			n++
 		}
 		// REQ-376①：限制公理写出——owl:Restriction 匿名父类形态（round-trip 写出端；
@@ -357,10 +386,10 @@ func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs ma
 			n += 2
 			switch rst.Type {
 			case "some_values_from":
-				line += fmt.Sprintf(" ; owl:someValuesFrom <%s>", w.concept(rst.Target))
+				line += fmt.Sprintf(" ; owl:someValuesFrom <%s>", w.conceptRef(rst.Target))
 				n++
 			case "all_values_from":
-				line += fmt.Sprintf(" ; owl:allValuesFrom <%s>", w.concept(rst.Target))
+				line += fmt.Sprintf(" ; owl:allValuesFrom <%s>", w.conceptRef(rst.Target))
 				n++
 			case "cardinality":
 				line += fmt.Sprintf(" ; owl:cardinality \"%d\"^^xsd:nonNegativeInteger", rst.Value)
@@ -401,11 +430,11 @@ func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs ma
 			n++
 		}
 		if r.From != "" {
-			line += fmt.Sprintf(" ;\n    rdfs:domain <%s>", w.concept(r.From))
+			line += fmt.Sprintf(" ;\n    rdfs:domain <%s>", w.conceptRef(r.From))
 			n++
 		}
 		if r.To != "" {
-			line += fmt.Sprintf(" ;\n    rdfs:range <%s>", w.concept(r.To))
+			line += fmt.Sprintf(" ;\n    rdfs:range <%s>", w.conceptRef(r.To))
 			n++
 		}
 		// REQ-473/M273：对象属性特性——附加 rdf:type 行（owl:Transitive/Symmetric/Functional/InverseFunctionalProperty）
@@ -458,9 +487,9 @@ func ttlGoExport(ontologyID string, sp *pkgspec.Spec, srcBase string, srcIRIs ma
 		}
 		tgts := make([]string, 0, len(ax.Targets))
 		for _, t := range ax.Targets {
-			tgts = append(tgts, fmt.Sprintf("<%s>", w.concept(t)))
+			tgts = append(tgts, fmt.Sprintf("<%s>", w.conceptRef(t)))
 		}
-		L = append(L, fmt.Sprintf("<%s> %s %s .", w.concept(ax.Subject), pred, strings.Join(tgts, ", ")))
+		L = append(L, fmt.Sprintf("<%s> %s %s .", w.conceptRef(ax.Subject), pred, strings.Join(tgts, ", ")))
 		n += len(ax.Targets)
 	}
 	// REQ-474/M274：实例数据断言按数据属性声明 range 类型化（原全字符串化+True/False/None

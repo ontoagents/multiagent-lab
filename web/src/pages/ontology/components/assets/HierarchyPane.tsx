@@ -682,6 +682,33 @@ export interface HierarchyPaneProps {
 }
 
 export default function HierarchyPane({ ontology, spec, selection, onSelect, onSaved }: HierarchyPaneProps) {
+  // REQ-650/M458（126 号动线 B）：已绑定本体概念候选——挂父选择器扩源＋选外部概念自动登记 reuse ref
+  const [extConcepts, setExtConcepts] = useState<{ name: string; onto_id: string; onto_name: string }[]>([])
+  useEffect(() => {
+    if (!ontology?.id) return
+    let dead = false
+    api.conceptCandidates(ontology.id).then((r) => {
+      if (!dead) setExtConcepts(r.external ?? [])
+    }).catch(() => {
+      /* 候选拉取失败静默（选择器回落本 spec 概念） */
+    })
+    return () => {
+      dead = true
+    }
+  }, [ontology?.id])
+
+  // 选外部概念自动登记 reuse ref（统一解析规则「本 spec → external_refs 绑定 → 外部 IRI 登记态」数据面）
+  const registerExternalParents = (concept: string, picked: string[]) => {
+    const localNames = new Set((spec?.concepts ?? []).map((c) => c.name))
+    for (const name of picked) {
+      if (localNames.has(name)) continue
+      const hit = extConcepts.find((e) => e.name === name)
+      if (!hit) continue
+      api.createExternalRef(ontology.id, { from_concept: concept, to_onto_id: hit.onto_id, to_concept: name, ref_kind: 'reuse' })
+        .then(() => message.success(`已登记跨本体引用：${concept} → ${name}（来源：${hit.onto_name}）`))
+        .catch(() => message.error(`跨本体引用登记失败（${name}）——可在外部引用面板手工登记`))
+    }
+  }
   const [mode, setMode] = useState<TreeMode>('class')
   const [q, setQ] = useState('')
   const [expanded, setExpanded] = useState<React.Key[]>([])
@@ -1149,10 +1176,19 @@ export default function HierarchyPane({ ontology, spec, selection, onSelect, onS
                   mode="multiple"
                   showSearch
                   optionFilterProp="label"
-                  placeholder="选择已有概念"
-                  options={(spec?.concepts ?? [])
-                    .filter((c) => c.name !== elemModal?.concept)
-                    .map((c) => ({ value: c.name, label: c.label || c.name }))}
+                  placeholder="选择已有概念（含已绑定本体概念）"
+                  options={[
+                    ...(spec?.concepts ?? [])
+                      .filter((c) => c.name !== elemModal?.concept)
+                      .map((c) => ({ value: c.name, label: c.label || c.name })),
+                    // REQ-650/M458：已绑定本体概念（标注来源本体；选中自动登记 reuse ref）
+                    ...extConcepts
+                      .filter((e) => e.name !== elemModal?.concept)
+                      .map((e) => ({ value: e.name, label: `${e.name}（来源：${e.onto_name}）` })),
+                  ]}
+                  onChange={(vals) => {
+                    if (elemModal?.concept && ontology?.id) registerExternalParents(elemModal.concept, Array.isArray(vals) ? (vals as string[]) : [])
+                  }}
                 />
               </Form.Item>
               <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>

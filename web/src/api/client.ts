@@ -712,6 +712,9 @@ export const api = {
   /** REQ-262/M256：跨本体引用登记（external_refs 单源，D-O27 三形态收敛） */
   listExternalRefs: (id: string) =>
     req<{ refs: ExternalRef[]; dangling: string[] }>(`/api/ontologies/${id}/external-refs`),
+  /** REQ-650/M458：挂父选择器候选——本 spec＋已绑定本体概念（标注来源本体） */
+  conceptCandidates: (id: string) =>
+    req<{ local: string[]; external: { name: string; onto_id: string; onto_name: string }[] }>(`/api/ontologies/${id}/concept-candidates`),
   createExternalRef: (id: string, body: { from_concept: string; to_onto_id?: string; to_concept: string; ref_kind: string; predicate?: string; note?: string }) =>
     req<ExternalRef>(`/api/ontologies/${id}/external-refs`, { method: 'POST', body: JSON.stringify(body) }),
   deleteExternalRef: (id: string, refId: string) =>

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ontoagents/ontoagents/ontology-service/internal/importer"
 	"github.com/ontoagents/ontoagents/ontology-service/internal/repo"
+pkgspec "github.com/ontoagents/ontoagents/pkg/ontology/spec"
 )
 
 // registerExternalRef POST /api/ontologies/{id}/external-refs
@@ -92,6 +93,74 @@ func (s *Server) registerExternalRefsFromImport(w http.ResponseWriter, r *http.R
 }
 
 // listExternalRefs GET /api/ontologies/{id}/external-refs（附悬空检测结果）
+// conceptCandidates REQ-650/M458（126 号 §3② 动线 B）：挂父/关系端点/公理目标选择器的候选源——
+// 本 spec 概念＋已绑定本体（external_refs to_onto_id 非空，去重）的概念清单（标注来源本体）；
+// 前端选中外部概念后经既有 POST external-refs 自动登记 reuse ref（统一解析规则的数据面）。
+func (s *Server) conceptCandidates(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	raw, _, err := s.Store.GetArtifact(id, "spec_json")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var sp pkgspec.Spec
+	_ = json.Unmarshal([]byte(raw), &sp)
+	local := make([]string, 0, len(sp.Concepts))
+	localSet := map[string]bool{}
+	for _, c := range sp.Concepts {
+		local = append(local, c.Name)
+		localSet[c.Name] = true
+	}
+	refs, rerr := s.Store.ListExternalRefs(id)
+	if rerr != nil {
+		writeErr(w, rerr)
+		return
+	}
+	seen := map[string]bool{}
+	targets := []string{}
+	for _, ref := range refs {
+		if ref.ToOntoID == "" || seen[ref.ToOntoID] {
+			continue
+		}
+		seen[ref.ToOntoID] = true
+		targets = append(targets, ref.ToOntoID)
+	}
+	type extConcept struct {
+		Name    string `json:"name"`
+		OntoID  string `json:"onto_id"`
+		OntoNam string `json:"onto_name"`
+	}
+	external := []extConcept{}
+	const capPerTarget, capTargets = 500, 20
+	for i, tid := range targets {
+		if i >= capTargets {
+			break
+		}
+		to, gerr := s.Store.GetOntology(tid)
+		if gerr != nil {
+			continue
+		}
+		traw, _, terr := s.Store.GetArtifact(tid, "spec_json")
+		if terr != nil {
+			continue
+		}
+		var tsp pkgspec.Spec
+		_ = json.Unmarshal([]byte(traw), &tsp)
+		n := 0
+		for _, c := range tsp.Concepts {
+			if n >= capPerTarget {
+				break
+			}
+			if localSet[c.Name] {
+				continue // 同名概念命中本 spec——解析规则首位，不重复出候选
+			}
+			external = append(external, extConcept{Name: c.Name, OntoID: tid, OntoNam: to.Name})
+			n++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"local": local, "external": external})
+}
+
 func (s *Server) listExternalRefs(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	refs, err := s.Store.ListExternalRefs(id)
