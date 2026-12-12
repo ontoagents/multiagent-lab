@@ -103,6 +103,8 @@ func (s *Server) importSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		return out[domain]
 	}
+	// REQ-660（REQ-411 售后）：导入提示——引用重映射的未命中项与机器相关域的手工挂接提醒
+	hints := []string{}
 
 	// ---- 模型连接（按名去重；不带 key 导入——脱敏边界，导入后需重录）----
 	existingByName := map[string]bool{}
@@ -134,18 +136,50 @@ func (s *Server) importSettings(w http.ResponseWriter, r *http.Request) {
 		sum("model_connections").Created++
 	}
 
-	// ---- 智能体（按名去重；内置行不导入）----
-	agentNames := map[string]bool{}
+	// ---- 技能（按名去重；内置不入）——先建：智能体的技能引用按名重映射依赖本表（REQ-660/REQ-411 售后）----
+	localSkillID := map[string]string{} // 本地名 → 本地技能 id（重映射目标=新建 id 或既有同名实例 id）
+	if skills, err := s.Store.ListSkills(); err == nil {
+		for _, sk := range skills {
+			localSkillID[sk.Name] = sk.ID
+		}
+	}
+	skillRemap := map[string]string{} // 导入文件旧技能 id → 本地技能 id（找不到同名不映射——引用保持原值并提示）
+	for _, sk := range in.Skills {
+		if sk == nil || strings.TrimSpace(sk.Name) == "" || sk.Builtin {
+			continue
+		}
+		if id, ok := localSkillID[sk.Name]; ok {
+			skillRemap[sk.ID] = id
+			sum("skills").Skipped = append(sum("skills").Skipped, sk.Name)
+			continue
+		}
+		nsk := *sk
+		nsk.ID = ""
+		nsk.Builtin = false
+		if _, err := s.Store.CreateSkill(&nsk); err != nil {
+			sum("skills").Failed++
+			sum("skills").Errors = append(sum("skills").Errors, sk.Name+": "+err.Error())
+			continue
+		}
+		localSkillID[nsk.Name] = nsk.ID
+		skillRemap[sk.ID] = nsk.ID
+		sum("skills").Created++
+	}
+
+	// ---- 智能体（按名去重；内置行不导入）——技能引用按名重映射（REQ-660）----
+	agentRemap := map[string]string{} // 导入文件旧智能体 id → 本地智能体 id（项目成员重映射依赖本表）
+	agentNames := map[string]string{} // 本地名 → 本地 id
 	if agents, err := s.Store.ListAgents(); err == nil {
 		for _, a := range agents {
-			agentNames[a.Name] = true
+			agentNames[a.Name] = a.ID
 		}
 	}
 	for _, a := range in.Agents {
 		if a == nil || strings.TrimSpace(a.Name) == "" || a.IsBuiltin {
 			continue
 		}
-		if agentNames[a.Name] {
+		if id, ok := agentNames[a.Name]; ok {
+			agentRemap[a.ID] = id
 			sum("agents").Skipped = append(sum("agents").Skipped, a.Name)
 			continue
 		}
@@ -159,16 +193,25 @@ func (s *Server) importSettings(w http.ResponseWriter, r *http.Request) {
 		if na.RuntimeBackend == "" {
 			na.RuntimeBackend = "inprocess"
 		}
+		// REQ-660：技能引用按名重映射；找不到同名的保持原值并提示（方案口径）
+		for i, oldID := range na.Skills {
+			if newID, ok := skillRemap[oldID]; ok {
+				na.Skills[i] = newID
+				continue
+			}
+			hints = append(hints, "智能体「"+a.Name+"」的技能引用 "+oldID+" 找不到同名技能——保持原值，导入后需手工挂接")
+		}
 		if _, err := s.Store.CreateAgent(&na); err != nil {
 			sum("agents").Failed++
 			sum("agents").Errors = append(sum("agents").Errors, a.Name+": "+err.Error())
 			continue
 		}
-		agentNames[na.Name] = true
+		agentNames[na.Name] = na.ID
+		agentRemap[a.ID] = na.ID
 		sum("agents").Created++
 	}
 
-	// ---- 项目（按名去重）----
+	// ---- 项目（按名去重）——成员与协调者引用按名重映射后随项目落成员表（REQ-660）----
 	projectNames := map[string]bool{}
 	if projects, err := s.Store.ListProjects(); err == nil {
 		for _, pj := range projects {
@@ -185,41 +228,63 @@ func (s *Server) importSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		np := *pj
 		np.ID = ""
+		// REQ-660：成员与协调者按名重映射。找不到同名的该成员不导入并提示——成员表 agent_id 带
+		// 外键（001_init），悬空引用会让整表落库失败；「保持原值」只适用于无外键的技能引用。
+		misses := map[string]bool{}
+		remapOne := func(oldID string) string {
+			if oldID == "" {
+				return ""
+			}
+			if newID, ok := agentRemap[oldID]; ok {
+				return newID
+			}
+			if !misses[oldID] {
+				misses[oldID] = true
+				hints = append(hints, "项目「"+pj.Name+"」的成员引用 "+oldID+" 找不到同名智能体——该成员未导入，需手工挂接")
+			}
+			return ""
+		}
+		coordID := remapOne(pj.Coordinator)
+		memberIDs := make([]string, 0, len(pj.AgentIDs))
+		for _, oldID := range pj.AgentIDs {
+			if id := remapOne(oldID); id != "" {
+				memberIDs = append(memberIDs, id)
+			}
+		}
 		if _, err := s.Store.CreateProject(&np); err != nil {
 			sum("projects").Failed++
 			sum("projects").Errors = append(sum("projects").Errors, pj.Name+": "+err.Error())
 			continue
 		}
+		// 成员表落库（成员行不在 project 主表——导出携带的 AgentIDs/Coordinator 重映射后在此还原）
+		if len(memberIDs) > 0 || coordID != "" {
+			members := make([]store.ProjectMember, 0, len(memberIDs)+1)
+			seen := map[string]bool{}
+			if coordID != "" {
+				members = append(members, store.ProjectMember{AgentID: coordID, Role: "coordinator"})
+				seen[coordID] = true
+			}
+			for _, id := range memberIDs {
+				if seen[id] {
+					continue
+				}
+				members = append(members, store.ProjectMember{AgentID: id, Role: "member"})
+				seen[id] = true
+			}
+			if err := s.Store.SetProjectAgents(np.ID, members); err != nil {
+				hints = append(hints, "项目「"+pj.Name+"」成员落库失败："+err.Error())
+			}
+		}
 		projectNames[np.Name] = true
 		sum("projects").Created++
 	}
 
-	// ---- 技能（按名去重；内置不入）----
-	skillNames := map[string]bool{}
-	if skills, err := s.Store.ListSkills(); err == nil {
-		for _, sk := range skills {
-			skillNames[sk.Name] = true
-		}
-	}
-	for _, sk := range in.Skills {
-		if sk == nil || strings.TrimSpace(sk.Name) == "" || sk.Builtin {
-			continue
-		}
-		if skillNames[sk.Name] {
-			sum("skills").Skipped = append(sum("skills").Skipped, sk.Name)
-			continue
-		}
-		nsk := *sk
-		nsk.ID = ""
-		nsk.Builtin = false
-		if _, err := s.Store.CreateSkill(&nsk); err != nil {
-			sum("skills").Failed++
-			sum("skills").Errors = append(sum("skills").Errors, sk.Name+": "+err.Error())
-			continue
-		}
-		skillNames[nsk.Name] = true
-		sum("skills").Created++
-	}
+	// 机器相关域不随导入迁移——统一提示（REQ-660；key 脱敏边界此前已单提）
+	hints = append(hints, "模型连接（key）与智能体的连接器/模型连接引用机器相关、不重映射——导入后按名在本机手工挂接")
 
-	writeJSON(w, http.StatusOK, map[string]any{"imported": out})
+	resp := map[string]any{"imported": out}
+	if len(hints) > 0 {
+		resp["hints"] = hints
+	}
+	writeJSON(w, http.StatusOK, resp)
 }

@@ -1863,6 +1863,10 @@ type agentdRunRequest struct {
 	History          []store.Message `json:"history,omitempty"` // 不含最后一条 user（沙箱 Run 会存 input）
 	RuntimeProfileID *string         `json:"runtime_profile_id,omitempty"`
 	OntologyEnabled  bool            `json:"ontology_enabled,omitempty"`
+	// REQ-660/REQ-637 售后（场景方案 §5.8）：任务上下文透传——简报（含上游交付段）追加进容器内
+	// 系统提示词，生效目录作为容器内文件工具与命令执行的根（容器启动按同路径挂载）。空=非任务会话。
+	TaskBrief   string `json:"task_brief,omitempty"`
+	TaskWorkDir string `json:"task_work_dir,omitempty"`
 }
 
 // runDocker docker 沙箱后端执行（§6.3，M10）：用户消息主平台落库 → 配置经启动时下发、
@@ -1901,6 +1905,12 @@ func (s *Service) runDocker(ctx context.Context, conv *store.Conversation, agent
 	if runScoped {
 		spec.RunID = runID
 	}
+	// REQ-660/REQ-637 售后（场景方案 §5.8）：会话绑定任务时生效目录随容器按同路径挂载——任务目录
+	// 是文件工具的授权根（与进程内 resolveWorkRoot 首位一致）；非任务会话仍挂智能体自身目录。
+	brief, taskDir := s.dockerTaskContext(conv)
+	if taskDir != "" {
+		spec.WorkDir = taskDir
+	}
 	ep, err := s.Runtime.Start(ctx, spec)
 	if err != nil {
 		s.emitAndRecord(ctx, conv, runID, newEvent("run.error", runID, map[string]any{
@@ -1926,6 +1936,7 @@ func (s *Service) runDocker(ctx context.Context, conv *store.Conversation, agent
 		Input: input, RunID: runID, History: histVals,
 		RuntimeProfileID: conv.RuntimeProfileID, OntologyEnabled: conv.OntologyEnabled,
 		DebugLevel: debug, DebugPersist: debugPersist,
+		TaskBrief: brief, TaskWorkDir: taskDir,
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, ep.URL+"/run", bytes.NewReader(body))
 	if err != nil {

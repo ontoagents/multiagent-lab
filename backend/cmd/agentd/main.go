@@ -58,6 +58,27 @@ type runRequest struct {
 	OntologyEnabled  bool            `json:"ontology_enabled,omitempty"`
 	DebugLevel       int             `json:"debug_level,omitempty"` // M17 阶段二：调试档经沙箱请求透传
 	DebugPersist     bool            `json:"debug_persist,omitempty"`
+	// REQ-660/REQ-637 售后（场景方案 §5.8）：任务上下文——生效目录作文件工具与命令执行根，
+	// 简报追加进系统提示词（主平台已把生效目录按同路径挂载进容器）
+	TaskBrief   string `json:"task_brief,omitempty"`
+	TaskWorkDir string `json:"task_work_dir,omitempty"`
+}
+
+// applyTaskContext 任务上下文在请求级 Agent 副本上生效（REQ-660）：不改动共享的 a.agent
+// （并发请求互不可见）；简报追加进指令（容器内装配的 ComposeInstruction 以此进系统提示词），
+// 生效目录作文件工具与命令执行的根。两字段皆空时返回原对象（非任务运行零开销）。
+func applyTaskContext(ag *store.Agent, brief, workDir string) *store.Agent {
+	if ag == nil || (brief == "" && workDir == "") {
+		return ag
+	}
+	cp := *ag
+	if workDir != "" {
+		cp.WorkDir = workDir
+	}
+	if brief != "" {
+		cp.Instruction = strings.TrimSpace(cp.Instruction) + brief
+	}
+	return &cp
 }
 
 type agentd struct {
@@ -196,7 +217,9 @@ func (a *agentd) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
-	res, rerr := a.svc.Run(ctx, conv, a.agent, runID, req.Input, req.DebugLevel, req.DebugPersist, emit) // M17 阶段二：调试档与入库开关经沙箱请求透传
+	// REQ-660：任务上下文在请求级副本上生效（简报进系统提示词、生效目录作文件工具根）
+	ag := applyTaskContext(a.agent, req.TaskBrief, req.TaskWorkDir)
+	res, rerr := a.svc.Run(ctx, conv, ag, runID, req.Input, req.DebugLevel, req.DebugPersist, emit) // M17 阶段二：调试档与入库开关经沙箱请求透传
 	if rerr != nil {
 		_ = sw("event", chat.NewErrorEvent(runID, "run_failed", rerr.Error()))
 	}

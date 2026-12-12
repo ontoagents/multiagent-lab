@@ -83,6 +83,25 @@ func (s *Service) TaskWorkRootOf(task *store.Task, conv *store.Conversation) str
 	return s.Assembler.TaskWorkRootOf(task, conv)
 }
 
+// dockerTaskContext docker 沙箱后端的任务上下文（REQ-660/REQ-637 售后；场景方案 §5.8）：
+// 会话绑定任务时取简报文本（含上游交付段）与生效工作目录——随运行请求下发（载荷 task_brief/
+// task_work_dir），生效目录由容器启动按同路径挂载。与进程内装配同源（taskBrief/taskWorkDir）；
+// 非任务会话两值皆空（容器行为与存量一致）。
+func (s *Service) dockerTaskContext(conv *store.Conversation) (string, string) {
+	if s == nil || s.Store == nil || conv == nil || conv.TaskID == nil || *conv.TaskID == "" {
+		return "", ""
+	}
+	task, err := s.Store.GetTask(*conv.TaskID)
+	if err != nil {
+		return "", ""
+	}
+	var upstream []store.UpstreamItem
+	if node, all, nerr := s.Store.TaskPlanNode(task); nerr == nil && node != nil {
+		upstream = store.UpstreamDeliverables(all, node)
+	}
+	return taskBrief(task, upstream), taskWorkDir(task.WorkDir)
+}
+
 // taskBrief 任务简报段（透镜来源 task_brief）：标题/目标/验收标准＋交付块协议＋上游交付。
 // 交付块由 REQ-639 解析成交付卡；「后台委派未全部完成不输出交付块」对应协调者自动回喂（REQ-640）。
 // 上游交付（REQ-655-8c1b/M463-8c1b，兑现 124 号 §4.8:363「子任务简报自动附上游交付物」）：子任务生效

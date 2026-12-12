@@ -845,6 +845,8 @@ function SecurityPanel() {
       const r = await api.settingsImport(payload)
       const lines = Object.entries(r.imported).map(([domain, s2]) => `${domain}：新建 ${s2.created} · 跳过 ${s2.skipped.length} · 失败 ${s2.failed}`)
       showToast(`配置导入完成——${lines.join('；')}（模型连接需手工重录 key）`)
+      // REQ-660/REQ-411 售后：引用重映射未命中与机器相关域的手工挂接提醒（导入回执 hints）
+      for (const h of r.hints ?? []) showToast(h, 'err')
       setTick((t) => t + 1)
     } catch (e: any) {
       showToast(e?.message ?? '导入失败（文件格式不正确？）', 'err')

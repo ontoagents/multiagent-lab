@@ -953,7 +953,7 @@ export const api = {
   settingsExport: () => req<Record<string, unknown>>('/api/settings/export'),
   /** M23①：配置面导入（同形态文件；按名去重保守导入，连接不带 key 需重录） */
   settingsImport: (payload: unknown) =>
-    req<{ imported: Record<string, { created: number; skipped: string[]; failed: number; errors?: string[] }> }>('/api/settings/import', {
+    req<{ imported: Record<string, { created: number; skipped: string[]; failed: number; errors?: string[] }>; hints?: string[] }>('/api/settings/import', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
