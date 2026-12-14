@@ -988,3 +988,25 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 /* REQ-493：设置页表格操作列 hover 显隐（灰图标钮常驻隐、行悬停现） */
 .provider-ops { opacity: 0; transition: opacity .15s ease; }
 .ant-table-row:hover .provider-ops, .provider-ops:focus-within { opacity: 1; }
+
+/* 任务详情右窗：视图切换醒目化＋时间线层次化（REQ-662-4e07；124 号 §6 详情右窗 / REQ-657 家族） */
+.task-pane-switch.ant-segmented { background: var(--oa-bg-subtle); padding: 2px; }
+.task-pane-switch .ant-segmented-item-label { padding: 3px 16px; font-weight: 600; font-size: 13px; }
+.task-pane-switch .ant-segmented-item-selected { color: var(--oa-accent); }
+.task-pane-switch-opt { display: inline-flex; align-items: center; gap: 6px; }
+.task-tl { position: relative; margin: 10px 0 0; padding: 0; list-style: none; }
+.task-tl::before { content: ''; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--oa-line); }
+.task-tl-date { position: relative; padding: 0 0 8px 26px; font-size: var(--oa-fs-caption); font-weight: 700; color: var(--oa-fg-3); letter-spacing: .05em; }
+.task-tl-date::before { content: ''; position: absolute; left: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--oa-line); }
+.task-tl-item { position: relative; padding: 0 0 14px 26px; }
+.task-tl-item:last-child { padding-bottom: 2px; }
+.task-tl-dot { position: absolute; left: 2px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--oa-bg-surface); border: 2px solid var(--oa-fg-3); box-sizing: border-box; }
+.task-tl-item.is-run .task-tl-dot, .task-tl-item.is-deliverable .task-tl-dot, .task-tl-item.dot-go .task-tl-dot { border-color: var(--oa-accent); background: var(--oa-accent); }
+.task-tl-item.dot-ok .task-tl-dot { border-color: var(--oa-ok); background: var(--oa-ok); }
+.task-tl-item.dot-warn .task-tl-dot { border-color: var(--oa-warn); background: var(--oa-warn); }
+.task-tl-item.dot-dim .task-tl-dot { border-color: var(--oa-fg-3); background: var(--oa-fg-3); }
+.task-tl-item.is-comment .task-tl-dot { border-color: var(--oa-fg-3); background: var(--oa-bg-surface); }
+.task-tl-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--oa-fs-caption); }
+.task-tl-title { color: var(--oa-fg); font-weight: 500; }
+.task-tl-meta { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); margin-top: 2px; }
+.task-tl-body { font-size: var(--oa-fs-caption); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
