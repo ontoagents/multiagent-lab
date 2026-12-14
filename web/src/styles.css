@@ -312,6 +312,11 @@ body { font-size: 13px; background: var(--oa-bg-app); }
    （配合气泡内 15% 留白仍不产生横向滚动）；输入区/停止钮同源取值保持三段对齐。 */
 .chat { --chat-col: min(1280px, 100%); }
 .msg-list { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+/* 报障迭代（2026-12-14）：清单卡与消息列同列时消息列溢出压到发送区——.ant-bubble-list
+   是 flex 项且默认 min-height:auto（内容高，被自身 max-height:100% 钳到整列高 H 而非
+   剩余高 H−清单高），总高 H+清单高溢出 .msg-list 底部、叠在非定位的发送区上；
+   允许收缩到剩余空间后内层 scroll-box 的 max-height:100% 才有正确基准。 */
+.msg-list > .ant-bubble-list { min-height: 0; }
 .msg-list .ant-bubble { max-width: var(--chat-col); margin-inline: auto; }
 .msg-empty { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
 /* 运行中为悬浮「停止生成」预留底部空间，避免遮挡流式正文 */
