@@ -25,6 +25,8 @@ type AgentParticipation struct {
 
 // RunInterventions 介入频次（口径=approval.request+run.interrupted〔kind 分列〕+steer.pushed+
 // hook.denied+run.preempted 计数；granted/denied 决议结构比；委派沿 subagent.delegate phase 分布）。
+// ApprovalRequests 是审批请求总数：工具审批走 interrupt 挂起（run.interrupted kind=approval，不发
+// approval.request——该事件只在外部运行时权限转审批路径上发），两条路径都计入，避免「批准 2 / 请求 0」。
 type RunInterventions struct {
 	ApprovalRequests int            `json:"approval_requests"`
 	ApprovalGranted  int            `json:"approval_granted"`
@@ -187,6 +189,9 @@ func DeriveRunMetrics(runID string, evs []*RunEvent) *RunMetrics {
 				m.Interventions.InterruptedBy = map[string]int{}
 			}
 			m.Interventions.InterruptedBy[kind]++
+			if kind == "approval" {
+				m.Interventions.ApprovalRequests++ // 工具审批挂起＝一次审批请求（与 approval.request 路径互斥不重叠）
+			}
 		case "steer.pushed":
 			m.Interventions.SteerPushed++
 		case "hook.denied":

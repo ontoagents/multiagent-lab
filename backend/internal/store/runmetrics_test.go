@@ -94,6 +94,31 @@ func TestRunMetrics_Req557(t *testing.T) {
 	}
 }
 
+// TestRunMetrics_ToolApprovalInterrupt_Req557 工具审批走 interrupt 挂起（run.interrupted kind=approval，
+// 不发 approval.request）——请求计数并入 ApprovalRequests，与决议数对得上（修「审批 0（批准 2）」）。
+func TestRunMetrics_ToolApprovalInterrupt_Req557(t *testing.T) {
+	evs := []*RunEvent{
+		{RunID: "r1", Type: "run.started", Data: `{}`},
+		{RunID: "r1", Type: "run.interrupted", Data: `{"kind":"approval","tool_name":"run_command"}`},
+		{RunID: "r1", Type: "approval.granted", Data: `{}`},
+		{RunID: "r1", Type: "run.interrupted", Data: `{"kind":"ask_human"}`},
+		{RunID: "r1", Type: "run.interrupted", Data: `{"kind":"approval","tool_name":"write_file"}`},
+		{RunID: "r1", Type: "approval.denied", Data: `{}`},
+		{RunID: "r1", Type: "run.interrupted", Data: `{"kind":"conflict"}`},
+		// 外部运行时权限转审批路径：approval.request（不发 run.interrupted）
+		{RunID: "r1", Type: "approval.request", Data: `{"tool_name":"kubectl_get"}`},
+		{RunID: "r1", Type: "approval.granted", Data: `{}`},
+	}
+	m := DeriveRunMetrics("r1", evs)
+	iv := m.Interventions
+	if iv.ApprovalRequests != 3 || iv.ApprovalGranted != 2 || iv.ApprovalDenied != 1 {
+		t.Fatalf("审批请求应含工具审批挂起（2 次挂起＋1 次 approval.request＝3）: %+v", iv)
+	}
+	if iv.InterruptedBy["approval"] != 2 || iv.InterruptedBy["ask_human"] != 1 || iv.InterruptedBy["conflict"] != 1 {
+		t.Fatalf("挂起分列失真: %+v", iv.InterruptedBy)
+	}
+}
+
 func TestMemberUsageStats_Req557(t *testing.T) {
 	st := newMetricsTestStore(t)
 	aid := "builtin-assistant"

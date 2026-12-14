@@ -91,6 +91,16 @@ func TestRepeatedPauseResumeAfterRestart(t *testing.T) {
 		if result.err != nil || (round == 2 && result.runID == firstRun) {
 			t.Fatalf("round %d resume: %+v", round, result)
 		}
+		// 暂停收束不得误报「插话未消费」：pause 标记条目是挂起机制的载体，不是插话
+		events, err := st.ListEvents(conv.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ev := range events {
+			if ev.Type == "run.warning" && strings.Contains(ev.Data, "插话未消费") {
+				t.Fatalf("round %d 暂停误报插话未消费：%s", round, ev.Data)
+			}
+		}
 		conv, err = st.GetConversation(conv.ID)
 		if err != nil {
 			t.Fatal(err)

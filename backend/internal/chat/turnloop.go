@@ -41,7 +41,19 @@ import (
 // runItem TurnLoop 条目（gob 编码入 checkpoint——字段保持可 gob 基本类型）。
 type runItem struct {
 	Content string // steer 插话文本（kind=steer）；start 条目为原始输入（历史已含，仅作标记）
-	Kind    string // start | steer
+	Kind    string // start | steer | pause（REQ-558 安全点挂起的标记条目，内容为占位符）
+}
+
+// unhandledSteers 收束时未消费的插话条目数。pause 标记条目（kind=pause）是挂起机制自身的载体——
+// 随 checkpoint 留给恢复接管，不是插话；此前它被一并计入「插话未消费」警告，每次暂停都误报一条。
+func unhandledSteers(items []runItem) int {
+	n := 0
+	for _, it := range items {
+		if it.Kind != "pause" {
+			n++
+		}
+	}
+	return n
 }
 
 // turnLoopEnabled TurnLoop 引擎开关（默认开；CHAT_TURNLOOP=0 回滚 adk.Runner 直跑路径）。
@@ -259,7 +271,7 @@ func (s *Service) runTurnLoop(runCtx context.Context, rc *runConsumer, conv *sto
 				"message": "TurnLoop checkpoint 保存失败（恢复能力降级）: " + exit.CheckpointErr.Error(),
 			}, rc.emit)
 		}
-		if n := len(exit.UnhandledItems); n > 0 {
+		if n := unhandledSteers(exit.UnhandledItems); n > 0 {
 			s.emitRunEvent(conv.ID, runID, "run.warning", map[string]any{
 				"message": fmt.Sprintf("%d 条插话未消费（运行已收束）——内容已落消息流，重新发送即可继续", n),
 			}, rc.emit)

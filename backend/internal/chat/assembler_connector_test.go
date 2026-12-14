@@ -1,5 +1,6 @@
 // REQ-214/M46 装配链连接器集成单测：Connectors 引用 → 插件服务 MCP 工具装配（stub kubectl）、
-// 告警降级路径（插件未启用/连接器缺失/白名单绕过拒绝）、快照脱敏（k8s/ssh 只透出实例名+类型）。
+// 告警降级路径（插件未启用/连接器缺失/白名单绕过拒绝）、快照脱敏（k8s/ssh 只透出实例名+类型）、
+// devops 研发数据源装配（REQ-554 验收项「智能体工具面装配」）。
 package chat
 
 import (
@@ -13,6 +14,7 @@ import (
 	"github.com/ontoagents/ontoagents/backend/internal/connector"
 	"github.com/ontoagents/ontoagents/backend/internal/secrets"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
+	"github.com/ontoagents/ontoagents/backend/internal/tool"
 )
 
 func newAssemblerFixture(t *testing.T) (*Assembler, *store.Store, *secrets.Box) {
@@ -130,5 +132,58 @@ func TestAssembleConnectorPluginLoopGuard(t *testing.T) {
 	tb := asm.assembleOnly(context.Background(), t, ag)
 	if !strings.Contains(warningsJoined(tb), "绕过连接器授权") {
 		t.Fatalf("应拒绝白名单绕过: %s", warningsJoined(tb))
+	}
+}
+
+// devops 连接器（REQ-554/M361）授权给智能体后经插件服务装配进工具面（验收项「智能体工具面装配」）：
+// testreport 组零子进程，跨平台可跑；只读标注随握手登记，危险档免审。此前 kind 分支漏了 devops，
+// 落到「缺少连接目标」被跳过——连接器测试成功、授权也在，运行时却一件工具都装不上。
+func TestAssembleConnectorDevopsEndToEnd(t *testing.T) {
+	asm, st, box := newAssemblerFixture(t)
+	p := connector.NewPlugin(st, box, "")
+	srv := httptest.NewServer(p.Handler())
+	defer srv.Close()
+	asm.PluginEndpoint = srv.URL
+	tool.ResetMCPToolsCacheForTest(0)
+	tool.ResetMCPReadOnlyHintsForTest()
+
+	c, err := st.CreateConnector(&store.Connector{
+		Kind: store.ConnectorKindDevops, Name: "repo-tr",
+		Config: map[string]any{"datasource": "testreport"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := &store.Agent{Name: "tester", Connectors: []string{c.ID}}
+	tb := asm.assembleOnly(context.Background(), t, ag)
+
+	full := "repo-tr__test_report_parse"
+	found := false
+	for _, bt := range tb.Tools {
+		if ti, ierr := bt.Info(context.Background()); ierr == nil && ti != nil && ti.Name == full {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("应装配出 %s，告警=%s", full, warningsJoined(tb))
+	}
+	if tb.SourceOf[full] != "mcp:repo-tr" {
+		t.Fatalf("来源标注: %s", tb.SourceOf[full])
+	}
+	if strings.Contains(warningsJoined(tb), "缺少连接目标") {
+		t.Fatalf("devops 不应落到「缺少连接目标」分支: %s", warningsJoined(tb))
+	}
+	if tool.IsDangerousTool(full) {
+		t.Fatalf("%s 带只读标注，危险档应免审", full)
+	}
+
+	// 插件服务未启用：与 k8s/ssh 同口径降级告警，不阻断装配（内置工具照常，只少这一件）
+	asm.PluginEndpoint = ""
+	tb2 := asm.assembleOnly(context.Background(), t, ag)
+	if !strings.Contains(warningsJoined(tb2), "插件服务") {
+		t.Fatalf("插件未启用应告警: 告警=%s", warningsJoined(tb2))
+	}
+	if _, loaded := tb2.SourceOf[full]; loaded {
+		t.Fatalf("插件未启用时不应装配 %s", full)
 	}
 }

@@ -1573,8 +1573,8 @@ func (a *Assembler) fetchMCPEndpoint(ctx context.Context, tb *toolBundle, name, 
 
 // step 3) MCP 端点装配（M9 §6.11；REQ-214/M46 起挂载单元 server → 连接器实例）：
 //
-//	a.Connectors 引用（agent 级连接白名单）——mcp 直通走 config.url，kubernetes/ssh 由平台
-//	托管插件服务承载（同一条 MCP 客户端管线：{连接器实例名}__{tool} 前缀、审批/审计自动生效，
+//	a.Connectors 引用（agent 级连接白名单）——mcp 直通走 config.url，kubernetes/ssh/devops 由
+//	平台托管插件服务承载（同一条 MCP 客户端管线：{连接器实例名}__{tool} 前缀、审批/审计自动生效，
 //	凭据服务端绑定不进工具参数）；ag.MCPServers 为存量兼容残留（启动迁移后为空，双保险保留）。
 //	连接失败降级继续，不阻断运行。
 func (a *Assembler) stepMCPTools(ctx context.Context, ag *store.Agent, tb *toolBundle) {
@@ -1627,7 +1627,9 @@ func (a *Assembler) stepMCPTools(ctx context.Context, ag *store.Agent, tb *toolB
 				//（assembleA2AMembers）；single/transfer 模式下如实告警不误报「缺连接目标」
 				tb.Warnings = append(tb.Warnings, fmt.Sprintf("A2A 连接器 %s 仅在项目 agent_as_tool 协作面生效为外部成员，当前装配形态未消费", c.Name))
 				continue
-			case store.ConnectorKindKubernetes, store.ConnectorKindSSH:
+			case store.ConnectorKindKubernetes, store.ConnectorKindSSH, store.ConnectorKindDevops:
+				// devops（REQ-554/M361 研发数据源）与 k8s/ssh 同由插件服务承载——此前漏在此分支外，
+				// 落到「缺少连接目标」被跳过（授权后运行时一件工具都装不上）。
 				if pluginBase == "" {
 					tb.Warnings = append(tb.Warnings, fmt.Sprintf("连接器 %s（%s）需要插件服务但平台未启用（CONNECTOR_PLUGIN_ADDR），本次运行不加载其工具", c.Name, c.Kind))
 					continue
