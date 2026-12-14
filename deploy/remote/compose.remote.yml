@@ -17,7 +17,7 @@ services:
       # 演示域名（Caddyfile 内 ACME 自动 HTTPS）；本地试验可改 Caddyfile 为 :80 纯 HTTP
       DEMO_DOMAIN: ${DEMO_DOMAIN:-demo.example.com}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./remote/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

@@ -1,0 +1,20 @@
+# 账号式访问保护（比赛「可访问系统：系统链接＋账号」的部署层解法；与 remote/compose.auth.yml 配套）：
+# - 平台自身不做账户体系（Q-5），浏览器里的账号口令由 Caddy basic_auth 校验——口令哈希用
+#   `docker run --rm caddy:2-alpine caddy hash-password --plaintext '<口令>'` 生成；
+# - 校验通过后由代理注入平台令牌 X-Platform-Token（backend 的 accessAuth 认这个头）——
+#   浏览器端不保存令牌；未通过口令校验的请求到不了 backend；
+# - 反代会带 X-Forwarded-For，backend 据此判定为非本机来源、不再豁免回环；
+# - SSE 直通（flush_interval -1）；卫星端口 8090/8091/6333 不进反代。
+# 环境变量经 compose.auth.yml 注入 caddy 容器：DEMO_DOMAIN / JUDGE_USER / JUDGE_PASSWORD_HASH / PLATFORM_TOKEN。
+{$DEMO_DOMAIN} {
+	encode gzip
+
+	basic_auth {
+		{$JUDGE_USER} {$JUDGE_PASSWORD_HASH}
+	}
+
+	reverse_proxy backend:8080 {
+		header_up X-Platform-Token {$PLATFORM_TOKEN}
+		flush_interval -1
+	}
+}

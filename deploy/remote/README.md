@@ -40,3 +40,23 @@ docker compose ps
 - **seed**：演示资产灌装见 `../demo-seed.sh`（幂等）；重置 `../demo-reset.sh`。
 - 修复注：compose/helm 已显式 `ADDR`（REQ-556——镜像默认回环经发布端口不可达的实测缺陷②③）；
   三镜像 Dockerfile 行内注续行断裂（实测缺陷①）已修。
+
+## 账号式访问（「系统链接＋账号」；2026-12-14 比赛交付）
+
+在远程档之上再叠一层 `remote/compose.auth.yml`：Caddy 改用 `Caddyfile.auth`——浏览器账号口令
+（basic_auth）校验通过后由代理注入 `PLATFORM_TOKEN`，浏览器端不保存令牌；卫星端口仍不进反代。
+
+```bash
+cd deploy
+export DEMO_DOMAIN=demo.example.com
+export PLATFORM_TOKEN=<强随机串>              # 与 backend 同值（compose.auth.yml 强制）
+export JUDGE_USER=<评委账号>
+export JUDGE_PASSWORD_HASH=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext '<口令>')
+docker compose -f docker-compose.yml -f remote/compose.remote.yml -f remote/compose.auth.yml up -d
+```
+
+- 验证（2026-12-14）：真实 `caddy:2-alpine` ＋ 真实 backend 二进制端到端——无凭证 401 / 正确凭证 200 /
+  只读凭证写操作 403 / SPA 与静态资源可达 / 令牌不出现在响应头。
+- 内网无公网：`Caddyfile.auth` 首行改 `:80`（纯 HTTP 试验）或 `tls internal`（自签，访客浏览器需信任）。
+- 修复注：`compose.remote.yml` 的 Caddyfile 挂载原写 `./Caddyfile`——按 Compose 规则相对首个 `-f` 文件
+  目录解析、指向不存在的 `deploy/Caddyfile`；已改 `./remote/Caddyfile`。

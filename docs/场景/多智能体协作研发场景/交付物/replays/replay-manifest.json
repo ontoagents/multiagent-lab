@@ -1,0 +1,313 @@
+{
+  "format": "ontoagents-replay-manifest",
+  "recorded_with": "确定性桩模型驱动真实后端录制（record_replays.py）",
+  "replays": [
+    {
+      "file": "01_命令行待办工具_标准分层协作.json",
+      "title": "命令行待办工具",
+      "requirement": "为个人日常事务写一个 Go 命令行待办管理器：支持 add <标题> 新增、list 列出全部、done <编号> 标记完成三条子命令；数据存本地 JSON 文件（路径可用环境变量 TODO_FILE 覆盖，缺省 todo.json）；不引入第三方依赖。",
+      "parent_task_id": "1508939d7c0f8c52e802280381119117",
+      "status": "done",
+      "nodes": [
+        {
+          "stage": 1,
+          "id": "design",
+          "title": "方案设计",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 1,
+          "id": "testplan",
+          "title": "测试方案",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 2,
+          "id": "dev",
+          "title": "开发实现",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 3,
+          "id": "testrun",
+          "title": "测试执行",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 4,
+          "id": "accept",
+          "title": "验收结论",
+          "state": "done",
+          "assignee": null
+        }
+      ],
+      "interventions": [
+        "确认路线图（在预览卡给「测试执行」加了一条验收项）；首批并行启动 2 个节点",
+        "对运行中的子任务插话：【插话】方案设计请补充「数据文件并发写」的风险：两个进程同时写同一个 JSON 文件时后写覆盖先写，并说明本期的缓解办法。",
+        "确认子任务「方案设计」交付",
+        "确认子任务「测试方案」交付",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "确认子任务「开发实现」交付",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test -json ./... > test-output.jsonl; echo exit=$?; go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "测试阶段（免确认门）了结后编排器被唤醒，滚动填实留空的验收阶段：「验收结论」已落实",
+        "确认子任务「验收结论」交付",
+        "全部子任务了结，父任务转「等你·待确认交付」——整体确认"
+      ],
+      "event_count": 110,
+      "event_types": {
+        "run.started": 9,
+        "skill.loaded": 2,
+        "context.stats": 7,
+        "tool.call": 23,
+        "tool.result": 23,
+        "message.segment": 8,
+        "run.finished": 9,
+        "memory.extract": 9,
+        "memory.candidates": 9,
+        "steer.pushed": 1,
+        "run.preempted": 1,
+        "steer.applied": 1,
+        "state.changed": 4,
+        "run.interrupted": 2,
+        "approval.granted": 2
+      },
+      "fidelity": {
+        "event_count": 110,
+        "message_delta": false,
+        "model_step": false,
+        "runs": 9,
+        "schema_versions": [
+          2
+        ],
+        "tool_result_truncated": false,
+        "unfinished_runs": 0
+      },
+      "artifacts": [
+        "accept.md",
+        "design.md",
+        "go.mod",
+        "main.go",
+        "main_test.go",
+        "test-output.jsonl",
+        "test-plan.md",
+        "test-report.md"
+      ]
+    },
+    {
+      "file": "02_配置热加载_分歧裁决与打回重做.json",
+      "title": "配置热加载",
+      "requirement": "为服务 configsvc 增加配置文件热加载：config.json 变更后无需重启进程即生效；新配置不合法（JSON 损坏或字段越界）时保留旧值继续服务。现有代码在工作目录（启动时读一次配置）。",
+      "parent_task_id": "7fbe2c0653ca8c3ef3f47b0805da396f",
+      "status": "done",
+      "nodes": [
+        {
+          "stage": 1,
+          "id": "design",
+          "title": "方案设计",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 1,
+          "id": "review",
+          "title": "方案评审",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 1,
+          "id": "testplan",
+          "title": "测试方案",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 2,
+          "id": "dev",
+          "title": "核心实现",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 3,
+          "id": "testrun",
+          "title": "测试执行",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 4,
+          "id": "accept",
+          "title": "验收结论",
+          "state": "done",
+          "assignee": null
+        }
+      ],
+      "interventions": [
+        "打回路线图：设计阶段缺少评审环节：请在设计阶段加一个「方案评审」节点并由软件验收负责，测试方案改为依赖方案设计与评审结论，开发同时依赖方案评审。",
+        "编排器按打回意见重出路线图（设计阶段新增「方案评审」节点）——确认路线图",
+        "确认子任务「方案设计」交付",
+        "「方案评审」提交结构化评审（立场 disagree，反对要点 2 条、替代方案 2 条）——命中分歧规则，运行挂起",
+        "人工裁决：采用第三案——采纳评审方的口径收敛意见并补充：本期不引入 fsnotify 依赖，检测保持轮询但间隔收敛到 50ms；「变更即生效」定义为内容变更在一个检测周期内生效；listen_addr 变更明确列为不支持热加载（需重启）；开发须补并发读写单测。",
+        "确认子任务「方案评审」交付",
+        "确认子任务「测试方案」交付",
+        "暂停运行中的「核心实现」",
+        "运行已在安全点收束并落 checkpoint（pause_state={\"checkpoint_id\":\"ckpt_5b440fb62280f681bf05d5690d2cb3d2\",\"run_id\":\"5b440fb62280f681bf05d5690d2cb3d2\",\"paused_at\":\"2026-12-14T05:39:50Z\"}）——恢复运行",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "打回「核心实现」交付：要求补并发读写单测后重新交付",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "确认子任务「核心实现」交付",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test -json ./... > test-output.jsonl; echo exit=$?; go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "确认子任务「验收结论」交付",
+        "全部子任务了结，父任务转「等你·待确认交付」——整体确认"
+      ],
+      "event_count": 155,
+      "event_types": {
+        "run.started": 14,
+        "skill.loaded": 2,
+        "context.stats": 9,
+        "tool.call": 31,
+        "tool.result": 30,
+        "message.segment": 9,
+        "run.finished": 14,
+        "memory.extract": 13,
+        "memory.candidates": 13,
+        "review.submitted": 1,
+        "conflict.detected": 1,
+        "state.changed": 8,
+        "run.interrupted": 4,
+        "conflict.resolved": 1,
+        "run.paused": 1,
+        "run.resumed": 1,
+        "approval.granted": 3
+      },
+      "fidelity": {
+        "event_count": 155,
+        "message_delta": false,
+        "model_step": false,
+        "runs": 13,
+        "schema_versions": [
+          2
+        ],
+        "tool_result_truncated": false,
+        "unfinished_runs": 0
+      },
+      "artifacts": [
+        "accept.md",
+        "config.go",
+        "config.json",
+        "design.md",
+        "go.mod",
+        "main.go",
+        "reload.go",
+        "reload_concurrent_test.go",
+        "reload_test.go",
+        "review.md",
+        "test-output.jsonl",
+        "test-plan.md",
+        "test-report.md"
+      ]
+    },
+    {
+      "file": "03_导出CSV报表_A2A委派与受阻处置.json",
+      "title": "导出 CSV 报表",
+      "requirement": "为数据面板（Go 包 dashboard，行记录为列名到取值的映射）增加 CSV 导出能力：导出列可配置（未配置时导出全部列并保持稳定列序）；转义遵循 RFC 4180（含逗号、引号、换行的字段加引号，引号写成两个）。",
+      "parent_task_id": "fac438863fcb28c79da13fddaa091369",
+      "status": "done",
+      "nodes": [
+        {
+          "stage": 1,
+          "id": "design",
+          "title": "导出接口设计",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 2,
+          "id": "export_core",
+          "title": "导出核心实现",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 2,
+          "id": "sample_data",
+          "title": "样例数据生成",
+          "state": "cancelled",
+          "assignee": null
+        },
+        {
+          "stage": 2,
+          "id": "export_test",
+          "title": "导出用例编写",
+          "state": "done",
+          "assignee": null
+        },
+        {
+          "stage": 3,
+          "id": "accept",
+          "title": "验收结论",
+          "state": "done",
+          "assignee": null
+        }
+      ],
+      "interventions": [
+        "接入配置：A2A 连接器「csv-exporter」注册成功（对第二套实例真握手取到卡片）；团队「导出攻坚组」＝软件开发（协调者）＋软件测试，协调者把外部专家作为 A2A 外部成员",
+        "确认路线图（「导出核心实现」派给团队「导出攻坚组」）",
+        "确认子任务「导出接口设计」交付",
+        "取消「样例数据生成」（数据面板已有内置演示数据，这个节点多余）",
+        "批准工具调用：csv-exporter（\"{\\\"request\\\": \\\"请为 Go 包 dashboard 实现 CSV 导出：行类型为 Row（map[string]any）；导出列可配置，未配置时按键名升序导出全部列；转义遵循 RFC 4180；签名 ExportCSV(w io.Writer, rows []R）",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go vet ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "「导出用例编写」因依赖被取消而受阻，父任务转「等你·等回答」——处置：仍然启动",
+        "确认子任务「导出核心实现」交付",
+        "批准工具调用：run_command（\"{\\\"command\\\": \\\"go test -json ./... > test-output.jsonl; echo exit=$?; go test ./...\\\", \\\"timeout_sec\\\": 300}\"）",
+        "确认子任务「导出用例编写」交付",
+        "确认子任务「验收结论」交付",
+        "全部子任务了结，父任务转「等你·待确认交付」——整体确认"
+      ],
+      "event_count": 96,
+      "event_types": {
+        "run.started": 9,
+        "skill.loaded": 1,
+        "context.stats": 6,
+        "tool.call": 18,
+        "tool.result": 18,
+        "message.segment": 6,
+        "run.finished": 9,
+        "memory.extract": 6,
+        "memory.candidates": 6,
+        "state.changed": 6,
+        "run.interrupted": 3,
+        "approval.granted": 3,
+        "subagent.delegate": 1,
+        "external.audit": 4
+      },
+      "fidelity": {
+        "event_count": 96,
+        "message_delta": false,
+        "model_step": false,
+        "runs": 9,
+        "schema_versions": [
+          2
+        ],
+        "tool_result_truncated": false,
+        "unfinished_runs": 0
+      },
+      "artifacts": [
+        "SAMPLE.md",
+        "accept.md",
+        "csv-design.md",
+        "csv_export.go",
+        "csv_export_test.go",
+        "go.mod",
+        "panel.go",
+        "test-output.jsonl",
+        "test-report.md"
+      ]
+    }
+  ]
+}

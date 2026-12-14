@@ -1,0 +1,16 @@
+# 账号式访问叠加档（与 docker-compose.yml、remote/compose.remote.yml 叠加）：
+#   cd deploy
+#   export DEMO_DOMAIN=demo.example.com PLATFORM_TOKEN=<强随机串>
+#   export JUDGE_USER=<账号> JUDGE_PASSWORD_HASH=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext '<口令>')
+#   docker compose -f docker-compose.yml -f remote/compose.remote.yml -f remote/compose.auth.yml up -d
+# 变化：Caddy 改用 Caddyfile.auth——浏览器账号口令（basic_auth）校验通过后，由代理注入
+# PLATFORM_TOKEN；评委在浏览器里只接触账号口令，平台令牌不出现在浏览器端。
+# 前置：base 的 backend 须用同一个 PLATFORM_TOKEN 启动（docker-compose.yml 已从环境透传）。
+services:
+  caddy:
+    environment:
+      PLATFORM_TOKEN: ${PLATFORM_TOKEN:?账号式访问必须设置 PLATFORM_TOKEN（与 backend 同值）}
+      JUDGE_USER: ${JUDGE_USER:?请设置评委账号 JUDGE_USER}
+      JUDGE_PASSWORD_HASH: ${JUDGE_PASSWORD_HASH:?请设置口令哈希 JUDGE_PASSWORD_HASH（caddy hash-password 生成）}
+    volumes:
+      - ./remote/Caddyfile.auth:/etc/caddy/Caddyfile:ro
