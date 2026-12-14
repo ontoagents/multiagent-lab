@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Breadcrumb, Button, Drawer, Form, Input, Modal, Segmented, Select, Splitter, Switch, Tag, Tooltip, Typography } from 'antd'
 import type { InputRef } from 'antd'
 import {
@@ -416,8 +416,6 @@ const RUN_REASON_LABEL: Record<string, string> = {
   max_iterations: '◈ 已达最大步数上限（已收尾）',
   error: '⚠ 运行失败',
 }
-/** 时间线按日分组的日期行（2026-12-14 界面优化：层次时间线） */
-const tlDateLabel = (d: string) => `${d.slice(5, 7)} 月 ${d.slice(8, 10)} 日`
 /** 状态记录节点配色：完成=ok、取消/跳过=灰、等待=warn，其余（进行/待开始）=主色 */
 const TL_DOT: Record<string, string> = { done: 'dot-ok', cancelled: 'dot-dim', skipped: 'dot-dim', waiting: 'dot-warn' }
 
@@ -918,17 +916,39 @@ function TaskDetail({
   // 切换任务主体时重置子详情导航
   useEffect(() => setSubTaskId(null), [taskId])
   useEffect(() => setPane('process'), [taskId])
-  // REQ-662-4e07：时间线按日分组（条目本身按新→旧排——沿 API 序，分组只插日期分隔行）
-  const tlGroups = useMemo(() => {
-    const out: { date: string; items: TaskTimelineItem[] }[] = []
-    for (const it of timeline) {
-      const d = (it.created_at || '').slice(0, 10)
-      const last = out[out.length - 1]
-      if (last && last.date === d) last.items.push(it)
-      else out.push({ date: d, items: [it] })
+  // REQ-662-4e07 迭代：时间线按运行轮次分组——同 run_id 的条目聚为一轮（run 汇总卡作轮头），无 run_id 的
+  // 条目（人工动作：确认/打回/评论等）独立成节点；轮次编号按时间旧→新为第 1..N 轮（列表新→旧展示）
+  type TlRound = { kind: 'round'; key: string; runId: string; run?: TaskTimelineItem; items: TaskTimelineItem[]; pos: number; no?: number }
+  type TlSingle = { kind: 'single'; key: string; item: TaskTimelineItem; pos: number }
+  const tlBlocks = useMemo<(TlRound | TlSingle)[]>(() => {
+    const blocks: (TlRound | TlSingle)[] = []
+    const byRun = new Map<string, TlRound>()
+    timeline.forEach((it, pos) => {
+      const rid = (it.run_id || '').trim()
+      if (!rid) {
+        blocks.push({ kind: 'single', key: it.kind + it.id, item: it, pos })
+        return
+      }
+      let r = byRun.get(rid)
+      if (!r) {
+        r = { kind: 'round', key: 'round-' + rid, runId: rid, items: [], pos }
+        byRun.set(rid, r)
+        blocks.push(r)
+      }
+      if (it.kind === 'run' && !r.run) r.run = it
+      else r.items.push(it)
+    })
+    const total = blocks.filter((b) => b.kind === 'round').length
+    let seen = 0
+    for (const b of blocks) {
+      if (b.kind === 'round') {
+        seen++
+        b.no = total - seen + 1
+      }
     }
-    return out
+    return blocks
   }, [timeline])
+  const tlDateLabel = (d: string) => `${d.slice(5, 7)} 月 ${d.slice(8, 10)} 日`
   const refresh = () => {
     load()
     onChanged()
@@ -980,6 +1000,44 @@ function TaskDetail({
   const processable = !t.parent_id && (!!t.plan?.split || stageGroups.length > 0)
   // REQ-662-4e07 醒目切换：过程选项带「等你／受阻」节点角标——有要处理的事一眼可见
   const waitCount = stageGroups.flatMap((g) => g.nodes ?? []).filter((n) => n.state === 'waiting' || n.state === 'blocked').length
+  // REQ-662-4e07：时间线条目渲染（轮次块子条目与独立节点共用）
+  const renderTlEntry = (it: TaskTimelineItem) => (
+    <>
+      {it.kind === 'status' && it.status && (
+        <>
+          <div className="task-tl-head">
+            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{STATUS_LABEL[it.status.to_status as TaskStatus] ?? it.status.to_status}{it.status.waiting_kind ? `·${WAITING_LABEL[it.status.waiting_kind] ?? it.status.waiting_kind}` : ''}</Tag>
+            {it.status.reason && <span className="task-tl-title">{it.status.reason}</span>}
+          </div>
+          <div className="task-tl-meta">
+            {it.status.from_status !== it.status.to_status ? `${STATUS_LABEL[it.status.from_status as TaskStatus] ?? it.status.from_status} → ` : ''}
+            {it.status.run_id ? `run ${it.status.run_id.slice(0, 8)} · ` : ''}
+            {it.status.actor === 'user' ? '用户' : '系统'} · {it.status.created_at.slice(0, 19).replace('T', ' ')}
+          </div>
+        </>
+      )}
+      {it.kind === 'comment' && it.comment && (
+        <>
+          <div className="task-tl-head">
+            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>评论</Tag>
+          </div>
+          <div className="task-tl-body">{it.comment.content}</div>
+          <div className="task-tl-meta">
+            {it.comment.run_id ? `触发 run ${it.comment.run_id.slice(0, 8)} · ` : ''}{it.comment.created_at.slice(0, 19).replace('T', ' ')}
+          </div>
+        </>
+      )}
+      {it.kind === 'deliverable' && it.deliverable && (
+        <DeliverableCard
+          d={it.deliverable}
+          engineering={detail.context.engineering}
+          taskWaiting={t.status === 'waiting' && t.waiting_kind === 'deliverable'}
+          onConfirm={() => doAction(() => api.confirmTask(t.id), '已完成')}
+          onReject={() => { setRejectText(''); setRejectOpen(true) }}
+        />
+      )}
+    </>
+  )
   const engName = engineerings.find((w) => w.id === t.engineering_id)?.name ?? t.engineering_id
   // T7：选中子任务→内嵌渲染子任务详情（复用任务详情，带返回父任务）
   if (subTaskId) {
@@ -1164,73 +1222,67 @@ function TaskDetail({
             </Typography.Text>
           ) : (
             <ul className="task-tl">
-              {tlGroups.map((g) => (
-                <Fragment key={g.date}>
-                  <li className="task-tl-date">{tlDateLabel(g.date)}</li>
-                  {g.items.map((it) => (
-                    <li
-                      key={it.kind + it.id}
-                      className={`task-tl-item is-${it.kind}${it.kind === 'status' && it.status ? ` ${TL_DOT[it.status.to_status] ?? 'dot-go'}` : ''}`}
-                    >
-                      <span className="task-tl-dot" />
-                      {it.kind === 'status' && it.status && (
-                        <>
-                          <div className="task-tl-head">
-                            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{STATUS_LABEL[it.status.to_status as TaskStatus] ?? it.status.to_status}{it.status.waiting_kind ? `·${WAITING_LABEL[it.status.waiting_kind] ?? it.status.waiting_kind}` : ''}</Tag>
-                            {it.status.reason && <span className="task-tl-title">{it.status.reason}</span>}
-                          </div>
-                          <div className="task-tl-meta">
-                            {it.status.from_status !== it.status.to_status ? `${STATUS_LABEL[it.status.from_status as TaskStatus] ?? it.status.from_status} → ` : ''}
-                            {it.status.run_id ? `run ${it.status.run_id.slice(0, 8)} · ` : ''}
-                            {it.status.actor === 'user' ? '用户' : '系统'} · {it.status.created_at.slice(0, 19).replace('T', ' ')}
-                          </div>
-                        </>
-                      )}
-                      {it.kind === 'comment' && it.comment && (
-                        <>
-                          <div className="task-tl-head">
-                            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>评论</Tag>
-                          </div>
-                          <div className="task-tl-body">{it.comment.content}</div>
-                          <div className="task-tl-meta">
-                            {it.comment.run_id ? `触发 run ${it.comment.run_id.slice(0, 8)} · ` : ''}{it.comment.created_at.slice(0, 19).replace('T', ' ')}
-                          </div>
-                        </>
-                      )}
-                      {it.kind === 'run' && it.run && (
-                        <>
-                          <div className="task-tl-head" data-testid={`timeline-run-${it.run_id}`}>
-                            <Tag style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>运行</Tag>
+              {(() => {
+                const nodes: JSX.Element[] = []
+                let prevDate = ''
+                tlBlocks.forEach((b, bi) => {
+                  const rep = b.kind === 'round' ? (b.run ?? b.items[0]) : b.item
+                  const d = (rep?.created_at || '').slice(0, 10)
+                  if (d && d !== prevDate) {
+                    nodes.push(<li key={`d-${bi}`} className="task-tl-date">{tlDateLabel(d)}</li>)
+                    prevDate = d
+                  }
+                  if (b.kind === 'single') {
+                    nodes.push(
+                      <li key={b.key} className={`task-tl-item is-${b.item.kind}${b.item.kind === 'status' && b.item.status ? ` ${TL_DOT[b.item.status.to_status] ?? 'dot-go'}` : ''}`}>
+                        <span className="task-tl-dot" />
+                        {renderTlEntry(b.item)}
+                      </li>
+                    )
+                    return
+                  }
+                  const run = b.run?.run
+                  nodes.push(
+                    <li key={b.key} className="task-tl-round">
+                      <span className="task-tl-dot dot-runbig" />
+                      <div className="task-tl-round-box">
+                        <div className="task-tl-head" data-testid={`timeline-run-${b.runId}`}>
+                          <Tag color="processing" style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>第 {b.no} 轮</Tag>
+                          {run ? (
                             <span className="task-tl-title">
-                              {RUN_REASON_LABEL[it.run.reason ?? ''] ?? it.run.reason ?? ''}
-                              {typeof it.run.elapsed_ms === 'number' && it.run.elapsed_ms > 0 ? ` · ${it.run.elapsed_ms >= 1000 ? `${(it.run.elapsed_ms / 1000).toFixed(1)}s` : `${it.run.elapsed_ms}ms`}` : ''}
-                              {typeof it.run.total_tokens === 'number' && it.run.total_tokens > 0 ? ` · ${it.run.total_tokens} tokens` : ''}
+                              {RUN_REASON_LABEL[run.reason ?? ''] ?? run.reason ?? '运行'}
+                              {typeof run.elapsed_ms === 'number' && run.elapsed_ms > 0 ? ` · ${run.elapsed_ms >= 1000 ? `${(run.elapsed_ms / 1000).toFixed(1)}s` : `${run.elapsed_ms}ms`}` : ''}
+                              {typeof run.total_tokens === 'number' && run.total_tokens > 0 ? ` · ${run.total_tokens} tokens` : ''}
                             </span>
-                          </div>
-                          <div className="task-tl-meta">
-                            {it.run_id ? `run ${it.run_id.slice(0, 8)} · ` : ''}
-                            {it.run.started_at ? it.run.started_at.slice(0, 19).replace('T', ' ') : ''}
-                          </div>
-                          {(it.run.members ?? []).length > 0 && (
-                            <div className="task-tl-meta" data-testid={`timeline-members-${it.run_id}`}>
-                              成员分工：{(it.run.members ?? []).map((m) => `${m.agent} ${m.total_tokens}t`).join(' · ')}
-                            </div>
+                          ) : (
+                            <span className="task-tl-title">本轮运行 · {b.items.length} 条记录</span>
                           )}
-                        </>
-                      )}
-                      {it.kind === 'deliverable' && it.deliverable && (
-                        <DeliverableCard
-                          d={it.deliverable}
-                          engineering={detail.context.engineering}
-                          taskWaiting={t.status === 'waiting' && t.waiting_kind === 'deliverable'}
-                          onConfirm={() => doAction(() => api.confirmTask(t.id), '已完成')}
-                          onReject={() => { setRejectText(''); setRejectOpen(true) }}
-                        />
-                      )}
+                        </div>
+                        <div className="task-tl-round-meta">
+                          run {b.runId.slice(0, 8)}
+                          {run?.started_at ? ` · ${run.started_at.slice(0, 19).replace('T', ' ')}` : ''}
+                        </div>
+                        {(run?.members ?? []).length > 0 && (
+                          <div className="task-tl-round-meta" data-testid={`timeline-members-${b.runId}`}>
+                            成员分工：{(run?.members ?? []).map((m) => `${m.agent} ${m.total_tokens}t`).join(' · ')}
+                          </div>
+                        )}
+                        {b.items.length > 0 && (
+                          <ul className="task-tl-sub">
+                            {b.items.map((c) => (
+                              <li key={c.kind + c.id} className={`task-tl-subitem is-${c.kind}${c.kind === 'status' && c.status ? ` ${TL_DOT[c.status.to_status] ?? 'dot-go'}` : ''}`}>
+                                <span className="task-tl-dot" />
+                                {renderTlEntry(c)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </li>
-                  ))}
-                </Fragment>
-              ))}
+                  )
+                })
+                return nodes
+              })()}
             </ul>
           )}
             </>

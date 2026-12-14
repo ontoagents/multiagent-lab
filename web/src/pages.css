@@ -1010,3 +1010,13 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .task-tl-title { color: var(--oa-fg); font-weight: 500; }
 .task-tl-meta { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); margin-top: 2px; }
 .task-tl-body { font-size: var(--oa-fs-caption); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+.task-tl-round { position: relative; padding: 0 0 14px 26px; }
+.task-tl-round > .task-tl-dot.dot-runbig { width: 14px; height: 14px; left: 1px; top: 10px; border-color: var(--oa-accent); background: var(--oa-accent); }
+.task-tl-round-box { border: 1px solid var(--oa-line); border-radius: 10px; background: var(--oa-bg-subtle); padding: 8px 12px 10px; }
+.task-tl-round-meta { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); margin-top: 2px; }
+.task-tl-sub { position: relative; margin: 8px 0 0; padding: 0; list-style: none; }
+.task-tl-sub::before { content: ''; position: absolute; left: 3px; top: 6px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--oa-line); }
+.task-tl-subitem { position: relative; padding: 0 0 10px 16px; }
+.task-tl-subitem:last-child { padding-bottom: 0; }
+.task-tl-subitem > .task-tl-dot { width: 8px; height: 8px; left: 0; top: 5px; }
+.task-tl-subitem.is-deliverable > .task-tl-dot { border-color: var(--oa-accent); background: var(--oa-accent); }
