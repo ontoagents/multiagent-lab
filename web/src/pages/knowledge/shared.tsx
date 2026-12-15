@@ -101,6 +101,11 @@ export function KbDetailHead({
                 官方·平台知识
               </Typography.Text>
             )}
+            {kb.built_in_wiki && (
+              <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
+                内置·手册 Wiki
+              </Typography.Text>
+            )}
             {kb.kb_vector && kb.kb_graph && (
               <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', fontWeight: 400, marginInlineStart: 6, verticalAlign: 'middle' }}>
                 双路
@@ -170,6 +175,7 @@ export function KbListColumn({
               <span className="side-item-name" title={k.name}>
                 {k.name}
                 {k.official ? <span className="kb-official-badge">官方</span> : null}
+                {k.built_in_wiki ? <span className="kb-official-badge">内置</span> : null}
               </span>
             </div>
             <div className="side-item-meta">

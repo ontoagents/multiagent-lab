@@ -162,9 +162,15 @@ func SyncPlatformKB(ctx context.Context, st *store.Store, kbSvc KBAdminSource, k
 	return res, nil
 }
 
+// parseTime REQ-667-fef4 顺带修正：落库时间为驱动 Go String() 形态（非 RFC3339）——
+// 原单格式解析必败→mtime 对账跳过分支永不触发→platform-kb 每次同步全量重导（含向量重算）。
 func parseTime(s string) time.Time {
-	t, _ := time.Parse(time.RFC3339, s)
-	return t
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999 -0700 MST", time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }
 
 // relPrefixOf walk 根 → 文档标题用的虚拟 rel 前缀（<父目录名>/<根名>/ 形态）。四区收敛后

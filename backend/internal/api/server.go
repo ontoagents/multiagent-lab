@@ -485,6 +485,7 @@ func (s *Server) routes() {
 	// Knowledge base（M6，§450）
 	m.HandleFunc("GET /api/kb", s.listKB)
 	m.HandleFunc("POST /api/kb", s.createKB)
+	m.HandleFunc("POST /api/kb/seed/sync", s.seedWikiSync) // REQ-667-fef4：内置 wiki 库手动对账（启动自动对账的人工触发面）
 	m.HandleFunc("GET /api/kb/{id}", s.getKB)
 	m.HandleFunc("PUT /api/kb/{id}", s.updateKB)
 	m.HandleFunc("DELETE /api/kb/{id}", s.deleteKB)

@@ -169,6 +169,8 @@ func main() {
 	// REQ-451：平台知识库启动自动同步（后台 goroutine）——原「对话内懒触发 sync_platform_kb」
 	// 存在重启/新会话陈旧窗口；mtime 幂等对账，失败仅记日志（懒触发路径仍兜底）。
 	go chat.SyncPlatformKBStartup(context.Background(), st, kbAdmin, knowledgeRoot)
+	// REQ-667-fef4：平台文档内置 wiki 库启动对账（mtime 幂等；变更仅提示，重建手动——LLM 成本护栏）。
+	go kbSvc.SyncHandbookWikiStartup(context.Background(), knowledgeRoot)
 	// M10 §6.3 + REQ-191/M31：沙箱执行后端动态装配——运行方式（进程内嵌/docker/k8s/auto）与
 	// K8s 访问认证集中为「运行环境」配置（DB runtime_settings 覆盖启动期 env，env 为初始值
 	// 兜底）；设置页修改后新 Run 生效（resolver 按配置重建后端，auto 探测缓存随之重置），

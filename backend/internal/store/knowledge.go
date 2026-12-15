@@ -38,6 +38,9 @@ type KnowledgeBase struct {
 	// Official 平台官方库标注（REQ-451：api 层按 chat.PlatformKBName 判定注入，非持久化列——
 	// 前端「官方·平台知识」徽标单源；EnsurePlatformKB 按名称幂等，名称即稳定标识）。
 	Official bool `json:"official,omitempty"`
+	// BuiltInWiki 内置 wiki 库标注（REQ-667-fef4：api 层按 kb.SeedHandbookWikiName 判定注入，
+	// 非持久化列——前端「内置」徽标单源；EnsureSeedHandbookWiki 按名称幂等，名称即稳定标识）。
+	BuiltInWiki bool `json:"built_in_wiki,omitempty"`
 }
 
 // KnowledgeDoc 知识文档（索引状态机：pending→indexing→success|failed）。

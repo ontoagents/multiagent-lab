@@ -391,6 +391,8 @@ export interface KnowledgeBase {
   description?: string
   /** REQ-451：平台官方库标注（platform-knowledge 平台知识库，后端按名称单源判定） */
   official?: boolean
+  /** REQ-667-fef4：内置 wiki 库标注（平台手册 Wiki，后端按名称单源判定） */
+  built_in_wiki?: boolean
   /** M14 D-KB4 双子模块 + REQ-246 第三类型：rag | graphrag | wiki（KB-11 起为展示页签默认；老数据缺省 = rag） */
   mode?: 'rag' | 'graphrag' | 'wiki'
   /** KB-11（M35/D2）：检索能力开关（解除 mode 互斥；两者皆空由后端按 mode 派生） */

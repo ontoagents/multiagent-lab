@@ -33,10 +33,23 @@ func (s *Server) listKB(w http.ResponseWriter, r *http.Request) {
 		kbs = []*store.KnowledgeBase{}
 	}
 	// REQ-451：平台官方库标注（chat.PlatformKBName 单源判定——前端「官方·平台知识」徽标）。
+	// REQ-667-fef4：内置 wiki 库标注（kb.SeedHandbookWikiName 单源判定——前端「内置」徽标）。
 	for _, k := range kbs {
 		k.Official = k.Name == chat.PlatformKBName
+		k.BuiltInWiki = k.Name == kb.SeedHandbookWikiName
 	}
 	writeJSON(w, http.StatusOK, kbs)
+}
+
+// seedWikiSync POST /api/kb/seed/sync：内置 wiki 库手动对账（REQ-667-fef4——启动自动对账的
+// 人工触发面；mtime 幂等，重复调用零副作用；wiki 库 chunksOnly 导入零 embedding 依赖）。
+func (s *Server) seedWikiSync(w http.ResponseWriter, r *http.Request) {
+	res, err := s.KB.SyncHandbookWiki(r.Context(), s.KnowledgeRoot)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) createKB(w http.ResponseWriter, r *http.Request) {

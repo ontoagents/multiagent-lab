@@ -1,4 +1,5 @@
 import { api } from '../api/client'
+import { useUI } from '../store/ui'
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember } from '../lib/layout'
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { Alert, Button, Card, Menu, Select, Space, Spin, Splitter, Tag, Tooltip, Typography, message } from 'antd'
@@ -326,6 +327,16 @@ const DEFAULT_ACTIVE = INIT_DOC
 
 import { CollapsedRail, SidebarCollapseButton, useSidebarCollapse } from '../lib/sidebar'
 export default function ReferencePage() {
+  // REQ-667-fef4：平台手册 Wiki 入口——深链知识库内置 wiki 库（eino.kb.focus 沿 REQ-523 先例；按名称定位种子库）
+  const { setPage } = useUI()
+  const openHandbookWiki = async () => {
+    try {
+      const kbs = await api.listKBs()
+      const seed = kbs.find((k) => k.built_in_wiki)
+      if (seed) localStorage.setItem('eino.kb.focus', seed.id)
+    } catch { /* 库清单不可达时仍跳知识库页，用户可自选 */ }
+    setPage('knowledge')
+  }
   const rail = useSidebarCollapse('eino.ref.sidebar.collapsed')
   const [groupKey, setGroupKey] = useState(INIT_GROUP_KEY)
   const [active, setActive] = useState(DEFAULT_ACTIVE)
@@ -429,6 +440,10 @@ export default function ReferencePage() {
               style={{ background: 'transparent' }}
               items={menuItems}
             />
+          </div>
+          <div className="settings-note" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <HintIcon text='REQ-667-fef4：平台手册 Wiki＝docs/handbook 语料的 LLM 合成导览层（内置库随仓库对账镜像，wiki 页面在知识库页手动重建）。' />
+            <Button size="small" type="link" style={{ padding: 0 }} onClick={openHandbookWiki}>平台手册 Wiki →</Button>
           </div>
           <div className="settings-note" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <HintIcon text="内容收录目录驱动（docs/handbook 现状手册、docs/learning 学习资产、docs 根需求与进度档）；新增目录/文档按数字前缀落入后重建即生效（REQ-188/REQ-570）。" />
