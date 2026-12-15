@@ -107,7 +107,10 @@ func NewGrepTool(deps DirToolDeps) (einotool.BaseTool, error) {
 							return filepath.SkipAll
 						}
 						rel, _ := filepath.Rel(deps.Root, path)
-						hits = append(hits, fmt.Sprintf("%s:%d:%s", rel, i+1, strings.TrimSpace(line)))
+						// 路径分隔符归一为 /（与 glob/read_file/write_file/edit_file/delete_file 同口径——
+						// REQ-668 轮顺修：grep 此前是六个文件原语里唯一回 Windows 反斜杠的，回喂模型的
+						// 路径与兄弟工具不一致，TestGrepTool 在 Windows 恒红）
+						hits = append(hits, fmt.Sprintf("%s:%d:%s", filepath.ToSlash(rel), i+1, strings.TrimSpace(line)))
 					}
 				}
 				return nil

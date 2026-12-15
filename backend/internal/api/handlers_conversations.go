@@ -202,6 +202,7 @@ func (s *Server) conversationState(w http.ResponseWriter, r *http.Request) {
 		"schedule":        schedule,
 		"todo_present":    conv.TodoJSON != "",
 		"todo_head":       todoHead,
+		"todo_run_id":     conv.TodoRunID, // REQ-668-79d0：清单归属运行（''=归属未知）——与最近一次 run.started 的 run_id 比对可知是否本轮清单
 		"context_state":   conv.ContextState != "",
 		"updated_at":      conv.UpdatedAt,
 	})
@@ -244,6 +245,7 @@ func (s *Server) forkConversation(w http.ResponseWriter, r *http.Request) {
 	nc.PauseState = "" // REQ-558/M365：fork 清空面扩展至 pause_state（沿 interrupt_state 现状）
 	nc.ContextState = ""
 	nc.TodoJSON = ""
+	nc.TodoRunID = "" // REQ-668-79d0：清单归属随清单一并留原会话
 	nc.Title = strings.TrimSpace(body.Title)
 	if nc.Title == "" {
 		nc.Title = strings.TrimSpace(src.Title)

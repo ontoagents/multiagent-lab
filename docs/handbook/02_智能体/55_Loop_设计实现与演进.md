@@ -2,9 +2,9 @@
 module: 智能体
 topic: Loop 域事实源（设计总纲·实现现状·演进跟踪）
 desc: 循环层技术沉淀——ReAct 迭代上限/挂起恢复 checkpoint/定时续跑/进度产物/usage；代码地图、REQ/M39·M52 映射、C3 LongRun/C4 Evaluator 后置；姊妹档 53 号 Harness/54 号 Context/56 号 Graph
-req: [REQ-204, REQ-49, REQ-210]
+req: [REQ-204, REQ-49, REQ-210, REQ-668]
 docs: ["02 §6 五层总纲", "38 号 C 阶段", "51 号体检"]
-synced: 2026-11-03
+synced: 2026-12-15
 ---
 
 # Loop：设计、实现与演进（2026-10-01 沉淀）
@@ -21,7 +21,7 @@ synced: 2026-11-03
 | checkpoint 持久化（C1） | internal/chat/checkpoint.go（NewStoreCheckPointStore，迁移 028） | 挂起中断快照落 SQLite，后端重启仍可恢复；Resume/ResumePaused 在恢复执行前从持久化状态重建 cpAnchors；重复审批与暂停沿用当前 checkpoint 键，不按新 runID 派生 |
 | 挂起恢复 | runner.go handleInterrupted/Resume + conversation.interrupt_state | run.interrupted（kind=approval/ask_human）→resume 定向投递；新消息放弃挂起（abandon）；挂起超时自动 deny（REQ-231③，判定语义归 53 号审批面） |
 | 定时续跑（C5） | api/scheduler.go + conversation_schedule 表（迁移 038） | interval≥1min/max_runs≤50 硬校验、cap 即摘、活跃会话跳过；**调度状态出进程入 DB（REQ-224/M52 收口——重启失效诚实边界闭合）** |
-| 进度产物（C2） | tool/todo.go + handlers_export.go todo.md 导出 | todo_write 落 conversation.todo_json + GET /api/conversations/{id}/todo.md |
+| 进度产物（C2） | tool/todo.go + handlers_export.go todo.md 导出 | todo_write 落 conversation.todo_json（＋todo_run_id 归属运行——REQ-668 按轮封存：新用户轮不继承上一轮清单、续跑沿用；清单按归属回注上下文）+ GET /api/conversations/{id}/todo.md |
 | usage 统计（C6） | runner.go run.finished + api/handlers_stats.go UsageStats | run 级 prompt/completion/total tokens；GET /api/stats/usage 按 model/agent/project/conversation 聚合（REQ-49 扩展出池兑现） |
 | 侧板 Loop 页签 | web AgentSidePanel | max_iteration + 挂起恢复/续跑说明（REQ-219/M50） |
 

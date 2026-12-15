@@ -35,7 +35,7 @@ import { COLLAB_MODE_LABEL, RUNTIME_BACKEND_LABEL } from '../lib/labels'
 import { describeEvent, eventSource, fmtNum, injectSourceLabel, isKeyGranularity, levelGated } from '../lib/eventRegistry'
 import { applyRunEvent, toInterruptState, type ChatItem } from './chat/runApply'
 import { CompanionCapsule, summarizeCompanionPhases, type CompanionSummaryItem } from './chat/companion'
-import { TodoCard } from './chat/TodoCard'
+import { TodoTail, WorkingTodoLine, todoCounts, type TodoItem } from './chat/TodoCard'
 import { BLANK_PANE, BUBBLE_ROLES, ChatChip, SEG_COLORS, SEG_LABELS, type PaneSel } from './chat/bits'
 import DelegatePanel from './chat/DelegatePanel'
 
@@ -1203,6 +1203,20 @@ export default function ChatWindow({
     [items, debugLevel, granularity, showReasoning, running],
   )
 
+  // REQ-668-79d0/M478-79d0：任务清单按轮留档——每个运行块的 summary.todo 是该轮结束（或此刻）
+  // 的清单快照（取自块内最后一次 todo_write 回执）。从流尾向前找最近的运行块；其间遇到更晚的
+  // 用户消息即视为清单已封存（那一轮之后用户已另起话题）→ null。会话顶部常驻卡随之退役：
+  // 运行中=工作行进度钮、done 轮=轮次元信息条可展开项、ended 轮=流尾未勾选提示。
+  const latestRun = useMemo(() => {
+    for (let i = displayItems.length - 1; i >= 0; i--) {
+      const it = displayItems[i]
+      if (isRunBlock(it)) return it
+      if (it.kind === 'msg' && it.role === 'user') return null
+    }
+    return null
+  }, [displayItems])
+  const latestTodo: TodoItem[] | null = latestRun?.summary?.todo ?? null
+
   // REQ-362：块体内回看条目→React 节点（中间正文段淡一档呈现/工具组/事件卡），与平铺映射共用
   const renderStreamItem = (it: any, key: string): ReactNode => {
     if (it.kind === 'msg') {
@@ -1289,15 +1303,12 @@ export default function ChatWindow({
     }
     walk(grouped)
     // REQ-483③：运行计时行入流（流尾一行灰字+分隔线，随流滚动——原左下悬浮胶囊退役）
+    // REQ-668：同一行承载本轮清单进度（最近运行块的清单快照，随 todo_write 回执即时更新），点开看全表
     if (running && runStart != null) {
       out.push({
         key: `${prefix}working`,
         role: 'event',
-        content: (
-          <div className="chat-workingline" data-testid="chat-workingline">
-            <span>工作中 {fmtWall(Date.now() - runStart)}</span>
-          </div>
-        ),
+        content: <WorkingTodoLine elapsed={fmtWall(Date.now() - runStart)} todo={latestTodo} />,
       })
     }
     // REQ-488：伴生沉淀胶囊入流化（对齐 REQ-483② 口径——原右上悬浮胶囊退役；
@@ -1314,7 +1325,7 @@ export default function ChatWindow({
   const listItems = useMemo(
     () => toBubbleList(displayItems, ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [displayItems, showRaw, reasoningOpen, granularity, showReasoning, debugLevel, running, runStart, nowTick, capsuleEvents],
+    [displayItems, showRaw, reasoningOpen, granularity, showReasoning, debugLevel, running, runStart, nowTick, capsuleEvents, latestTodo],
   )
 
   // REQ-150② 窗格状态对齐：从窗格消息流派生本轮状态（流式中/出错/已停止/完成/待提问/断流），窗格头统一呈现
@@ -2074,13 +2085,16 @@ export default function ChatWindow({
           </div>
         ) : (
           <>
-            {/* REQ-311 B4/M115：todo 产物卡——todo_write 机器侧清单（conversation.todo_json），run 收尾刷新可见 */}
-            <TodoCard todoJson={conversation.todo_json} />
+            {/* REQ-311 B4 的会话顶部任务清单卡已于 REQ-668 退役——清单入流（工作行）＋按轮留档
+                （轮次元信息条）＋流尾未勾选提示；不再把「最后一次写入」当「当前状态」常驻列表顶部 */}
             {/* REQ-478③：主路径切 action-enabled roles（复制/引用/派生会话/重新生成+用户消息操作行）——原主路径无操作钮 */}
             <Bubble.List items={listItems} role={bubbleRoles} />
           </>
         )}
         {/* REQ-483③：悬浮「停止生成」与「工作中」胶囊退役——计时行入流（listItems 尾）、停止由 Sender 加载态内建钮承接 */}
+        {/* REQ-668：流尾未勾选提示——最近一轮以停止/中断/出错收束且清单仍有未勾选项才出现；
+            done 轮的清单留在该轮元信息条；后续新一轮开始即离场 */}
+        {!running && latestRun?.status === 'ended' && latestTodo && todoCounts(latestTodo).open > 0 && <TodoTail items={latestTodo} />}
         {/* REQ-579/M394：流尾记忆候选行动信号（灰字行——点击直达侧板记忆视图；无候选零打扰） */}
         {memCandCount > 0 && onFocusEngineeringMemory && (
           <div style={{ padding: '2px 4px' }} data-testid="mem-cand-row">

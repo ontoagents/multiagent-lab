@@ -1736,7 +1736,9 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 		}
 	}
 	if a.Store != nil && sc.ConversationID != "" {
-		if bt, terr := tool.NewTodoWriteTool(tool.TodoDeps{Store: a.Store, ConversationID: sc.ConversationID}); terr == nil {
+		// REQ-668-79d0/M478-79d0：清单归属随运行入 ctx（RunID＋续跑语义）——patch 基线按轮封存的依据
+		tri, _ := tool.TodoRunFromContext(ctx)
+		if bt, terr := tool.NewTodoWriteTool(tool.TodoDeps{Store: a.Store, ConversationID: sc.ConversationID, RunID: tri.RunID, InheritPrev: tri.Inherit}); terr == nil {
 			tb.Tools = append(tb.Tools, bt)
 			tb.SourceOf["todo_write"] = "builtin"
 		} else {

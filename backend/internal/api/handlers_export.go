@@ -162,19 +162,27 @@ func (s *Server) exportTodo(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "> 清单解析失败：%v\n", err)
 		return
 	}
-	done, prog := 0, 0
+	done, prog, canc := 0, 0, 0
 	fmt.Fprintf(w, "| # | 任务 | 状态 |\n| --- | --- | --- |\n")
 	for i, it := range items {
-		mark := map[string]string{"done": "✅ 已完成", "in_progress": "🔄 进行中", "pending": "⬜ 待办"}[it.Status]
+		mark := map[string]string{"done": "✅ 已完成", "in_progress": "🔄 进行中", "pending": "⬜ 待办", "cancelled": "⊘ 已取消"}[it.Status]
 		if it.Status == "done" {
 			done++
 		}
 		if it.Status == "in_progress" {
 			prog++
 		}
+		if it.Status == "cancelled" { // REQ-668-79d0：取消=合规终态（不计入未完成）
+			canc++
+		}
 		fmt.Fprintf(w, "| %d | %s | %s |\n", i+1, it.Title, mark)
 	}
-	fmt.Fprintf(w, "\n> 进度：%d/%d 完成，%d 进行中（导出于 %s；失败尝试与已知局限见会话过程事件）\n", done, len(items), prog, time.Now().UTC().Format("2006-01-02 15:04"))
+	// REQ-668-79d0：导出的是最近一次写入的清单快照——注明归属运行与「按轮封存」口径
+	fmt.Fprintf(w, "\n> 进度：%d/%d 完成，%d 进行中", done, len(items), prog)
+	if canc > 0 {
+		fmt.Fprintf(w, "，%d 已取消", canc)
+	}
+	fmt.Fprintf(w, "（导出于 %s；这是最近一次 todo_write 的清单快照，早先轮次的清单见会话过程事件）\n", time.Now().UTC().Format("2006-01-02 15:04"))
 }
 
 

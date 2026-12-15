@@ -329,6 +329,18 @@ body { font-size: 13px; background: var(--oa-bg-app); }
   border-bottom: 1px solid var(--oa-line);
   font-size: 12.5px; color: var(--oa-fg-3);
 }
+/* REQ-668-79d0/M478-79d0：工作行承载本轮任务清单进度（点开就地看全表；随流滚动、运行结束即离场） */
+.chat-workingline { flex-wrap: wrap; }
+.chat-workingline-todo {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0;
+  border: 0; background: transparent; padding: 1px 6px; border-radius: 6px;
+  font: inherit; color: var(--oa-fg-3); cursor: pointer;
+}
+.chat-workingline-todo:hover { background: var(--oa-bg-subtle); color: var(--oa-fg); }
+.chat-workingline-active { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+.chat-workingline .todo-card-list { flex-basis: 100%; max-width: 560px; }
+.todo-caret { flex-shrink: 0; font-size: 10px; opacity: .6; transition: transform .15s ease; }
+.todo-caret.open { transform: rotate(-180deg); }
 /* REQ-483④：消息操作钮（灰色小图标；用户消息 hover 显现） */
 .msg-actions { display: inline-flex; margin-top: 2px; }
 .msg-actions .ant-btn { color: var(--oa-fg-3); }
@@ -469,6 +481,9 @@ body { font-size: 13px; background: var(--oa-bg-app); }
 .msg-meta-fname { color: var(--oa-fg-2); font-weight: 500; }
 .msg-meta-fpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; opacity: .8; }
 .msg-meta-fsize { flex: none; font-family: var(--mono, monospace); font-size: 10.5px; opacity: .75; }
+/* REQ-668：轮次元信息条的任务清单快照明细（虚线分隔同文件明细；清单项复用 .todo-card-list） */
+/* 清单明细限宽：状态标签贴近标题（容器整宽时标签会甩到最右） */
+.msg-meta-todolist { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--oa-line); max-width: 560px; }
 
 /* 深度思考（思考行展开内 pre） */
 pre.thinking {

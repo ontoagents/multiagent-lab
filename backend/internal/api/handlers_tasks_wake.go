@@ -17,6 +17,7 @@ import (
 
 	"github.com/ontoagents/ontoagents/backend/internal/chat"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
+	"github.com/ontoagents/ontoagents/backend/internal/tool"
 )
 
 // TaskWakeLimit 自动回喂次数上限（124 号 §4.6 护栏默认 5）。
@@ -94,6 +95,8 @@ func (s *Server) launchTaskRunDetached(convID, input string) {
 		agent = chat.ApplyConversationModelOverride(conv, agent)
 		runCtx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
+		// REQ-668-79d0/M478-79d0：回喂=续跑语义——协调者沿用本任务运行中的任务清单
+		runCtx = tool.WithTodoInherit(runCtx)
 		var res *chat.RunResult
 		var runErr error
 		if conv.PauseState != "" {

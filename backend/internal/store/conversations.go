@@ -13,7 +13,7 @@ func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error
 	var toolApproval, modelConnID sql.NullString
 	var compOntologyID, contextMode string
 	var profileIDs sql.NullString
-	err := row.Scan(&c.ID, &c.Scope, &agentID, &projectID, &engineeringID, &c.Title, &kbID, &enableKB, &profileID, &ontoEnabled, &c.TopK, &c.MinScore, &c.CreatedAt, &c.UpdatedAt, &enableSkills, &c.InterruptState, &c.PauseState, &toolApproval, &c.ContextState, &c.TodoJSON, &modelConnID, &compOntologyID, &contextMode, &profileIDs, &taskID)
+	err := row.Scan(&c.ID, &c.Scope, &agentID, &projectID, &engineeringID, &c.Title, &kbID, &enableKB, &profileID, &ontoEnabled, &c.TopK, &c.MinScore, &c.CreatedAt, &c.UpdatedAt, &enableSkills, &c.InterruptState, &c.PauseState, &toolApproval, &c.ContextState, &c.TodoJSON, &modelConnID, &compOntologyID, &contextMode, &profileIDs, &c.TodoRunID, &taskID)
 	if err != nil {
 		return nil, err
 	}
@@ -61,9 +61,10 @@ func scanConversation(row interface{ Scan(...any) error }) (*Conversation, error
 
 const convCols = `id,scope,agent_id,project_id,engineering_id,title,kb_id,enable_kb,runtime_profile_id,ontology_enabled,top_k,min_score,created_at,updated_at,enable_skills,interrupt_state,pause_state,tool_approval,context_state,todo_json,model_conn_id,companion_ontology_id,context_mode,runtime_profile_ids`
 
-// convSelectCols 读取列序=convCols+task_id（REQ-636-0ed0/M444-0ed0：INSERT 链不碰 task_id——
-// 会话绑定任务只经 BindTaskConversation 写入，建会话载荷无法伪造绑定）。
-const convSelectCols = convCols + `,task_id`
+// convSelectCols 读取列序=convCols+todo_run_id+task_id（REQ-636-0ed0/M444-0ed0：INSERT 链不碰 task_id——
+// 会话绑定任务只经 BindTaskConversation 写入，建会话载荷无法伪造绑定；REQ-668-79d0：todo_run_id 同理
+// 只经 SaveConversationTodoRun 写入，建会话/派生载荷恒为空串=归属未知）。
+const convSelectCols = convCols + `,todo_run_id,task_id`
 
 // idsJSON 多选序列化（nil=nil 不覆盖/清空语义交由调用方；非 nil 编码 JSON 字符串——含空数组 '[]'=显式清空）。
 func idsJSON(ids []string) any {
@@ -354,9 +355,20 @@ func (s *Store) DeleteMessagesAfter(convID, anchorMessageID string) (int64, erro
 }
 
 // SaveConversationTodo 持久化 todo_write 任务清单（REQ-202/M38：模型自写进度，机器可读侧）。
+// 归属运行未知（非运行期写入/存量调用方）——todo_run_id 保持原值。
 func (s *Store) SaveConversationTodo(convID, todoJSON string) error {
+	return s.saveConversationTodo(convID, todoJSON, nil)
+}
+
+// SaveConversationTodoRun 同 SaveConversationTodo 并记录写入它的运行（REQ-668-79d0/M478-79d0：
+// 清单归属——新用户轮封存上一轮清单、任务交付卡分轮读取的依据）。
+func (s *Store) SaveConversationTodoRun(convID, todoJSON, runID string) error {
+	return s.saveConversationTodo(convID, todoJSON, &runID)
+}
+
+func (s *Store) saveConversationTodo(convID, todoJSON string, runID *string) error {
 	prev := s.conversationField(convID, "todo_json")
-	if _, err := s.DB.Exec(`UPDATE conversation SET todo_json=?,updated_at=? WHERE id=?`, todoJSON, now(), convID); err != nil {
+	if _, err := s.DB.Exec(`UPDATE conversation SET todo_json=?,todo_run_id=COALESCE(?,todo_run_id),updated_at=? WHERE id=?`, todoJSON, runID, now(), convID); err != nil {
 		return err
 	}
 	s.recordStateChange(convID, "todo_json", prev, todoJSON, "todo_write")

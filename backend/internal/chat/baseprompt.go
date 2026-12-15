@@ -31,7 +31,9 @@ import (
 )
 
 // basePromptVersion 基础提示词版本（instructionSegments 与审计可见；改文案必升版）。
-const basePromptVersion = "v2"
+// v3（REQ-668-79d0/M478-79d0）：todo_write 子句补收尾纪律——每完成一项立即标 done、决定不做标
+// cancelled、结束回复前把清单收尾（治「会话已结束、清单仍显示未完成」的纪律缺口）。
+const basePromptVersion = "v3"
 
 // agentsMDMaxBytes AGENTS.md 单链预算（dsh agent-instructions 同量级）。
 const agentsMDMaxBytes = 65536
@@ -69,9 +71,9 @@ func basePromptFor(workDir string, toolSrc map[string]string) string {
 - 命令/任务失败先看退出码与报错原因，修正后再重试，不盲目重复同一失败调用。
 
 ## 执行纪律
-- 多步任务先列计划再动手，按计划逐项推进`)
+	- 多步任务先列计划再动手，按计划逐项推进`)
 	if has("todo_write") {
-		b.WriteString(`，计划与进度用 todo_write 维护并同步更新`)
+		b.WriteString(`，计划与进度用 todo_write 维护并同步更新：每完成一项立即标 done，决定不做的标 cancelled，结束回复前把清单收尾（不留 pending/in_progress 就结束）`)
 	}
 	b.WriteString(`；
 - 能用工具查证的信息（文件位置/当前行为/配置值）先查证，不向用户反问；

@@ -88,9 +88,9 @@ func TestDeliverableParse(t *testing.T) {
 		t.Fatalf("事件产物解析失真: %+v", ev)
 	}
 
-	// todo 未完成项
-	if got := TodoUnfinishedTitles(`[{"title":"a","status":"done"},{"title":"b","status":"pending"},{"title":"c","status":"in_progress"}]`); len(got) != 2 {
-		t.Fatalf("todo 未完成项应 2: %+v", got)
+	// todo 未完成项（REQ-668-79d0：cancelled 是合规终态，不计入）
+	if got := TodoUnfinishedTitles(`[{"title":"a","status":"done"},{"title":"b","status":"pending"},{"title":"c","status":"in_progress"},{"title":"d","status":"cancelled"}]`); len(got) != 2 || got[0] != "b" || got[1] != "c" {
+		t.Fatalf("todo 未完成项应 2（不含 cancelled）: %+v", got)
 	}
 }
 

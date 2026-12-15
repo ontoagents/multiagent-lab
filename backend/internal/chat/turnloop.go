@@ -383,6 +383,8 @@ func (s *Service) resumePaused(ctx context.Context, conv *store.Conversation, ag
 			AgentID: agent.ID, AgentName: agent.Name, ConversationID: conv.ID, Scope: conv.Scope,
 		})
 	}
+	// REQ-668-79d0/M478-79d0：取消暂停=续跑语义——沿用暂停前运行写的任务清单
+	ctx = tool.WithTodoRun(ctx, tool.TodoRunInfo{RunID: newRunID, Inherit: true})
 	var rt *BuildResult
 	if s.assembleOverride != nil {
 		// 测试钩子（stub 模型直注——单测夹具不落模型连接；生产路径恒 nil 走 Assemble）

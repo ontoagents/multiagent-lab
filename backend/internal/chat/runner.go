@@ -319,6 +319,11 @@ func (s *Service) runOnce(ctx context.Context, conv *store.Conversation, agent *
 			AgentID: agent.ID, AgentName: agent.Name, ConversationID: conv.ID, Scope: conv.Scope,
 		})
 	}
+	// REQ-668-79d0/M478-79d0：任务清单归属——本次运行入 ctx（续跑语义由调用方经
+	// tool.WithTodoInherit 预设；缺省=新用户轮，上一轮清单封存）
+	tri, _ := tool.TodoRunFromContext(ctx)
+	tri.RunID = runID
+	ctx = tool.WithTodoRun(ctx, tri)
 
 	rt, err := s.Assembler.Assemble(ctx, agent, conv)
 	if err != nil {
@@ -1410,6 +1415,8 @@ func (s *Service) Resume(ctx context.Context, conv *store.Conversation, agent *s
 			AgentID: agent.ID, AgentName: agent.Name, ConversationID: conv.ID, Scope: conv.Scope,
 		})
 	}
+	// REQ-668-79d0/M478-79d0：挂起恢复=续跑语义——沿用挂起前运行写的任务清单
+	ctx = tool.WithTodoRun(ctx, tool.TodoRunInfo{RunID: runID, Inherit: true})
 
 	rt, err := s.Assembler.Assemble(ctx, agent, conv)
 	if err != nil {

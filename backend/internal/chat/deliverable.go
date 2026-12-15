@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/ontoagents/ontoagents/backend/internal/tool"
 )
 
 // 交付块协议上限（124 号 §4.4）。
@@ -165,20 +167,11 @@ func ParseArtifactSavedEvents(payloads []string) []DeliverableArtefct {
 }
 
 // TodoUnfinishedTitles 会话 todo_json（REQ-202：[{title,status}]）中未完成项标题。
+// REQ-668-79d0/M478-79d0：未完成=pending/in_progress——cancelled 是合规终态，不计入。
 func TodoUnfinishedTitles(todoJSON string) []string {
-	if strings.TrimSpace(todoJSON) == "" {
-		return nil
-	}
-	var arr []struct {
-		Title  string `json:"title"`
-		Status string `json:"status"`
-	}
-	if json.Unmarshal([]byte(todoJSON), &arr) != nil {
-		return nil
-	}
 	var out []string
-	for _, it := range arr {
-		if strings.TrimSpace(it.Title) != "" && it.Status != "done" {
+	for _, it := range tool.ParseTodoItems(todoJSON) {
+		if tool.TodoOpen(it) {
 			out = append(out, it.Title)
 		}
 	}

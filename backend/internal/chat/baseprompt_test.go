@@ -35,8 +35,8 @@ func TestBasePromptOnOff(t *testing.T) {
 	instOn := asm.composeInstructionWithScope(on, sc)
 	instOff := asm.composeInstructionWithScope(off, sc)
 	_ = wd
-	if !strings.Contains(instOn, "平台执行约定（平台内置 v2）") || !strings.Contains(instOn, "## 工具纪律") || !strings.Contains(instOn, "## 执行纪律") {
-		t.Fatalf("开关开应含基础提示词各段（v2 含执行纪律）: %.160s", instOn)
+	if !strings.Contains(instOn, "平台执行约定（平台内置 v3）") || !strings.Contains(instOn, "## 工具纪律") || !strings.Contains(instOn, "## 执行纪律") {
+		t.Fatalf("开关开应含基础提示词各段（v3 含执行纪律）: %.160s", instOn)
 	}
 	// ToolNames 空（nil）→条件纪律段不注入
 	if strings.Contains(instOn, "## 后台任务") || strings.Contains(instOn, "todo_write") {
@@ -64,6 +64,10 @@ func TestBasePromptV2Conditional(t *testing.T) {
 	if !strings.Contains(p, "计划与进度用 todo_write 维护并同步更新") {
 		t.Fatal("有 todo_write 应注入计划维护子句")
 	}
+	// REQ-668-79d0（v3）：todo_write 子句带收尾纪律
+	if !strings.Contains(p, "每完成一项立即标 done") || !strings.Contains(p, "决定不做的标 cancelled") || !strings.Contains(p, "结束回复前把清单收尾") {
+		t.Fatalf("v3 的 todo_write 子句应带清单收尾纪律: %.200s", p)
+	}
 	if !strings.Contains(p, "不用 run_command 跑 cat/type/find") {
 		t.Fatal("有 read_file+run_command 应注入文件工具路由行")
 	}
@@ -78,7 +82,7 @@ func TestBasePromptV2Conditional(t *testing.T) {
 	if strings.Contains(p2, "## 后台任务") || strings.Contains(p2, "cat/type/find") {
 		t.Fatal("无 job_output/read_file+run_command 不应注入对应段")
 	}
-	// 空 map：执行纪律段仍在（无条件句），版本头 v2
+	// 空 map：执行纪律段仍在（无条件句），版本头 v3
 	p3 := basePromptFor("", map[string]string{})
 	if !strings.Contains(p3, "## 执行纪律") || !strings.Contains(p3, "先列计划再动手") {
 		t.Fatal("无条件执行纪律段应恒注入")

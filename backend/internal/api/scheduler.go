@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/ontoagents/ontoagents/backend/internal/chat"
+	"github.com/ontoagents/ontoagents/backend/internal/tool"
 )
 
 const (
@@ -190,5 +191,7 @@ func (sc *scheduler) fire(convID string, done, maxRuns int) {
 	log.Printf("[scheduler] %s 定时续跑第 %d/%d 次", convID[:8], done, maxRuns)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	// REQ-668-79d0/M478-79d0：定时续跑=续跑语义——沿用现有任务清单（「按清单推进」的依据）
+	ctx = tool.WithTodoInherit(ctx)
 	_, _ = s.Chat.Run(ctx, conv, agent, runID, scheduleRunInput, 0, false, func(*chat.Event) {})
 }

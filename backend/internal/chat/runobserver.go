@@ -219,8 +219,10 @@ func (o *TaskRunObserver) saveDeliverable(taskID, convID, runID, reason string) 
 			savedPayloads = append(savedPayloads, e.Data)
 		}
 	}
+	// REQ-668-79d0/M478-79d0：兜底未完成项只认本次运行写的清单（会话清单可能属于更早的运行——
+	// 归属未知或不符都不读，防后一轮交付卡挂上前一轮遗留项）
 	todoUnfinished := func() []string {
-		if conv, err := o.Store.GetConversation(convID); err == nil {
+		if conv, err := o.Store.GetConversation(convID); err == nil && runID != "" && conv.TodoRunID == runID {
 			return TodoUnfinishedTitles(conv.TodoJSON)
 		}
 		return nil

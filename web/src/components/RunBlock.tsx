@@ -9,10 +9,13 @@
  *   按序留在块体内回看）。无过程细节的纯问答轮（无工具/思考/过程事件）不包块原样平铺。
  * - 回放同构：历史事件按时间排序后同样归组（message.delta 默认不入库沿 REQ-224⑤——
  *   回放块体内无分步正文，仅过程事件时间线+最终回答，诚实边界）。
+ * - REQ-668-79d0/M478-79d0：任务清单按轮留档——块内最后一次 todo_write 回执即本轮结束时的清单
+ *   快照（summary.todo），小结行带进度、轮次元信息条可展开明细；会话顶部常驻卡退役。
  */
 import { useState } from 'react'
 import { Button } from 'antd'
 import type { CSSProperties, ReactNode } from 'react'
+import { parseTodoReceipt, todoProgress, TodoItem, TodoList } from './chat/TodoCard'
 import './run-block.css'
 
 export interface RunBlockSummary {
@@ -29,6 +32,7 @@ export interface RunBlockSummary {
   warn?: boolean // verify_failed
   files?: { name?: string; path?: string; size?: number; file_id?: string }[] // REQ-478②：artifact.saved 聚合（save_file 平台内写盘产物，按 path 去重保末次；REQ-586 增 file_id 供存笔记本反查）
   endedAt?: string // REQ-478②：run 收尾时刻（终态事件 ts——live=本地时钟，回放=事件 created_at）
+  todo?: TodoItem[] // REQ-668：本轮的任务清单快照（块内最后一次 todo_write 回执；清空/未写=无）
 }
 
 /** 归组后的整轮运行块（挂到条目流中；live/ended 平铺渲染，done 收起渲染） */
@@ -51,6 +55,14 @@ function buildSummary(body: any[], terminal: any): RunBlockSummary {
   let reasoningChars = 0
   const byName = new Map<string, { n: number; ms: number }>()
   const files = new Map<string, { name?: string; path?: string; size?: number; file_id?: string }>()
+  // REQ-668：本轮清单快照——最后一次 todo_write 回执（写入被拒的回执解析为 null，保持上一份）。
+  // 经对象承载：闭包内赋值 TS 控制流不跟踪，裸 let 会被收窄成 never。
+  const todo: { items: TodoItem[] | null } = { items: null }
+  const takeTodo = (name: unknown, result?: string) => {
+    if (String(name ?? '') !== 'todo_write') return
+    const items = parseTodoReceipt(result)
+    if (items) todo.items = items
+  }
   const countCall = (name: string, source: string) => {
     tools++
     if (source.startsWith('agent:')) {
@@ -66,6 +78,7 @@ function buildSummary(body: any[], terminal: any): RunBlockSummary {
         const src = String(c.source ?? '')
         countCall(String(c.name ?? '') || '成员', src)
         if (c.err) failedTools++
+        takeTodo(c.name, c.result)
         if (src.startsWith('agent:') && typeof c.durationMs === 'number') {
           const e = byName.get(String(c.name ?? '')) ?? { n: 0, ms: 0 }
           e.ms += c.durationMs
@@ -80,6 +93,7 @@ function buildSummary(body: any[], terminal: any): RunBlockSummary {
     }
     if (b.evType === 'tool.result') {
       const c = typeof b.evData?.content === 'string' ? b.evData.content : ''
+      takeTodo(b.evData?.tool_name, c)
       if (/^Error|^错误|执行失败|QUERY_REJECTED|invalid/i.test(c)) failedTools++
       const src = String(b.evData?.source ?? '')
       if (src.startsWith('agent:') && typeof b.evData?.duration_ms === 'number') {
@@ -97,6 +111,7 @@ function buildSummary(body: any[], terminal: any): RunBlockSummary {
   const delegates = [...byName.entries()].map(([name, v]) => `${name}×${v.n}${v.ms > 0 ? `·${fmtMs(v.ms)}` : ''}`).join('、')
   const s: RunBlockSummary = { tools, failedTools, delegates, reasoningChars }
   if (files.size > 0) s.files = [...files.values()]
+  if (todo.items && todo.items.length > 0) s.todo = todo.items
   if (terminal?.ts) s.endedAt = String(terminal.ts)
   if (terminal?.evType === 'run.error') {
     s.err = true
@@ -197,6 +212,7 @@ function compactNum(n: number): string {
 function summaryText(s: RunBlockSummary): string {
   const parts: string[] = []
   if (s.tools > 0) parts.push(`${s.tools} 次工具调用${s.failedTools > 0 ? `（${s.failedTools} 失败）` : ''}`)
+  if (s.todo) parts.push(todoProgress(s.todo))
   if (s.delegates) parts.push(`委派 ${s.delegates}`)
   if (s.reasoningChars > 0) parts.push(`思考 ${compactNum(s.reasoningChars)} 字`)
   if (typeof s.elapsedMs === 'number') parts.push(fmtMs(s.elapsedMs))
@@ -250,6 +266,7 @@ const fmtSize = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? 
  *  耗时/tokens/收尾时刻；无任何信息时不渲染（纯问答轮不出现）。 */
 export function RunMetaLine({ summary, onSaveNotebook }: { summary: RunBlockSummary; onSaveNotebook?: (file: { name: string; path?: string; size?: number }) => void }) {
   const [filesOpen, setFilesOpen] = useState(false)
+  const [todoOpen, setTodoOpen] = useState(false) // REQ-668：本轮清单快照明细
   const s = summary
   const parts: string[] = []
   if (typeof s.elapsedMs === 'number' && s.elapsedMs > 0) parts.push(`耗时 ${fmtMs(s.elapsedMs)}`)
@@ -266,6 +283,19 @@ export function RunMetaLine({ summary, onSaveNotebook }: { summary: RunBlockSumm
   return (
     <div className="msg-meta" data-testid="msg-meta">
       <div className="msg-meta-line">
+        {s.todo && (
+          <button
+            type="button"
+            className="msg-meta-files msg-meta-todo"
+            data-testid="msg-meta-todo"
+            onClick={() => setTodoOpen((o) => !o)}
+            title="本轮结束时的任务清单（点击展开明细）"
+            aria-expanded={todoOpen}
+          >
+            <span className={`msg-meta-caret${todoOpen ? ' open' : ''}`} aria-hidden />
+            ☑ {todoProgress(s.todo)}
+          </button>
+        )}
         {files.length > 0 && (
           <button
             type="button"
@@ -282,6 +312,11 @@ export function RunMetaLine({ summary, onSaveNotebook }: { summary: RunBlockSumm
         ))}
         {timeTxt && <span className="msg-meta-time">{timeTxt}</span>}
       </div>
+      {todoOpen && s.todo && (
+        <div className="msg-meta-todolist" data-testid="msg-meta-todolist">
+          <TodoList items={s.todo} idle />
+        </div>
+      )}
       {filesOpen && files.length > 0 && (
         <ul className="msg-meta-filelist">
           {files.map((f, i) => (

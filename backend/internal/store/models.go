@@ -274,6 +274,9 @@ type Conversation struct {
 	ContextState string `json:"context_state,omitempty"`
 	// TodoJSON todo_write 任务清单（REQ-202/M38：模型自写进度，机器可读侧；空=未写）
 	TodoJSON string `json:"todo_json,omitempty"`
+	// TodoRunID 最近一次写入 TodoJSON 的运行（REQ-668-79d0/M478-79d0：清单归属——新用户轮把非本次
+	// 运行写的清单视为已封存〔patch 不继承、交付卡不读取〕；''=归属未知，同封存处理，续跑沿用）
+	TodoRunID string `json:"todo_run_id,omitempty"`
 	// ContextModeOverride 会话级上下文预算档覆盖（REQ-393/M189：nil=不改 | ''=跟随 Agent 级 |
 	// compact/standard/full=覆盖；合并序 会话>Agent>全局默认，与 REQ-291 同构）
 	ContextModeOverride *string `json:"context_mode,omitempty"`

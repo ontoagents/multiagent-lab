@@ -366,7 +366,20 @@ type ContextCompression struct {
 
 // buildRunContext REQ-201 主入口：tool 轮次保全（A1）→ 压缩状态应用/生成（A3）→ 预算裁剪（A2）。
 // budget=0（full 档）时仅做 A1/A5 增强，不裁剪不压缩（存量行为）。
+// REQ-668-79d0/M478-79d0：出参尾部追加任务清单回注（todoContextNote，两处返回统一经本包装）。
 func (s *Service) buildRunContext(ctx context.Context, conv *store.Conversation, agent *store.Agent) (contextResult, error) {
+	res, err := s.buildRunContextBase(ctx, conv, agent)
+	if err != nil {
+		return res, err
+	}
+	if note := s.todoContextNote(ctx, conv); note != "" {
+		msgs := make([]*schema.Message, 0, len(res.Messages)+1)
+		res.Messages = append(append(msgs, res.Messages...), schema.SystemMessage(note))
+	}
+	return res, nil
+}
+
+func (s *Service) buildRunContextBase(ctx context.Context, conv *store.Conversation, agent *store.Agent) (contextResult, error) {
 	msgs, err := s.Store.ListMessages(conv.ID)
 	if err != nil {
 		return contextResult{}, err

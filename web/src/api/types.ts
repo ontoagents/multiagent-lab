@@ -292,8 +292,11 @@ export interface Conversation {
   companion_ontology_id?: string | null
   top_k: number
   min_score: number
-  /** REQ-202 todo_write 机器侧清单（[{"title","status"}]；REQ-311 B4 产物卡数据源） */
+  /** REQ-202 todo_write 机器侧清单（[{"title","status"}]；最近一次写入的快照——会话顶部的常驻卡已于 REQ-668 退役，
+   *  对话流的清单按轮从 tool.result 事件推导；本字段仍是导出/状态快照等读模型的数据源） */
   todo_json?: string | null
+  /** REQ-668 最近一次写入 todo_json 的运行 id（''=归属未知）；非本次运行所写=已封存（patch 不继承） */
+  todo_run_id?: string
   created_at: string
   updated_at: string
 }
