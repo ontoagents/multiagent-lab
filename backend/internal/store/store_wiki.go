@@ -94,10 +94,50 @@ func (s *Store) DeleteWikiPagesByKB(kbID string) error {
 	return err
 }
 
-// DeleteWikiSummaryPage 删除文档时移除其 summary 页（页标题 = 文档标题；聚合页留待重建收敛）。
+// DeleteWikiSummaryPage 删除文档时移除其 summary 页（页标题 = 文档标题；聚合页/index 留待重建收敛）。
 func (s *Store) DeleteWikiSummaryPage(kbID, title string) error {
 	_, err := s.DB.Exec(`DELETE FROM wiki_page WHERE kb_id = ? AND page_type='summary' AND title = ?`, kbID, title)
 	return err
+}
+
+// UpsertWikiSummaryPage 单 summary 页增量落库（REQ-664⑤③：重建过程逐页持久——中断不白烧
+// 已完成摘要，下次重建经 hash 跳过；终局仍由 ReplaceWikiPages 全量对齐）。
+func (s *Store) UpsertWikiSummaryPage(kbID string, p *WikiPage) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM wiki_page WHERE kb_id = ? AND page_type='summary' AND title = ?`, kbID, p.Title); err != nil {
+		return err
+	}
+	p.KBID = kbID // 服务端权威回填（防调用方漏填静默失联）
+	if p.ID == "" {
+		p.ID = NewID()
+	}
+	src, err := json.Marshal(p.Sources)
+	if err != nil {
+		src = []byte("[]")
+	}
+	if _, err := tx.Exec(`INSERT INTO wiki_page (`+wikiPageCols+`) VALUES (?,?,?,?,?,?,?,?)`,
+		p.ID, p.KBID, p.PageType, p.Title, p.ContentMD, string(src), now(), now()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// WikiResumeSignals 重建中断检测信号（REQ-664①⑤③）：summary 与 index 页的最大 rowid——
+// ReplaceWikiPages 全量替换按 summary→聚合→index 顺序插入，index rowid 必为全表最大；
+// 此后 UpsertWikiSummaryPage 增量落库（上次重建中断）会产生超过 index 的 summary rowid，
+// 即「summary 比 index 新」的确定性信号（时间戳纳秒精度串比较不可靠，故用 rowid）。
+func (s *Store) WikiResumeSignals(kbID string) (maxSummaryRowID, maxIndexRowID int64, err error) {
+	if err = s.DB.QueryRow(`SELECT COALESCE(MAX(rowid),0) FROM wiki_page WHERE kb_id=? AND page_type='summary'`, kbID).Scan(&maxSummaryRowID); err != nil {
+		return 0, 0, err
+	}
+	if err = s.DB.QueryRow(`SELECT COALESCE(MAX(rowid),0) FROM wiki_page WHERE kb_id=? AND page_type='index'`, kbID).Scan(&maxIndexRowID); err != nil {
+		return 0, 0, err
+	}
+	return maxSummaryRowID, maxIndexRowID, nil
 }
 
 // GetWikiPage 单页（404 用 ErrNotFound；预览/下钻用，列表接口已带全文，当前无调用方——预留）。

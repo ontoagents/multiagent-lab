@@ -29,7 +29,7 @@ func (s *Service) SearchUnified(ctx context.Context, k *store.KnowledgeBase, que
 	}
 	if k.Mode == "wiki" { // REQ-241：wiki 库优先走写时合成臂（读页非读片段，零 embedding 依赖；
 		// 能力开关对 wiki 库无意义——store 派生保持 false/false，此分支在防御赋值前语义不变）
-		hits, werr := s.wikiArm(k, query, maxResults)
+		hits, werr := s.wikiArm(k, query, maxResults, minScore) // REQ-664④：阈值过滤弱命中
 		if werr != nil {
 			return &GraphragDetail{Hits: []RetrievalHit{}}, "wiki", true, werr
 		}

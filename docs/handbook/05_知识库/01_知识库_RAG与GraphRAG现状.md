@@ -2,7 +2,7 @@
 module: 知识库
 topic: 知识库 RAG 与 GraphRAG 现状（架构与设计）
 desc: 知识库三类型实现现状——索引/检索双管道、可插拔 VectorStore（Qdrant+SQLite fallback）、SQLite 数据模型与自研 KG 三表、API/SSE 契约、KG 增强治理面、LLM Wiki 类型、KB→本体构建数据源、现行风险与开放问题
-synced: 2026-11-02
+synced: 2026-12-15
 ---
 
 # 知识库 RAG 与 GraphRAG 现状
@@ -98,10 +98,10 @@ KG 抽取配置（模型/提示词覆写/本体挂载/语料预算）为**库级
 
 - **定位**：第三类型写时合成层，不替代 RAG/GraphRAG——文档入库在 chunk 池之外由 LLM 摄取生成互链 Markdown 页面层，查询读页非检索片段；模式沿 Karpathy LLM Wiki。
 - **摄取管线**（`kb/wiki.go`，LLM 经 WikiLLMFunc 注入防 import 成环，`WIKI_LLM_CONN_ID` 可选指定连接）：①summary 页每文档 1 次 LLM（全文 6000 rune 截断→摘要+实体/概念清单）；②聚合页批量 1 次（entity/concept/topic/synthesis 四类，JSON pages 数组，未知类型与空页丢弃、重名去重，docs 引用确定性后处理转 chunk_id 并集溯源）；③index 页确定性生成零 LLM；④互链 `[[页面标题]]`，页面标题即导航锚。
-- **成本模型**：N 文档 → N+1 次调用；`wiki_hash`（chunk 拼接 sha256）未变更文档跳过=变更数+1，零变更 0 调用不替换；前端成本预估警告如实呈现。
+- **成本模型**（REQ-664 分批后）：N 文档 → N+聚合批次 次调用（聚合输入每 1.2 万 rune 一批、跨批同名去重；跳过文档旧页正文并入聚合输入=全语料覆盖）；`wiki_hash`（chunk 拼接 sha256）未变更文档跳过=变更数+聚合批，零变更且页面引用对齐 0 调用不替换；前端成本预估警告如实呈现。
 - **检索臂**：route 前置分支——查询词 2-gram（中文 bigram）对 page.title（×3）+content 覆盖评分、整题命中加成 → TopK 页面为 hits；index 页不参与命中；无命中 degraded 引导重建。
 - **UI**：知识库左侧边栏第三类型页——wiki 库两页签（Wiki 页面〔按类型分组+Drawer Markdown 预览+溯源数+重建成本警告+生成连接选择〕/ 文档与检索）；检索参数仅 TopK/min_score（能力固定读页）。
-- **边界（诚实标注）**：v1 手动全量重建（沿 REQ-130 先例），增量后台维护与 lint 体检为后续触发项；页面质量依赖抽取模型；学习尺度 ~百文档内；文档删除即时移除其 summary 页、聚合页留待重建收敛。
+- **边界（诚实标注）**：手动全量重建（沿 REQ-130 先例）；重建收敛与工程化收口（REQ-664）——零变更早退前四项引用检查（死 chunk 溯源/summary 指向失效文档/index 悬空互链/summary rowid 比 index 新=重建中断信号），未收敛照走聚合重算，删文档后重建即收敛；summary 生成即增量落库（中断续建不白烧）；wiki 臂沿用会话/请求 min_score 阈值过滤弱命中；增量后台维护与 lint 体检（51 号 B2）仍为触发项；页面质量依赖抽取模型；学习尺度检索臂 ~百文档内（聚合分批后全域覆盖）。
 
 ## 9. KB 作为本体构建数据源
 

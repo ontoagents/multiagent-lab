@@ -145,7 +145,7 @@ func TestWikiArmScoring(t *testing.T) {
 		t.Fatalf("replace: %v", err)
 	}
 	k, _ := st.GetKnowledgeBase(row.ID)
-	hits, err := svc.wikiArm(k, "Qdrant 向量", 4)
+	hits, err := svc.wikiArm(k, "Qdrant 向量", 4, 0)
 	if err != nil {
 		t.Fatalf("wikiArm: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestWikiArmScoring(t *testing.T) {
 	}
 	// 无关查询零命中 → route 层 degraded 语义（此处验证臂返回空；2-gram 粗匹配下
 	// 查询词的 2-gram 须与页面内容零重合）
-	empty, err := svc.wikiArm(k, "行星轨道卫星", 4)
+	empty, err := svc.wikiArm(k, "行星轨道卫星", 4, 0)
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("无关查询期望空命中: %v %v", empty, err)
 	}

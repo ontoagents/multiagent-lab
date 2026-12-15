@@ -404,7 +404,7 @@ function WikiPagesCard({ kbID, docCount, conns }: { kbID: string; docCount: numb
           />
           <Popconfirm
             title="重建 Wiki 页面？"
-            description={`将按当前文档全量重新生成（成本 ≈ 文档数 + 1 次 LLM 调用；内容未变更的文档自动跳过）。`}
+            description={`将按当前文档全量重新生成（成本 ≈ 文档数 + 聚合批次数〔聚合输入每 1.2 万字一批，最少 1 批〕次 LLM 调用；内容未变更的文档自动跳过）。`}
             okText="重建"
             cancelText="取消"
             onConfirm={rebuild}
