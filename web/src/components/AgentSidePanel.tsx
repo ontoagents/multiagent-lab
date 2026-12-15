@@ -1054,6 +1054,10 @@ function AgentConfigForm({
   // 当前选中连接（含已停用的历史绑定，便于如实展示身份）
   const modelConnId = Form.useWatch('model_conn_id', form)
   const runtimeBackend = (Form.useWatch('runtime_backend', form) as string | undefined) ?? agent.runtime_backend
+  // REQ-666-9ef5/M476-9ef5：执行面原语装配预览的推导输入（工作目录/主机命令开关/审批档）
+  const execWorkDir = Form.useWatch('work_dir', form)
+  const execHostExec = Form.useWatch('host_exec', form)
+  const execApprovalTier = Form.useWatch('tool_approval', form)
   // 51 号 W5 定案④（REQ-206/M41）：外部推理后端的 harness 治理面诚实降维——
   // 运行后端/沙箱/验证命令由外部 harness 自治（UI 禁用+后端保存校验双防线）；
   // tool_approval 仅 deepseek-harness-acp 生效（request_permission 转平台审批面）。
@@ -1281,182 +1285,192 @@ function AgentConfigForm({
               forceRender: true,
               children: (
                 <>
-                  {/* REQ-264：层级介绍自页签内迁「执行」视图头；面板重设计：info Alert 降为灰字注记（REQ-494 口径） */}
+                  {/* REQ-666-9ef5/M476-9ef5：「执行·Harness」分区卡重排——原「分隔线+表单行堆砌」改为分区卡＋
+                      开关行＋执行面原语装配预览（按表单当前值即时推导装配状态）；全部字段名与禁用逻辑不变 */}
                   {isExternalBackend && (
                     <Note>
                       外部推理后端（{inferenceBackend}）：harness 治理由外部自治——运行后端/沙箱资源/验证命令不生效（已禁用），工作目录仍为平台文件视图根；工具审批仅 DeepSeek Harness·ACP 生效（权限请求转平台审批）。
                     </Note>
                   )}
-                  {sec('运行后端（在哪儿跑）')}
-                  <Form.Item name="runtime_backend" label="运行后端" className="item-inline" initialValue="inprocess" tooltip={isBuiltin ? '内置助手固定进程内执行' : isExternalBackend ? '由外部 harness 自治，平台侧配置不生效' : 'inprocess=进程内；docker=容器沙箱；k8s=Pod 沙箱；auto=自动检测（k8s 优先→docker→进程内兜底，需配置 SANDBOX_IMAGE）'}>
-                    <Select
-                      disabled={isBuiltin || isExternalBackend}
-                      options={[
-                        { value: 'inprocess', label: 'inprocess（进程内）' },
-                        { value: 'docker', label: 'docker（沙箱容器）' },
-                        { value: 'k8s', label: 'k8s（Pod 沙箱）' },
-                        { value: 'auto', label: 'auto（自动检测：k8s 优先）' },
-                      { value: 'a2a', label: 'a2a（代理外部 Agent——REQ-625）' },
-                      ]}
-                    />
-                  </Form.Item>
-                  {(runtimeBackend === 'docker' || runtimeBackend === 'k8s' || runtimeBackend === 'auto') && (
-                    <>
-                      <Form.Item name="sandbox_memory" label="沙箱内存上限" className="item-inline" tooltip="留空默认 512m">
-                        <Select
-                          disabled={isExternalBackend}
-                          allowClear
-                          placeholder="512m（默认）"
-                          options={[{ value: '256m', label: '256m' }, { value: '512m', label: '512m' }, { value: '1g', label: '1g' }, { value: '2g', label: '2g' }]}
-                        />
+                  <div className="exec-sec" data-testid="exec-sec-runtime">
+                    <div className="exec-sec-head"><span className="exec-sec-title">运行</span><span className="exec-sec-desc">在哪儿跑——进程内或沙箱容器；收尾验证背压也挂在这</span></div>
+                    <Form.Item name="runtime_backend" label="运行后端" initialValue="inprocess" tooltip={isBuiltin ? '内置助手固定进程内执行' : isExternalBackend ? '由外部 harness 自治，平台侧配置不生效' : 'inprocess=进程内；docker=容器沙箱；k8s=Pod 沙箱；auto=自动检测（k8s 优先→docker→进程内兜底，需配置 SANDBOX_IMAGE）'}>
+                      <Select
+                        disabled={isBuiltin || isExternalBackend}
+                        options={[
+                          { value: 'inprocess', label: 'inprocess（进程内）' },
+                          { value: 'docker', label: 'docker（沙箱容器）' },
+                          { value: 'k8s', label: 'k8s（Pod 沙箱）' },
+                          { value: 'auto', label: 'auto（自动检测：k8s 优先）' },
+                          { value: 'a2a', label: 'a2a（代理外部 Agent——REQ-625）' },
+                        ]}
+                      />
+                    </Form.Item>
+                    {(runtimeBackend === 'docker' || runtimeBackend === 'k8s' || runtimeBackend === 'auto') && (
+                      <>
+                        <Form.Item name="sandbox_memory" label="沙箱内存上限" tooltip="留空默认 512m">
+                          <Select
+                            disabled={isExternalBackend}
+                            allowClear
+                            placeholder="512m（默认）"
+                            options={[{ value: '256m', label: '256m' }, { value: '512m', label: '512m' }, { value: '1g', label: '1g' }, { value: '2g', label: '2g' }]}
+                          />
+                        </Form.Item>
+                        <Form.Item name="sandbox_cpus" label="沙箱 CPU 核数" tooltip="留空默认 1 CPU">
+                          <InputNumber min={0.5} max={8} step={0.5} style={{ width: '100%' }} placeholder="1（默认）" disabled={isExternalBackend} />
+                        </Form.Item>
+                        <SandboxPanel agent={agent} form={form} />
+                      </>
+                    )}
+                    {runtimeBackend === 'a2a' && (
+                      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
+                        代理 agent：本智能体每次运行＝输入经 A2A 转发外部 Agent（本地零 LLM 调用，input-required 透传）。需在下方「对外集成」授权恰一个 a2a 连接器；指向本平台 A2A 面的自引用端点会被拒绝（REQ-624）。
+                      </Typography.Text>
+                    )}
+                    <Form.Item
+                      name="verify_command"
+                      label="验证命令"
+                      tooltip={isBuiltin ? '内置助手不开放 verify_on_stop 配置' : isExternalBackend ? '由外部 harness 自治，平台侧 verify 背压不生效' : '运行标记完成前在安全根执行（sh -c，10s 超时）：退出码非 0 即背压——本次运行标记为 verify_failed 并在过程时间线透出输出。示例：go build ./...。'}
+                    >
+                      <Input allowClear disabled={isBuiltin || isExternalBackend} placeholder="如 go build ./...（空=不验证）" />
+                    </Form.Item>
+                  </div>
+                  <div className="exec-sec" data-testid="exec-sec-fsroot">
+                    <div className="exec-sec-head"><span className="exec-sec-title">文件安全根</span><span className="exec-sec-desc">文件原语的授权根——读/写/改/删全部锁在该目录内</span></div>
+                    <Form.Item
+                      name="work_dir"
+                      label="工作目录"
+                      tooltip={isBuiltin ? '内置助手不开放文件原语安全根配置' : '文件原语工具（grep/glob/read_file/write_file/edit_file/delete_file）的安全根：绝对路径，越界由 SafeJoin 强制拒绝；空=仅项目会话具备文件能力。'}
+                    >
+                      <Input allowClear disabled={isBuiltin} placeholder="如 /home/user/project（绝对路径，空=不装配文件原语）" />
+                    </Form.Item>
+                    <ExecPrimPreview workDir={execWorkDir} hostExec={execHostExec} approval={execApprovalTier} external={isExternalBackend} />
+                  </div>
+                  <div className="exec-sec" data-testid="exec-sec-switches">
+                    <div className="exec-sec-head"><span className="exec-sec-title">执行开关</span><span className="exec-sec-desc">默认关的显式授权位——悬停行看完整风险说明</span></div>
+                    <div className="exec-sw-row" title="开启后装配 run_command 与 job_output/job_status/job_kill（宿主机直接执行——非沙箱隔离；仅绑定目录内，danger/all 审批逐调用+cmdGuard 危险命令拦截；退出码作数据返回、超时转后台、输出完整落盘）。默认关，请仅在信任本机环境的任务开启。">
+                      <div className="exec-sw-text">
+                        <span className="exec-sw-label">主机命令执行</span>
+                        <span className="exec-sw-desc">宿主机直接执行命令（非沙箱）——装配 run_command 与 job_*，danger/all 逐调用＋cmdGuard</span>
+                      </div>
+                      <Form.Item name="host_exec" valuePropName="checked" noStyle>
+                        <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || isExternalBackend} />
                       </Form.Item>
-                      <Form.Item name="sandbox_cpus" label="沙箱 CPU 核数" className="item-inline" tooltip="留空默认 1 CPU">
-                        <InputNumber min={0.5} max={8} step={0.5} style={{ width: '100%' }} placeholder="1（默认）" disabled={isExternalBackend} />
+                    </div>
+                    <div className="exec-sw-row" title="系统提示词前置平台内置四段（环境/工具纪律/输出纪律/平台资产入口，带版本号）——装配透镜 source=base_prompt 可见；关闭回归存量（用户指令逐字不变）。AGENTS.md 项目指令不受本开关影响。">
+                      <div className="exec-sw-text">
+                        <span className="exec-sw-label">平台基础提示词</span>
+                        <span className="exec-sw-desc">系统提示词前置平台内置四段（默认开）——装配透镜 source=base_prompt 可见</span>
+                      </div>
+                      <Form.Item name="use_base_prompt" valuePropName="checked" noStyle>
+                        <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin} />
                       </Form.Item>
-                      <SandboxPanel agent={agent} form={form} />
-                    </>
-                  )}
-                  {runtimeBackend === 'a2a' && (
-                    <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 8 }}>
-                      代理 agent：本智能体每次运行＝输入经 A2A 转发外部 Agent（本地零 LLM 调用，input-required 透传）。需在下方「对外集成」授权恰一个 a2a 连接器；指向本平台 A2A 面的自引用端点会被拒绝（REQ-624）。
-                    </Typography.Text>
-                  )}
-                  {sec('文件原语安全根与验证背压')}
-                  <Form.Item
-                    name="work_dir"
-                    label="工作目录"
-                    className="item-inline"
-                    tooltip={isBuiltin ? '内置助手不开放文件原语安全根配置' : '文件原语工具（grep/glob/read_file/write_file）的安全根：绝对路径，越界由 SafeJoin 强制拒绝；空=仅项目会话具备文件能力。'}
-                  >
-                    <Input allowClear disabled={isBuiltin} placeholder="如 /home/user/project（绝对路径，空=不装配文件原语）" />
-                  </Form.Item>
-                  <Form.Item
-                    name="verify_command"
-                    label="验证命令"
-                    className="item-inline"
-                    tooltip={isBuiltin ? '内置助手不开放 verify_on_stop 配置' : isExternalBackend ? '由外部 harness 自治，平台侧 verify 背压不生效' : '运行标记完成前在安全根执行（sh -c，10s 超时）：退出码非 0 即背压——本次运行标记为 verify_failed 并在过程时间线透出输出。示例：go build ./...。'}
-                  >
-                    <Input allowClear disabled={isBuiltin || isExternalBackend} placeholder="如 go build ./...（空=不验证）" />
-                  </Form.Item>
-                  {/* REQ-630-041f/M438：主机命令执行显式开关（默认关；**非沙箱**——风险说明在 tooltip，开启路径可见） */}
-                  <Form.Item
-                    name="host_exec"
-                    label="主机命令执行"
-                    className="item-inline"
-                    valuePropName="checked"
-                    tooltip={isBuiltin ? '内置助手不开放主机命令执行' : isExternalBackend ? '由外部 harness 自治，平台侧开关不生效' : '开启后装配 run_command 与 job_output/job_status/job_kill（宿主机直接执行——非沙箱隔离；仅绑定目录内，danger/all 审批逐调用+cmdGuard 危险命令拦截；退出码作数据返回、超时转后台、输出完整落盘）。默认关，请仅在信任本机环境的任务开启。'}
-                  >
-                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || isExternalBackend} />
-                  </Form.Item>
-                  {/* REQ-632-98e1/M440：平台基础 harness 提示词开关（缺省开——instructionSegments source=base_prompt 可见） */}
-                  <Form.Item
-                    name="use_base_prompt"
-                    label="平台基础提示词"
-                    className="item-inline"
-                    valuePropName="checked"
-                    tooltip={isBuiltin ? '内置助手固定带平台基础提示词' : '系统提示词前置平台内置四段（环境/工具纪律/输出纪律/平台资产入口，带版本号）——装配透镜 source=base_prompt 可见；关闭回归存量（用户指令逐字不变）。AGENTS.md 项目指令不受本开关影响。'}
-                  >
-                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin} />
-                  </Form.Item>
-                  {/* REQ-633-3e1c/M441：外部运行时文件系统访问开关（默认关；非沙箱受信控制器——风险说明在 tooltip） */}
-                  <Form.Item
-                    name="external_fs_access"
-                    label="外部运行时文件访问"
-                    className="item-inline"
-                    valuePropName="checked"
-                    tooltip={isBuiltin ? '内置助手不使用外部运行时' : !isExternalBackend ? '仅外部运行时后端（deepseek-harness-acp 等）生效' : '开启后外部运行时以绑定目录为工作目录直接读写（workspace-write 预设；越权动作经权限请求转平台审批）。非沙箱——外部运行时为受信控制器；默认关。'}
-                  >
-                    <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || !isExternalBackend} />
-                  </Form.Item>
-                  {sec('工具调用人工审批')}
-                  <Form.Item
-                    name="tool_approval"
-                    label="审批策略"
-                    className="item-inline"
-                    initialValue=""
-                    tooltip={isBuiltin ? '内置助手不开放审批策略配置' : isExternalBackend && !isACPBackend ? '当前外部后端不承接平台审批（由外部 harness 自治）' : isACPBackend ? 'deepseek-harness-acp：权限请求（session/request_permission）转平台审批挂起，danger/all 档逐请求询问、关闭档自动放行' : 'danger=仅危险工具（写类内置/http_fetch/连接器写；read-only 免审）；all=全部工具。开启后对外 MCP server 模式调用默认拒绝；对话级开关可覆盖'}
-                  >
-                    <Select
-                      disabled={isBuiltin || (isExternalBackend && !isACPBackend)}
-                      options={[
-                        { value: '', label: '关闭（直接执行）' },
-                        { value: 'danger', label: '危险工具审批（写类/出网/连接器写）' },
-                        { value: 'all', label: '全部工具调用前审批' },
-                      ]}
-                    />
-                  </Form.Item>
-                  <Form.Item
-                    name="approval_exempt"
-                    label="审批豁免清单"
-                    className="item-inline"
-                    tooltip="danger/all 档下勾选的工具直接放行不挂起"
-                  >
-                    <Select
-                      mode="multiple"
-                      allowClear
-                      disabled={isBuiltin}
-                      placeholder="从运行时工具清单选择豁免项"
-                      options={previewTools.map((t) => ({ value: t.name, label: `${t.name}（${t.source}）` }))}
-                    />
-                  </Form.Item>
-                  <Form.Item
-                    name="approval_timeout_hours"
-                    label="审批挂起超时（小时）"
-                    className="item-inline"
-                    tooltip="0=不限（默认）；挂起超过该时长自动拒绝并告知模型超时语义"
-                  >
-                    <InputNumber min={0} max={168} step={1} style={{ width: '100%' }} disabled={isBuiltin} placeholder="0（不限）" />
-                  </Form.Item>
-                  <ToolPreviewCard approval={Form.useWatch('tool_approval', form) ?? ''} tools={previewTools} notes={previewNotes} masked={previewMasked} />
-                  {sec('防护 hooks')}
-                  <Note tip="hook 只放行/拒绝、不改写参数与结果——确定性检查不进模型上下文决策；拒绝走 hook.denied 结构化事件">
-                    {isExternalBackend
-                      ? '外部推理后端不走平台装配链，防护 hooks 不生效（由外部 harness 自治）。'
-                      : hooksInfo.length > 0
-                        ? hooksInfo.map((h) => `${h.name}（${h.active ? '启用' : '停用'}）`).join(' · ')
-                        : 'hook 清单加载中…'}
-                  </Note>
-                  {!isExternalBackend && (
-                    <>
-                      {/* REQ-232①：agent 级 fetchGuard 开关 */}
-                      <Form.Item name="hooks_fetch_guard_disabled" label="fetchGuard 内网预检" className="item-inline" valuePropName="checked" tooltip="开启=http_fetch 执行前做内网/环回地址预检（SSRF 粗防，默认）；关闭=跳过该预检（自担风险）">
-                        <Switch checkedChildren="启用" unCheckedChildren="停用" disabled={isBuiltin} />
+                    </div>
+                    <div className="exec-sw-row" title="开启后外部运行时以绑定目录为工作目录直接读写（workspace-write 预设；越权动作经权限请求转平台审批）。非沙箱——外部运行时为受信控制器；默认关。">
+                      <div className="exec-sw-text">
+                        <span className="exec-sw-label">外部运行时文件访问</span>
+                        <span className="exec-sw-desc">外部运行时以绑定目录直接读写（非沙箱受信控制器）——仅外部后端生效</span>
+                      </div>
+                      <Form.Item name="external_fs_access" valuePropName="checked" noStyle>
+                        <Switch checkedChildren="开" unCheckedChildren="关" disabled={isBuiltin || !isExternalBackend} />
                       </Form.Item>
-                      {/* REQ-232②：自定义 deny 规则（工具名 glob + 参数子串）；写法说明收 Tooltip */}
-                      <Note tip="工具名 glob 如 mcp__* · web_*；参数子串大小写不敏感；命中即拒绝并回喂模型原因。">
-                        自定义 deny 规则
-                      </Note>
-                      <Form.List name="hooks_deny_rules">
-                        {(fields, { add, remove }) => (
-                          <>
-                            {fields.map((field) => (
-                              <Space.Compact key={field.key} style={{ display: 'flex', marginBottom: 4, gap: 4 }}>
-                                <Form.Item name={[field.name, 'name']} noStyle>
-                                  <Input placeholder="规则名" style={{ width: 90 }} disabled={isBuiltin} />
-                                </Form.Item>
-                                <Form.Item name={[field.name, 'tool_pattern']} noStyle rules={[{ required: true, message: '工具名模式必填' }]}>
-                                  <Input placeholder="工具名 glob，如 mcp__*" style={{ width: 150 }} disabled={isBuiltin} />
-                                </Form.Item>
-                                <Form.Item name={[field.name, 'args_pattern']} noStyle>
-                                  <Input placeholder="参数子串（可选）" style={{ width: 130 }} disabled={isBuiltin} />
-                                </Form.Item>
-                                <Form.Item name={[field.name, 'reason']} noStyle>
-                                  <Input placeholder="拒绝原因（可选）" style={{ flex: 1 }} disabled={isBuiltin} />
-                                </Form.Item>
-                                <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(field.name)} disabled={isBuiltin} />
-                              </Space.Compact>
-                            ))}
-                            <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ name: `规则${fields.length + 1}` })} disabled={isBuiltin}>
-                              添加 deny 规则
-                            </Button>
-                          </>
-                        )}
-                      </Form.List>
-                    </>
-                  )}
-                  {/* REQ-311 B2/M115：Harness 审计跨会话聚合——审批挂起/决议、hook 拦截、verify 背压 */}
-                  {sec('审计历史')}
-                  <HarnessAuditSection agentId={agent.id} />
+                    </div>
+                  </div>
+                  <div className="exec-sec" data-testid="exec-sec-approval">
+                    <div className="exec-sec-head"><span className="exec-sec-title">工具审批</span><span className="exec-sec-desc">危险操作的人工确认档位——对话级开关可覆盖</span></div>
+                    <Form.Item
+                      name="tool_approval"
+                      label="审批策略"
+                      initialValue=""
+                      tooltip={isBuiltin ? '内置助手不开放审批策略配置' : isExternalBackend && !isACPBackend ? '当前外部后端不承接平台审批（由外部 harness 自治）' : isACPBackend ? 'deepseek-harness-acp：权限请求（session/request_permission）转平台审批挂起，danger/all 档逐请求询问、关闭档自动放行' : 'danger=仅危险工具（写类内置/删除/命令/http_fetch/连接器写；read-only 免审）；all=全部工具。开启后对外 MCP server 模式调用默认拒绝；对话级开关可覆盖'}
+                    >
+                      <Select
+                        disabled={isBuiltin || (isExternalBackend && !isACPBackend)}
+                        options={[
+                          { value: '', label: '关闭（直接执行）' },
+                          { value: 'danger', label: '危险工具审批（写类/删除/命令/出网）' },
+                          { value: 'all', label: '全部工具调用前审批' },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="approval_exempt"
+                      label="审批豁免清单"
+                      tooltip="danger/all 档下勾选的工具直接放行不挂起"
+                    >
+                      <Select
+                        mode="multiple"
+                        allowClear
+                        disabled={isBuiltin}
+                        placeholder="从运行时工具清单选择豁免项"
+                        options={previewTools.map((t) => ({ value: t.name, label: `${t.name}（${t.source}）` }))}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="approval_timeout_hours"
+                      label="审批挂起超时（小时）"
+                      tooltip="0=不限（默认）；挂起超过该时长自动拒绝并告知模型超时语义"
+                    >
+                      <InputNumber min={0} max={168} step={1} style={{ width: '100%' }} disabled={isBuiltin} placeholder="0（不限）" />
+                    </Form.Item>
+                    <ToolPreviewCard approval={Form.useWatch('tool_approval', form) ?? ''} tools={previewTools} notes={previewNotes} masked={previewMasked} />
+                  </div>
+                  <div className="exec-sec" data-testid="exec-sec-hooks">
+                    <div className="exec-sec-head"><span className="exec-sec-title">防护与审计</span><span className="exec-sec-desc">hooks 确定性检查与跨会话审计</span></div>
+                    <Note tip="hook 只放行/拒绝、不改写参数与结果——确定性检查不进模型上下文决策；拒绝走 hook.denied 结构化事件">
+                      {isExternalBackend
+                        ? '外部推理后端不走平台装配链，防护 hooks 不生效（由外部 harness 自治）。'
+                        : hooksInfo.length > 0
+                          ? hooksInfo.map((h) => `${h.name}（${h.active ? '启用' : '停用'}）`).join(' · ')
+                          : 'hook 清单加载中…'}
+                    </Note>
+                    {!isExternalBackend && (
+                      <>
+                        {/* REQ-232①：agent 级 fetchGuard 开关 */}
+                        <div className="exec-sw-row" title="开启=http_fetch 执行前做内网/环回地址预检（SSRF 粗防，默认）；关闭=跳过该预检（自担风险）。">
+                          <div className="exec-sw-text">
+                            <span className="exec-sw-label">fetchGuard 内网预检</span>
+                            <span className="exec-sw-desc">http_fetch 执行前内网/环回地址预检（SSRF 粗防，默认开）</span>
+                          </div>
+                          <Form.Item name="hooks_fetch_guard_disabled" valuePropName="checked" noStyle>
+                            <Switch checkedChildren="启用" unCheckedChildren="停用" disabled={isBuiltin} />
+                          </Form.Item>
+                        </div>
+                        {/* REQ-232②：自定义 deny 规则（工具名 glob + 参数子串）；写法说明收 Tooltip */}
+                        <Note tip="工具名 glob 如 mcp__* · web_*；参数子串大小写不敏感；命中即拒绝并回喂模型原因。">
+                          自定义 deny 规则
+                        </Note>
+                        <Form.List name="hooks_deny_rules">
+                          {(fields, { add, remove }) => (
+                            <>
+                              {fields.map((field) => (
+                                <Space.Compact key={field.key} style={{ display: 'flex', marginBottom: 4, gap: 4 }}>
+                                  <Form.Item name={[field.name, 'name']} noStyle>
+                                    <Input placeholder="规则名" style={{ width: 90 }} disabled={isBuiltin} />
+                                  </Form.Item>
+                                  <Form.Item name={[field.name, 'tool_pattern']} noStyle rules={[{ required: true, message: '工具名模式必填' }]}>
+                                    <Input placeholder="工具名 glob，如 mcp__*" style={{ width: 150 }} disabled={isBuiltin} />
+                                  </Form.Item>
+                                  <Form.Item name={[field.name, 'args_pattern']} noStyle>
+                                    <Input placeholder="参数子串（可选）" style={{ width: 130 }} disabled={isBuiltin} />
+                                  </Form.Item>
+                                  <Form.Item name={[field.name, 'reason']} noStyle>
+                                    <Input placeholder="拒绝原因（可选）" style={{ flex: 1 }} disabled={isBuiltin} />
+                                  </Form.Item>
+                                  <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(field.name)} disabled={isBuiltin} />
+                                </Space.Compact>
+                              ))}
+                              <Button type="dashed" block icon={<PlusOutlined />} onClick={() => add({ name: `规则${fields.length + 1}` })} disabled={isBuiltin}>
+                                添加 deny 规则
+                              </Button>
+                            </>
+                          )}
+                        </Form.List>
+                      </>
+                    )}
+                    {/* REQ-311 B2/M115：Harness 审计跨会话聚合——审批挂起/决议、hook 拦截、verify 背压 */}
+                    <HarnessAuditSection agentId={agent.id} />
+                  </div>
                 </>
               ),
             },
@@ -2034,29 +2048,51 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
 // 高亮 + 审批策略摘要（与 /api/hooks 卡同面板）。
 // REQ-251：不再自行拉取 agentToolPreview（表单 useEffect 已拉，透传防双请求）。
 // ---------------------------------------------------------------------------
+/** 运行时工具预览卡（REQ-666-9ef5/M476-9ef5 增强）：按来源分组（内置/技能/连接器·MCP）＋危险清单
+ *  橙标＋计数摘要——原「平铺 Tag 堆」改为分组可扫读。危险清单口径与后端 IsDangerousTool 对齐
+ *  （内置写类/删除/命令/出网＋连接器·MCP 非只读前缀）。 */
+const EXEC_BUILTIN_DANGER = ['write_file', 'edit_file', 'delete_file', 'save_file', 'todo_write', 'http_fetch', 'run_command', 'ontochat_save']
+
 function ToolPreviewCard({ approval, tools, notes, masked }: { approval: string; tools: { name: string; source: string }[]; notes?: string[]; masked?: { name: string; source: string }[] }) {
-  // danger 清单由后端审批策略口径推导（同 IsDangerousTool）——前端按 source 近似标注：
-  // builtin 写类 + 非 ontology/oo 连接器前缀
-  const danger = useMemo(() => {
-    const builtinDanger = ['write_file', 'save_file', 'todo_write', 'http_fetch']
-    return tools
-      .filter((t) => builtinDanger.includes(t.name) || (t.name.includes('__') && !t.name.startsWith('ontology__') && !t.name.startsWith('oo__')))
-      .map((t) => t.name)
-  }, [tools])
+  const danger = useMemo(
+    () =>
+      tools
+        .filter((t) => EXEC_BUILTIN_DANGER.includes(t.name) || (t.name.includes('__') && !t.name.startsWith('ontology__') && !t.name.startsWith('oo__')))
+        .map((t) => t.name),
+    [tools],
+  )
+  const groups: { label: string; items: { name: string; source: string }[] }[] = [
+    { label: '内置', items: tools.filter((t) => !t.name.includes('__') && t.source === 'builtin') },
+    { label: '技能', items: tools.filter((t) => t.source.startsWith('skill:')) },
+    { label: '连接器 · MCP', items: tools.filter((t) => !(t.source === 'builtin' && !t.name.includes('__')) && !t.source.startsWith('skill:')) },
+  ]
   return (
     // 面板重设计：预览卡去框（REQ-491 口径）——分区留白承载；危险清单橙 Tag 为唯一强调位
     <div className="ap-block">
-      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>运行时工具预览（{tools.length}）</Typography.Text>
-      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', margin: '2px 0 6px' }}>
-        审批策略生效：{approval === '' ? '关闭' : approval === 'danger' ? '危险工具档' : approval === 'all' ? '全部工具' : approval || '跟随 agent'}{danger.length > 0 && approval !== '' ? ` · 危险清单 ${danger.length} 项将挂起审批` : ''}
+      <Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>
+        运行时工具预览（{tools.length}）{danger.length > 0 ? ` · 危险 ${danger.length}` : ''}
+        {(masked ?? []).length > 0 ? ` · 被遮蔽 ${masked!.length}` : ''}
       </Typography.Text>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {tools.map((t) => (
-          <Tooltip key={t.name} title={`来源：${t.source}`}>
-            <Tag color={danger.includes(t.name) ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{t.name}</Tag>
-          </Tooltip>
+      <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', margin: '2px 0 6px' }}>
+        审批策略生效：{approval === '' ? '关闭' : approval === 'danger' ? '危险工具档' : approval === 'all' ? '全部工具' : approval || '跟随 agent'}
+        {danger.length > 0 && approval !== '' ? `（${danger.length} 项逐调用确认）` : ''}
+      </Typography.Text>
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <div key={g.label} style={{ marginBottom: 6 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 2 }}>
+              {g.label}（{g.items.length}）
+            </Typography.Text>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {g.items.map((t) => (
+                <Tooltip key={t.name} title={`来源：${t.source}${danger.includes(t.name) ? ' · 危险清单（danger 档逐调用审批）' : ''}`}>
+                  <Tag color={danger.includes(t.name) ? 'orange' : 'default'} style={{ margin: 0, fontSize: 'var(--oa-fs-caption)' }}>{t.name}</Tag>
+                </Tooltip>
+              ))}
+            </div>
+          </div>
         ))}
-      </div>
       {(notes ?? []).length > 0 && (
         <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 6 }}>
           {notes!.join('；')}
@@ -2077,6 +2113,34 @@ function ToolPreviewCard({ approval, tools, notes, masked }: { approval: string;
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** 执行面原语装配预览（REQ-666-9ef5/M476-9ef5）：按表单当前值（工作目录/主机命令开关/审批档）推导
+ *  文件与命令原语的装配状态——已装配=主色实线、未装配=灰虚线（悬停看原因）。沙箱世界（服务端检测）
+ *  与外部后端的口径差异以注记如实标注，不做客户端伪装。 */
+function ExecPrimPreview({ workDir, hostExec, approval, external }: { workDir?: string; hostExec?: boolean; approval?: string; external: boolean }) {
+  const rootOK = String(workDir ?? '').trim().length > 0
+  const apprOK = approval === 'danger' || approval === 'all'
+  const ext = external ? '外部后端不走平台装配链' : ''
+  const noRoot = rootOK ? '' : '未配置工作目录'
+  const prims: { name: string; on: boolean; why: string }[] = [
+    { name: 'read · grep · glob', on: rootOK && !external, why: ext || noRoot },
+    { name: 'write · edit_file', on: rootOK && !external, why: ext || noRoot },
+    { name: 'delete_file 删除', on: rootOK && apprOK && !external, why: ext || (!rootOK ? noRoot : !apprOK ? '审批档需 danger/all（显式授权后装配）' : '') },
+    { name: 'run_command 命令', on: rootOK && apprOK && !!hostExec && !external, why: ext || (!rootOK ? noRoot : !apprOK ? '审批档需 danger/all' : !hostExec ? '主机形态需开「主机命令执行」（沙箱世界免开关）' : '') },
+  ]
+  return (
+    <div className="ap-block" data-testid="exec-prim-preview">
+      <div className="exec-prim">
+        {prims.map((p) => (
+          <Tooltip key={p.name} title={p.on ? '已装配——随本次运行生效' : p.why}>
+            <span className={`exec-prim-chip${p.on ? ' is-on' : ' is-off'}`}>{p.name}</span>
+          </Tooltip>
+        ))}
+      </div>
+      <span className="exec-prim-note">装配预览按当前表单值推导；删除与命令原语需审批档 danger/all（danger 档逐调用确认，豁免清单可免审）。</span>
     </div>
   )
 }

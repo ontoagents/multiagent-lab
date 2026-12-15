@@ -46,12 +46,13 @@ const (
 // DangerousBuiltinTools REQ-231① 危险工具清单（danger 档审批范围——写类内置 + 出网取数；
 // read-only（grep/glob/read_file/current_time/ask_human/list_files）免审。口径见 51 号 W2）。
 var DangerousBuiltinTools = map[string]bool{
-	"write_file":  true,
-	"edit_file":   true, // REQ-629-178f/M437：字面编辑同属写类授权根变更面（danger 档逐调用审批）
-	"save_file":   true,
-	"todo_write":  true,
-	"http_fetch":  true,
-	"run_command": true, // 沙箱命令同样必须经过 danger 档逐调用审批。
+	"write_file":    true,
+	"edit_file":     true, // REQ-629-178f/M437：字面编辑同属写类授权根变更面（danger 档逐调用审批）
+	"delete_file":   true, // REQ-666-9ef5/M476-9ef5：删除原语——授权根不可逆变更面（danger 档逐调用审批；豁免清单可免审）
+	"save_file":     true,
+	"todo_write":    true,
+	"http_fetch":    true,
+	"run_command":   true, // 沙箱命令同样必须经过 danger 档逐调用审批。
 	// REQ-354/M154：ontochat_save 写类内置（对话产物入库为本体资产，资产库变更面）
 	"ontochat_save": true,
 }

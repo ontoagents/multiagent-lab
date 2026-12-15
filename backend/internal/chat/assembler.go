@@ -1842,6 +1842,25 @@ func (a *Assembler) stepFileTools(ctx context.Context, ag *store.Agent, sc assem
 			}
 		}
 	}
+	// REQ-666-9ef5/M476-9ef5：delete_file 删除原语——授权根内删除（词法+符号链接逃逸双闸）。
+	// 装配闸同 run_command 的审批档口径：生效审批档 danger/all 才装配（删除作为显式授权能力——
+	// 默认档模型看不到该工具，不产生「有工具被拒」的噪音）；danger 档逐调用审批（危险清单成员，
+	// 豁免清单可免审）。与写类同根：项目=绑定目录/托管区、agent=work_dir、任务=任务工作目录。
+	if execRoot != "" {
+		switch {
+		case execApproval != "danger" && execApproval != "all":
+			tb.Warnings = append(tb.Warnings, "delete_file 未装配：删除需审批档 danger/all（显式授权后装配；danger 档逐调用确认，豁免清单可免审）")
+		default:
+			if bt, derr := tool.NewDeleteFileTool(tool.DirToolDeps{Root: execRoot}); derr == nil {
+				if _, dup := tb.SourceOf["delete_file"]; !dup {
+					tb.Tools = append(tb.Tools, bt)
+					tb.SourceOf["delete_file"] = "builtin"
+				}
+			} else {
+				tb.Warnings = append(tb.Warnings, "delete_file 工具实例化失败: "+derr.Error())
+			}
+		}
+	}
 }
 
 // step 5.55) submit_review 方案分歧结构化识别（REQ-553/M360；107 号 §4.3①——「评审协议经

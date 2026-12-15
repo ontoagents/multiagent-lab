@@ -571,6 +571,25 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .proj-assigned-meta { display: flex; gap: 8px; font-size: var(--oa-fs-caption); line-height: 16px; color: var(--oa-fg-3); }
 .proj-assigned-state { font-weight: 500; }
 
+/* REQ-666-9ef5/M476-9ef5：智能体侧板「执行·Harness」分区卡＋开关行＋执行面原语装配预览——
+   替代「分隔线+表单行堆叠」（125 号令牌口径，零色值字面量） */
+.exec-sec { border: 1px solid var(--oa-line); border-radius: var(--oa-r-md, 8px); padding: 10px 12px 12px; background: var(--oa-bg-surface); }
+.exec-sec + .exec-sec { margin-top: 8px; }
+.exec-sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.exec-sec-title { flex: none; font-size: var(--oa-fs-body); font-weight: 600; color: var(--oa-fg); }
+.exec-sec-desc { flex: 1; min-width: 0; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exec-sw-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; cursor: default; }
+.exec-sw-row + .exec-sw-row { border-top: 1px dashed var(--oa-line); }
+.exec-sw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.exec-sw-label { font-size: var(--oa-fs-body); line-height: 18px; font-weight: 500; color: var(--oa-fg); }
+.exec-sw-desc { font-size: var(--oa-fs-caption); line-height: 16px; color: var(--oa-fg-3); }
+.exec-sw-row .ant-form-item { margin-bottom: 0; }
+.exec-prim { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.exec-prim-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--oa-line); font-size: var(--oa-fs-caption); color: var(--oa-fg-2); }
+.exec-prim-chip.is-on { border-color: var(--oa-accent); color: var(--oa-accent); background: var(--oa-accent-soft); }
+.exec-prim-chip.is-off { color: var(--oa-fg-3); border-style: dashed; }
+.exec-prim-note { display: block; font-size: var(--oa-fs-caption); line-height: 16px; color: var(--oa-fg-3); }
+
 /* ---- 面板节奏件（AgentSidePanel 重设计）：三层节奏统一 ----
    页头（页名+一句话定位）→ 分区标题（sec：发丝 Divider+可选一行 hint）→ 表单分区；
    字号三档 = 13（页头标题）/ 12（分区标题）/ 11~11.5（注记与说明）。

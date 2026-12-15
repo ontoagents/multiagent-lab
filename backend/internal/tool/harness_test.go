@@ -125,6 +125,7 @@ func TestTodoWriteTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = st.Close() }) // REQ-666 轮顺修：句柄不关 Windows 下 TempDir 清理撞锁（存量偶发红）
 	ag, _ := st.CreateAgent(&store.Agent{Name: "t"})
 	cv, _ := st.CreateConversation(&store.Conversation{Scope: "agent", AgentID: &ag.ID})
 	bt, _ := NewTodoWriteTool(TodoDeps{Store: st, ConversationID: cv.ID})

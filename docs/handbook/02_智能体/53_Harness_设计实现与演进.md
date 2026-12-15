@@ -5,7 +5,7 @@ desc: harness 技术沉淀单一事实点——层职责与代码地图、已交
 req: [REQ-14, REQ-190, REQ-191, REQ-201, REQ-202, REQ-203, REQ-204, REQ-206, REQ-214, REQ-219, REQ-224, REQ-231, REQ-232, REQ-225, REQ-317, REQ-322, REQ-323, REQ-330, REQ-354, REQ-355, REQ-356, REQ-360, REQ-362, REQ-561]
 docs: ["02 §6 五层总纲", "38 号 B 阶段", "51 号体检", "17 §4.3"]
 decisions: [D-O13]
-synced: 2026-11-04
+synced: 2026-12-15
 ---
 
 # Harness：设计、实现与演进（2026-10-01 沉淀）
@@ -79,6 +79,8 @@ harness = 模型之外「怎么把事做安全、做扎实」的一层。五层�
 | 主机命令执行（显式开关）——run_command 进程内形态〔agent.host_exec 默认关+绑定目录+审批 danger/all 三前置；120s/600s；退出码数据化 [exit code: N]；保尾 64000+完整落盘 .ontoagents/jobs/；超时 124 转后台；shell 自适应 sh-c·cmd /C〕+job_output/job_status/job_kill 后台三工具〔进程内存态 lost 如实〕+装配双形态 switch〔沙箱世界零变化；主机形态非沙箱诚实 warning〕+进程组助手 tool 包复刻；**不是沙箱不宣称隔离**（开关+审批+cmdGuard 兜底） | REQ-630-041f | M438-041f | ✅（2026-12-01） | 迁移 091+tool 单测 5 组+chat 装配闸 |
 | 平台基础提示词+AGENTS.md 链（基础提示词四段〔环境/工具纪律/输出纪律/平台资产入口；harness_prompt_version=v1〕前置 agent.use_base_prompt 默认开〔迁移 093 三态 *bool——缺省字段不得落关闭〕+AGENTS.md 根文件 SafeJoin 65536 预算截断标注〔不依赖开关〕+透镜 base_prompt/agentsmd 两段+前端 Switch；关闭=用户指令逐字回归存量单测断言；不做子目录动态发现） | REQ-632-98e1 | M440-98e1 | ✅（2026-12-01） | 迁移 093+chat 单测 4 组 |
 | 基础提示词 v2·执行纪律层（REQ-632 演进件，2026-12-15 负责任务差距归因主因〔纪律层〕对症——工具纪律增文件工具路由行〔read_file+run_command 同挂载〕+执行纪律段恒注入〔多步任务计划先行〔todo_write 条件子句〕/查证不反问/持续推进不提前收工/完成自验〕+后台任务段〔job_output 挂载：记 job id/查询不重复执行/不忙等〕；条件段按装配面 sc.ToolNames 注入〔三条装配路径回填〕——平台助手等无工具 agent 只得无条件句；harness_prompt_version=v2；dsh 提示词纪律句式借鉴不引机制〔计划门/goal 续跑未做〕） | REQ-665-47f0 | M475-47f0 | ✅（2026-12-15） | chat 单测 6 组 |
+| 文件删除原语 delete_file（授权根内 SafeJoin+符号链接双闸；recursive 参数；**装配闸=审批档 danger/all**——run_command 同口径，默认档不装配；危险清单逐调用审批、豁免清单可免审） | REQ-666 | M476-9ef5 | ✅ | tool 双闸用例＋chat 装配闸三态用例＋端到端审批卡批准后真删（20 号 4.337） |
+| 智能体侧板「执行·Harness」分区卡重排（运行/文件安全根/执行开关/工具审批/防护与审计五卡＋开关行）＋执行面原语装配预览（按表单值推导装配状态）＋工具预览卡按来源分组＋危险计数 | REQ-666 | M476-9ef5 | ✅ | web build（tsc＋lint-tokens）＋实例走查截图（20 号 4.337） |
 | 任务运行装配面与运行生命周期钩子（任务绑定会话〔conversation.task_id 非空〕的系统提示词末尾追加「# 当前任务」简报段〔标题/目标/验收标准＋交付块协议〕与「# 任务工作目录」——透镜 task_brief/task_workdir 两段；任务目录在 resolveWorkRoot 首位优先〔verify_on_stop 验证目录与外部推理后端 Cwd 同取〕；chat.Service.RunObserver 钩子〔分发点 emitAndRecord：run.started／终态，未登记=零行为变化〕+TaskRunObserver 任务状态回执+启动对账；顺修外部推理后端 run.finished 载荷补 reason） | REQ-637-6740 | M445-6740 | ✅（2026-12-05 T2 交付——后端先行，任务板界面随 REQ-638；任务状态机与端点详录见 handbook 03_工作方式类/02_工程/01_工程） | chat 端到端单测（真实装配＋桩模型）+隔离实例真机冒烟 76/0 smoke/req637/ |
 | 执行期超时统一入口+连接器周期探测 | 51 号 W6 | — | ⏳ 需求池观察条目 | — |
 

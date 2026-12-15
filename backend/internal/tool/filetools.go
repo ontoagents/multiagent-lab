@@ -424,6 +424,70 @@ func NewEditFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
 		})
 }
 
+// ---- delete_file（REQ-666-9ef5/M476-9ef5：删除原语——授权根不可逆变更面的收口） ----
+
+type deleteFileIn struct {
+	Path      string `json:"path" jsonschema_description:"授权根内相对路径（文件或目录；非空目录须 recursive=true）"`
+	Recursive bool   `json:"recursive,omitempty" jsonschema_description:"目录递归删除（含全部内容，不可恢复）；文件与空目录无需此参"`
+}
+type deleteFileOut struct {
+	Deleted   bool   `json:"deleted"`
+	Path      string `json:"path,omitempty"`
+	Recursive bool   `json:"recursive,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// NewDeleteFileTool 删除授权根内的文件/目录：词法约束（相对/无 ..）→ SafeJoin → 符号链接逃逸校验，
+// 与读/写原语同根同口径。装配闸在 assembler：生效审批档 danger/all 才装配（删除作为显式授权能力），
+// danger 档逐调用审批（危险清单成员）、豁免清单可免审——本工具不做二次审批判定。
+func NewDeleteFileTool(deps DirToolDeps) (einotool.BaseTool, error) {
+	return utils.InferTool("delete_file",
+		"删除授权目录内的文件或目录（相对路径）。非空目录须 recursive=true（含全部内容，不可恢复——danger 档下每次删除前会请求人工确认）。不能删除授权根本身。",
+		func(_ context.Context, in deleteFileIn) (*deleteFileOut, error) {
+			rel := strings.TrimSpace(in.Path)
+			if rel == "" || strings.Contains(rel, "..") {
+				return &deleteFileOut{Path: in.Path, Error: fmt.Sprintf("path 不合法: %q", in.Path)}, nil
+			}
+			full, err := fsutil.SafeJoin(deps.Root, filepath.FromSlash(rel))
+			if err != nil {
+				return &deleteFileOut{Path: in.Path, Error: fmt.Sprintf("路径越界: %v", err)}, nil
+			}
+			if filepath.Clean(full) == filepath.Clean(deps.Root) {
+				return &deleteFileOut{Path: in.Path, Error: "不能删除授权根目录本身"}, nil
+			}
+			// 符号链接逃逸校验：目标经链接解析后落在授权根之外（或目标不存在）即拒绝——
+			// 与 SafeJoin 的词法闸构成删除的双闸（删除不可逆，防线取严）
+			real, rerr := filepath.EvalSymlinks(full)
+			if rerr != nil {
+				return &deleteFileOut{Path: in.Path, Error: rerr.Error()}, nil
+			}
+			if absReal, aerr := filepath.Abs(real); aerr == nil {
+				if absRoot, berr := filepath.Abs(deps.Root); berr == nil && absReal != absRoot && !fsutil.Within(absRoot, absReal) {
+					return &deleteFileOut{Path: in.Path, Error: "目标经符号链接指向授权根之外，拒绝删除"}, nil
+				}
+			}
+			if _, serr := os.Lstat(full); serr != nil {
+				return &deleteFileOut{Path: in.Path, Error: serr.Error()}, nil
+			}
+			var derr error
+			if in.Recursive {
+				derr = os.RemoveAll(full)
+			} else {
+				derr = os.Remove(full)
+				if derr != nil {
+					// 非空目录（os.Remove 对目录要求为空）：给人数得清的人话指引
+					if entries, rerr := os.ReadDir(full); rerr == nil && len(entries) > 0 {
+						derr = fmt.Errorf("目录非空（%d 项）——recursive=true 递归删除（不可恢复）", len(entries))
+					}
+				}
+			}
+			if derr != nil {
+				return &deleteFileOut{Path: in.Path, Error: derr.Error()}, nil
+			}
+			return &deleteFileOut{Deleted: true, Path: filepath.ToSlash(rel), Recursive: in.Recursive}, nil
+		})
+}
+
 // safeWritePath 写路径安全解析：词法约束（相对/无 ..）→ 建父目录（仅根内）→ 实路径符号链接
 // 逃逸校验（SafeJoin 对「父目录尚不存在」的新建路径会拒绝，写场景先建目录再验实路径）。
 func safeWritePath(root, rel string) (string, error) {
