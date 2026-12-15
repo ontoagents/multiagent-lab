@@ -37,20 +37,23 @@ export function PageHeader({
   )
 }
 
-/** 分区头（§4.3）：标题 15/600＋可选计数＋右侧局部操作；分区之间由容器发丝线分隔。 */
+/** 分区头（§4.3）：标题 15/600＋可选计数＋右侧局部操作；分区之间由容器发丝线分隔。
+ *  small＝侧栏卡片内的紧凑档（13/600）——同一形态的小一号，不另立组件。 */
 export function SectionHeader({
   title,
   count,
   hint,
   actions,
+  size = 'default',
 }: {
   title: React.ReactNode
   count?: React.ReactNode
   hint?: React.ReactNode
   actions?: React.ReactNode
+  size?: 'default' | 'small'
 }) {
   return (
-    <div className="tpl-sec-head">
+    <div className={`tpl-sec-head${size === 'small' ? ' is-sm' : ''}`}>
       <span className="tpl-sec-title">{title}</span>
       {count != null && <span className="tpl-sec-count">{count}</span>}
       {hint && <span className="tpl-sec-hint">{hint}</span>}

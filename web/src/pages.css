@@ -602,35 +602,70 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 /* REQ-654/656：分层任务的计划面（components/PlanNodes.tsx——计划预览卡＋阶段视图），自工程页抽出；
    内联样式归类（令牌防回流闸基线不增，125 号 §5.8） */
 .pn-card { border: 1px solid var(--oa-line); border-radius: var(--oa-r-md, 8px); padding: 8px 10px; background: var(--oa-bg-subtle); }
-.pn-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.pn-head-text { flex: 1; font-size: var(--oa-fs-caption); }
+.pn-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+/* REQ-662 迭代：详情右窗随任务卡收窄——行内输入框改可换行收缩（原定宽行在 650px 窗口下溢出，确认按钮被挤出可视区） */
+.pn-head-text { flex: 1 1 240px; min-width: 0; font-size: var(--oa-fs-caption); }
 .pn-tag { margin: 0; font-size: var(--oa-fs-caption); }
 .pn-stage { padding: 6px 0; }
 .pn-stage + .pn-stage { border-top: 1px dashed var(--oa-line); }
-.pn-stage-row { display: flex; align-items: center; gap: 4px; }
-.pn-stage-name { width: 180px; }
-.pn-stage-gate { width: 110px; }
+.pn-stage-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.pn-stage-name { flex: 0 0 180px; min-width: 0; width: auto; }
+.pn-stage-gate { flex: none; width: 110px; }
 .pn-sub { margin-top: 4px; padding-left: 24px; }
-.pn-sub-row { display: flex; align-items: center; gap: 4px; }
-.pn-sub-title { width: 150px; }
-.pn-sub-goal { flex: 1; }
-.pn-sub-accept { width: 170px; }
-.pn-sub-meta { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.pn-deps { flex: 1; min-width: 120px; }
-.pn-assignee { flex: 1; min-width: 140px; }
+.pn-sub-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.pn-sub-title { flex: 0 0 150px; min-width: 0; width: auto; }
+.pn-sub-goal { flex: 1 1 220px; min-width: 0; }
+.pn-sub-accept { flex: 0 0 180px; min-width: 0; width: auto; }
+.pn-sub-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pn-deps { flex: 1 1 200px; min-width: 0; }
+.pn-assignee { flex: 1 1 160px; min-width: 0; }
 .pn-hint { font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
 .pn-hint.warn { color: var(--oa-warn); }
 .pn-add-sub { margin-top: 2px; margin-left: 24px; font-size: var(--oa-fs-caption); }
 .pn-add-stage { margin-top: 4px; }
-.pn-strip { border-top: 1px solid var(--oa-line); padding-top: 6px; }
-.pn-stages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.pn-group { margin-top: 6px; }
-.pn-group-label { font-size: var(--oa-fs-caption); }
-.pn-node { margin-top: 2px; }
-.pn-node-row { display: flex; align-items: center; gap: 6px; }
-.pn-node-link { font-size: var(--oa-fs-caption); }
-.pn-node-note { padding-left: 4px; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
-.pn-node-actions { padding-left: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* REQ-662 迭代：阶段步进（PlanNodes.tsx StageStrip）——总进度条＋每阶段一行（序号节点／名称／门／了结数），
+   已了结阶段默认收起；节点挂子轨，受阻节点高亮 */
+.pn-progress { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pn-progress-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--oa-bg-selected); overflow: hidden; }
+.pn-progress-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--oa-ok); transition: width .3s; }
+.pn-progress-text { flex: none; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); font-variant-numeric: tabular-nums; }
+.pn-step-stage { position: relative; padding-left: 26px; }
+.pn-step-stage::before { content: ''; position: absolute; left: 9px; top: 24px; bottom: -6px; width: 2px; background: var(--oa-line); }
+.pn-step-stage:last-child::before { display: none; }
+.pn-step-stage.is-done::before { background: var(--oa-ok); }
+.pn-step-dot { position: absolute; left: 0; top: 4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 1.5px solid var(--oa-line-strong); background: var(--oa-bg-surface); color: var(--oa-fg-3); font-size: var(--oa-fs-caption); font-weight: 600; line-height: 1; }
+.pn-step-stage.is-done .pn-step-dot { border-color: var(--oa-ok); background: var(--oa-ok); color: var(--oa-bg-surface); }
+.pn-step-stage.is-current .pn-step-dot { border-color: var(--oa-accent); color: var(--oa-accent); box-shadow: 0 0 0 3px var(--oa-accent-soft); }
+.pn-step-stage.is-partial .pn-step-dot { border-color: var(--oa-accent); background: var(--oa-accent-soft); color: var(--oa-accent); }
+.pn-step-head { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 3px 0; border: 0; border-radius: var(--oa-r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pn-step-head:hover .pn-step-name { color: var(--oa-accent); }
+.pn-step-head:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 2px; }
+.pn-step-name { flex: 1; min-width: 0; font-size: var(--oa-fs-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-step-stage.is-pending .pn-step-name { font-weight: 500; color: var(--oa-fg-2); }
+.pn-step-count { flex: none; min-width: 28px; text-align: right; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); font-variant-numeric: tabular-nums; }
+.pn-step-chev { flex: none; font-size: 10px; color: var(--oa-fg-3); transition: transform .2s; }
+.pn-step-chev.is-open { transform: rotate(180deg); }
+.pn-step-note { padding: 0 0 6px; font-size: var(--oa-fs-caption); line-height: 18px; color: var(--oa-fg-3); }
+.pn-step-nodes { list-style: none; position: relative; margin: 0; padding: 0 0 8px 4px; }
+.pn-step-nodes::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 12px; width: 2px; background: var(--oa-line); }
+.pn-step-node { position: relative; padding: 5px 6px 5px 12px; border-radius: var(--oa-r-sm); }
+.pn-step-node::before { content: ''; position: absolute; left: 0; top: 10px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--oa-bg-surface); border: 2px solid var(--oa-line-strong); }
+.pn-step-node.is-ok::before { border-color: var(--oa-ok); background: var(--oa-ok); }
+.pn-step-node.is-run::before { border-color: var(--oa-accent); background: var(--oa-accent); }
+.pn-step-node.is-warn::before { border-color: var(--oa-warn); background: var(--oa-warn); }
+.pn-step-node.is-off::before { border-color: var(--oa-line-strong); background: var(--oa-line-strong); }
+.pn-step-node.is-idle::before { border-style: dashed; }
+.pn-step-node.is-blocked { background: var(--oa-warn-soft); }
+.pn-step-node.is-blocked::before { border-color: var(--oa-warn); background: var(--oa-warn); }
+.pn-node-row { display: flex; align-items: flex-start; gap: 8px; }
+.pn-node-link { flex: 1; min-width: 0; font-size: var(--oa-fs-body); line-height: 18px; overflow-wrap: anywhere; }
+a.pn-node-link:hover { color: var(--oa-accent); }
+.pn-node-row .tpl-status { flex: none; line-height: 18px; }
+.pn-node-note { margin-top: 2px; font-size: var(--oa-fs-caption); line-height: 18px; color: var(--oa-fg-3); overflow-wrap: anywhere; }
+.pn-dep.is-done { color: var(--oa-ok); }
+.pn-dep + .pn-dep::before { content: '·'; margin: 0 4px; color: var(--oa-fg-3); }
+.pn-node-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.pn-node-actions .pn-node-note { margin-top: 0; }
 .pn-node-btns { display: inline-flex; gap: 6px; }
 .pn-empty { display: block; margin-top: 4px; font-size: var(--oa-fs-caption); }
 
@@ -1020,3 +1055,59 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .task-tl-subitem:last-child { padding-bottom: 0; }
 .task-tl-subitem > .task-tl-dot { width: 8px; height: 8px; left: 0; top: 5px; }
 .task-tl-subitem.is-deliverable > .task-tl-dot { border-color: var(--oa-accent); background: var(--oa-accent); }
+
+
+/* 任务详情（REQ-662 迭代）：左「任务卡」＋右过程区两张卡片，底部一条操作栏；任务卡宽度可拖拽（内层 Splitter，
+   记忆键 eino.panel.task-card）。卡头固定、卡身分区滚动——纯前端呈现，接口数据零改动 */
+.task-detail { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.task-detail-split.ant-splitter { flex: 1; min-height: 0; padding: 0 0 8px; }
+.task-pane-card { flex: 1; min-height: 0; background: var(--oa-bg-surface); border: 1px solid var(--oa-line); border-radius: var(--oa-r-lg); }
+.task-card { display: flex; flex-direction: column; overflow: hidden; }
+/* 卡头：状态＋主动作／标题／要点／时间／等你提示 */
+.task-card-head { flex: none; padding: 12px 16px; border-bottom: 1px solid var(--oa-line); }
+.task-card-head .task-back { align-self: flex-start; height: auto; margin: -6px 0 2px -8px; padding: 0 4px; font-size: var(--oa-fs-caption); }
+.task-card-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.task-card-tags { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.task-card-tags .tpl-status { font-size: var(--oa-fs-body); font-weight: 600; }
+.task-card-ops { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.task-card-title { margin: 8px 0 0; font-size: var(--oa-fs-title); line-height: 1.4; font-weight: 600; color: var(--oa-fg); overflow-wrap: anywhere; }
+.task-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 10px; }
+.task-fact { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.task-fact-k { font-size: var(--oa-fs-caption); line-height: 16px; color: var(--oa-fg-3); }
+.task-fact-v { font-size: var(--oa-fs-body); line-height: 18px; font-weight: 500; color: var(--oa-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-card-time { margin-top: 8px; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); font-variant-numeric: tabular-nums; }
+.task-wait { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 8px 10px; border-radius: var(--oa-r-md); background: var(--oa-warn-soft); font-size: var(--oa-fs-body); line-height: 1.6; }
+.task-wait-icon { flex: none; margin-top: 3px; color: var(--oa-warn); }
+.task-wait.is-danger { background: var(--oa-danger-soft); }
+.task-wait.is-danger .task-wait-icon { color: var(--oa-danger); }
+.task-wait-text { min-width: 0; display: flex; flex-direction: column; }
+.task-wait-text b { font-weight: 600; }
+.task-wait-why { color: var(--oa-fg-2); }
+.task-wait-reason { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); overflow-wrap: anywhere; }
+/* 卡身：目标／验收清单／阶段进展／依赖与上游／执行上下文 */
+.task-card-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 12px; }
+.task-sec { padding: 12px 0; border-bottom: 1px solid var(--oa-line); }
+.task-sec:last-child { border-bottom: 0; padding-bottom: 4px; }
+.task-card .task-desc { margin: 0; font-size: var(--oa-fs-body); line-height: 1.7; color: var(--oa-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-empty-line { font-size: var(--oa-fs-body); line-height: 1.6; color: var(--oa-fg-3); }
+.task-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.task-check-item { display: flex; align-items: flex-start; gap: 8px; font-size: var(--oa-fs-body); line-height: 1.6; }
+.task-check-mark { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 1px solid var(--oa-line-strong); background: var(--oa-bg-surface); color: var(--oa-fg-3); font-size: var(--oa-fs-caption); font-weight: 600; line-height: 1; }
+.task-check-item.is-done .task-check-mark { border-color: var(--oa-ok); background: var(--oa-ok-soft); color: var(--oa-ok); }
+.task-check-item.is-done .task-check-text { color: var(--oa-fg-2); }
+.task-check-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-kv { display: flex; flex-direction: column; gap: 8px; }
+.task-kv-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--oa-fs-body); line-height: 18px; }
+.task-kv-k { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--oa-fg-3); }
+.task-kv-k .anticon { flex: none; }
+.task-kv-v { min-width: 0; color: var(--oa-fg); overflow-wrap: anywhere; }
+.task-card .task-kv-mono { font-family: var(--mono); font-size: var(--oa-fs-caption); }
+.task-kv-note { display: block; margin-top: 2px; font-size: var(--oa-fs-caption); color: var(--oa-fg-3); }
+.task-chips { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.task-card .task-chips .tpl-status { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+/* 右过程区＋底部操作栏（次要动作＋评论框／触发运行） */
+.task-side { overflow-y: auto; padding: 12px 16px 16px; }
+.task-bar { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--oa-line); }
+.task-bar-ops { display: flex; align-items: center; gap: 2px; flex: none; flex-wrap: wrap; }
+.task-bar-input { flex: 1; min-width: 160px; }
+.task-bar-trigger { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--oa-fs-caption); white-space: nowrap; }

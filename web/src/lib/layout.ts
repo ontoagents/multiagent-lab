@@ -22,6 +22,22 @@ export function sidebarRemember(sizes: number[]): void {
   localStorage.setItem(SIDEBAR_WIDTH.storageKey, String(Math.round(sizes[0])))
 }
 
+/**
+ * 主区内的左右分栏（详情页内层 Splitter 的左面板）：默认宽/边界/记忆同一约定——任务卡等共用。
+ * 用法：const w = useMemo(() => innerPanelWidth('task-card', 360, 280, 640), [])；
+ *      <Splitter onResizeEnd={w.onResizeEnd}><Splitter.Panel defaultSize={w.defaultSize} min={w.min} max={w.max}>
+ */
+export function innerPanelWidth(key: string, def: number, min: number, max: number) {
+  const storageKey = `eino.panel.${key}`
+  const saved = Number(localStorage.getItem(storageKey))
+  return {
+    defaultSize: saved >= min && saved <= max ? saved : def,
+    min,
+    max,
+    onResizeEnd: (sizes: number[]) => localStorage.setItem(storageKey, String(Math.round(sizes[0]))),
+  }
+}
+
 /** Drawer 三档默认宽（57 号 F10：原 560/640/680/820/860/880 六种取值收敛） */
 export const DRAWER_SIZES = { small: 480, medium: 640, large: 820 } as const
 

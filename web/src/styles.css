@@ -793,6 +793,9 @@ html[data-mode='dark'] .module-tabs {
 .tpl-sec-title { font-size: var(--oa-fs-title); line-height: 22px; font-weight: 600; }
 .tpl-sec-count { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); font-variant-numeric: tabular-nums; }
 .tpl-sec-hint { color: var(--oa-fg-3); font-size: var(--oa-fs-caption); }
+/* small 档：侧栏卡片内的分区头（任务卡等窄容器）——同形态小一号，留白收一档 */
+.tpl-sec-head.is-sm { min-height: 24px; gap: 6px; margin-bottom: var(--sp-2, 8px); }
+.tpl-sec-head.is-sm .tpl-sec-title { font-size: var(--oa-fs-body); line-height: 18px; }
 .tpl-sec-sp { flex: 1; }
 .tpl-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--oa-fs-caption); color: var(--oa-fg-2); white-space: nowrap; }
 .tpl-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--oa-fg-3); flex: none; }

@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
-import { Button, Input, Modal, Select, Tag, Tooltip, Typography } from 'antd'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { useMemo, useRef, useState } from 'react'
+import { Button, Input, Modal, Select, Tag, Typography } from 'antd'
+import { CheckOutlined, DeleteOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import type { Agent, PlanNodeView, Project, StageGate, StagePlan, StageSubtaskSpec, TaskStageGroup } from '../api/types'
+import { StatusTag, TypeTag, type StatusTone } from './templates'
 import { useUI } from '../store/ui'
 
 /**
@@ -229,8 +230,38 @@ export function PlanPreviewCard({
   )
 }
 
-/** 阶段视图（124 号 §5「父任务详情『阶段』区」）：路线图条（阶段名、门、落实进度）＋各阶段的计划节点
- *  （含未落实、受阻、已跳过；已落实的可点进子任务详情）。testid=task-stages。 */
+/** 已了结的计划节点状态（完成／已跳过／已取消）与进行中的节点状态 */
+const NODE_SETTLED = new Set(['done', 'skipped', 'cancelled'])
+const NODE_ACTIVE = new Set(['in_progress', 'waiting'])
+/** 节点状态 → 状态标签色调与轨道节点配色族（计划层状态 pending/blocked/skipped 一并映射） */
+const NODE_TONE: Record<string, StatusTone> = {
+  done: 'ok', in_progress: 'run', waiting: 'warn', blocked: 'warn', cancelled: 'idle', skipped: 'idle', todo: 'idle', pending: 'idle',
+}
+const NODE_TONE_KEY: Record<string, string> = {
+  done: 'ok', in_progress: 'run', waiting: 'warn', blocked: 'blocked', cancelled: 'off', skipped: 'off', todo: 'idle', pending: 'idle',
+}
+/** 尚无落实节点的阶段：提示语与一句解释（沿用路线图条的「待启动／当前／待填实」口径） */
+const EMPTY_STAGE_NOTE: Record<string, string> = {
+  '待启动': '子任务已排入计划，上游了结后启动',
+  '当前': '当前阶段，等待编排者填实子任务',
+  '待填实': '轮到时由编排者填实子任务',
+}
+
+type StageRow = {
+  no: number
+  name: string
+  gate: 'confirm' | 'auto'
+  nodes: PlanNodeView[]
+  /** done=全部了结；current=有进行中或等你的节点；partial=有完成有未开始；pending=尚未开始 */
+  state: 'done' | 'current' | 'partial' | 'pending'
+  label: string
+  settled: number
+}
+
+/** 阶段步进（124 号 §5「父任务详情『阶段』区」；REQ-662 迭代由标签串改为步进视图）：顶部总进度条，其下每阶段
+ *  一行——序号节点（了结=ok 实心勾、进行中=主色、部分完成=主色浅底、未开始=灰）＋阶段名＋门＋了结数；已了结的
+ *  阶段默认收起（点行展开，手动切换过的以手动为准）。节点含未落实、受阻、已跳过——已落实的可点进子任务详情，
+ *  受阻节点高亮并可处置。testid=task-stages。 */
 export function StageStrip({
   plan,
   groups,
@@ -245,76 +276,118 @@ export function StageStrip({
   /** 受阻节点的人工处置（跳过／仍然启动），REQ-654-e9bf */
   onResolve?: (nodeId: string, action: 'skip' | 'launch') => void
 }) {
-  const nodesOf = (n: number): PlanNodeView[] | undefined => groups.find((x) => x.stage_no === n)?.nodes
-  const stat = (n: number) => {
-    const nodes = nodesOf(n)
-    if (!nodes || nodes.length === 0) return null
-    return { total: nodes.length, done: nodes.filter((x) => x.state === 'done' || x.state === 'skipped' || x.state === 'cancelled').length }
-  }
+  // 展开态：没手动切换过的阶段按「未了结则展开」推导（了结后自动收起，再点可展开）
+  const [toggled, setToggled] = useState<Record<number, boolean>>({})
+  const rows = useMemo<StageRow[]>(() => {
+    const heads: { no: number; name: string; gate: 'confirm' | 'auto' }[] =
+      plan && plan.stages.length > 0
+        ? plan.stages.map((st, i) => ({ no: i + 1, name: st.name, gate: st.gate }))
+        : groups.map((g) => ({ no: g.stage_no, name: g.name ?? '', gate: g.gate === 'auto' ? 'auto' : 'confirm' }))
+    const built = heads.map((h): StageRow => {
+      const g = groups.find((x) => x.stage_no === h.no)
+      const nodes: PlanNodeView[] = !g
+        ? []
+        : g.nodes && g.nodes.length > 0
+          ? g.nodes
+          : g.tasks.map((c) => ({ id: c.id, stage_no: h.no, index: 0, title: c.title, state: c.status, task: c }))
+      const settled = nodes.filter((x) => NODE_SETTLED.has(x.state)).length
+      let state: StageRow['state']
+      let label: string
+      if (nodes.length === 0) {
+        state = h.no < currentStageNo ? 'done' : h.no === currentStageNo ? 'current' : 'pending'
+        label = (plan?.stages[h.no - 1]?.subtasks ?? []).length > 0 ? '待启动' : state === 'done' ? '已落实' : state === 'current' ? '当前' : '待填实'
+      } else {
+        state = settled === nodes.length ? 'done' : nodes.some((x) => NODE_ACTIVE.has(x.state)) ? 'current' : nodes.some((x) => x.state === 'done') ? 'partial' : 'pending'
+        label = `${settled}/${nodes.length}`
+      }
+      return { ...h, nodes, state, label, settled }
+    })
+    // 全部节点了结（父任务已到整体确认）时，空阶段不再按「当前阶段」点亮
+    const all = built.flatMap((r) => r.nodes)
+    if (all.length > 0 && all.every((x) => NODE_SETTLED.has(x.state))) {
+      for (const r of built) {
+        if (r.nodes.length === 0 && r.state !== 'done') {
+          r.state = 'done'
+          r.label = '已落实'
+        }
+      }
+    }
+    return built
+  }, [plan, groups, currentStageNo])
+  const all = rows.flatMap((r) => r.nodes)
+  const settledAll = all.filter((x) => NODE_SETTLED.has(x.state)).length
+  const doneStages = rows.filter((r) => r.state === 'done').length
   return (
-    <div data-testid="task-stages" className="pn-strip">
-      <Typography.Text strong className="pn-group-label">阶段</Typography.Text>
-      {plan && plan.stages.length > 0 && (
-        <div className="pn-stages">
-          {plan.stages.map((st, i) => {
-            const n = i + 1
-            const s = stat(n)
-            const prefilled = (st.subtasks ?? []).length > 0
-            const label = s ? `${s.done}/${s.total}` : prefilled ? '待启动' : n < currentStageNo ? '已落实' : n === currentStageNo ? '当前' : '待填实'
-            const color = s ? (s.done === s.total ? 'success' : 'processing') : n === currentStageNo ? 'warning' : 'default'
-            return (
-              <Tooltip key={n} title={`阶段 ${n} ${st.name} · ${st.gate === 'auto' ? '免确认' : '逐个确认'} · ${label}`}>
-                <Tag color={color} className="pn-tag" data-testid={`task-stage-${n}`}>
-                  {n} {st.name}·{st.gate === 'auto' ? '免确认' : '确认'} {label}
-                </Tag>
-              </Tooltip>
-            )
-          })}
+    <div data-testid="task-stages" className="pn-step">
+      {all.length > 0 && (
+        <div className="pn-progress" data-testid="task-stage-progress">
+          <span className="pn-progress-bar"><i style={{ width: `${Math.round((settledAll / all.length) * 100)}%` }} /></span>
+          <span className="pn-progress-text">{settledAll}/{all.length} 节点 · {doneStages}/{rows.length} 阶段</span>
         </div>
       )}
-      {groups.map((g) => {
-        const nodes: PlanNodeView[] = g.nodes && g.nodes.length > 0 ? g.nodes : g.tasks.map((c) => ({ id: c.id, stage_no: g.stage_no, index: 0, title: c.title, state: c.status, task: c }))
-        if (nodes.length === 0) return null
+      {rows.map((r) => {
+        const open = toggled[r.no] ?? r.state !== 'done'
         return (
-          <div key={g.stage_no} className="pn-group">
-            <Typography.Text type="secondary" className="pn-group-label">
-              阶段 {g.stage_no}{g.name ? ` · ${g.name}` : ''}{g.gate === 'auto' ? ' · 免确认' : ''}
-            </Typography.Text>
-            {nodes.map((nd) => (
-              <div key={nd.id} className="pn-node" data-testid={`task-stage-node-${nd.id}`}>
-                <div className="pn-node-row">
-                  <Tag className="pn-tag" color={nd.state === 'done' ? 'success' : nd.state === 'in_progress' ? 'processing' : nd.state === 'waiting' || nd.state === 'blocked' ? 'warning' : nd.state === 'pending' ? 'default' : undefined}>
-                    {NODE_STATE_LABEL[nd.state] ?? nd.state}{nd.state === 'waiting' && nd.task?.waiting_kind ? `·${WAITING_MIN[nd.task.waiting_kind] ?? nd.task.waiting_kind}` : ''}
-                  </Tag>
-                  {nd.task ? (
-                    <a className="pn-node-link" data-testid={`task-stage-sub-${nd.task.id}`} onClick={() => onOpenTask(nd.task!.id)}>{nd.title}</a>
-                  ) : (
-                    <span className="pn-node-link">{nd.title}</span>
-                  )}
-                </div>
-                {(nd.deps?.length ?? 0) > 0 && (
-                  <div className="pn-node-note">
-                    依赖：{(nd.deps ?? []).map((d) => `${d.title}${d.done ? '✓' : `（${NODE_STATE_LABEL[d.state] ?? d.state}）`}`).join('、')}
-                  </div>
-                )}
-                {nd.state === 'pending' && <div className="pn-node-note">{nd.waiting_reason || '就绪，等待启动'}</div>}
-                {nd.state === 'blocked' && (
-                  <div className="pn-node-actions">
-                    <Typography.Text type="warning" className="pn-group-label">受阻：{nd.blocked_reason}</Typography.Text>
-                    {onResolve && (
-                      <span className="pn-node-btns">
-                        <Button size="small" onClick={() => onResolve(nd.id, 'skip')} data-testid={`task-node-skip-${nd.id}`}>跳过</Button>
-                        <Button size="small" type="primary" onClick={() => onResolve(nd.id, 'launch')} data-testid={`task-node-launch-${nd.id}`}>仍然启动</Button>
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
+          <div
+            key={r.no}
+            className={`pn-step-stage is-${r.state}`}
+            data-testid={`task-stage-${r.no}`}
+            title={`阶段 ${r.no} ${r.name} · ${r.gate === 'auto' ? '免确认' : '逐个确认'} · ${r.label}`}
+          >
+            <button type="button" className="pn-step-head" aria-expanded={open} onClick={() => setToggled((s) => ({ ...s, [r.no]: !open }))}>
+              <span className="pn-step-dot">{r.state === 'done' ? <CheckOutlined /> : r.no}</span>
+              <span className="pn-step-name">{r.name || `阶段 ${r.no}`}</span>
+              <TypeTag>{r.gate === 'auto' ? '免确认' : '逐个确认'}</TypeTag>
+              <span className="pn-step-count">{r.label}</span>
+              <DownOutlined className={`pn-step-chev${open ? ' is-open' : ''}`} />
+            </button>
+            {open && r.nodes.length === 0 && r.state !== 'done' && <div className="pn-step-note">{EMPTY_STAGE_NOTE[r.label] ?? '尚无落实的子任务'}</div>}
+            {open && r.nodes.length > 0 && (
+              <ul className="pn-step-nodes">
+                {r.nodes.map((nd) => {
+                  const blocked = nd.state === 'blocked'
+                  return (
+                    <li key={nd.id} className={`pn-step-node is-${NODE_TONE_KEY[nd.state] ?? 'idle'}`} data-testid={`task-stage-node-${nd.id}`}>
+                      <div className="pn-node-row">
+                        {nd.task ? (
+                          <a className="pn-node-link" data-testid={`task-stage-sub-${nd.task.id}`} onClick={() => onOpenTask(nd.task!.id)}>{nd.title}</a>
+                        ) : (
+                          <span className="pn-node-link">{nd.title}</span>
+                        )}
+                        <StatusTag tone={NODE_TONE[nd.state] ?? 'idle'}>
+                          {NODE_STATE_LABEL[nd.state] ?? nd.state}{nd.state === 'waiting' && nd.task?.waiting_kind ? `·${WAITING_MIN[nd.task.waiting_kind] ?? nd.task.waiting_kind}` : ''}
+                        </StatusTag>
+                      </div>
+                      {(nd.deps?.length ?? 0) > 0 && (
+                        <div className="pn-node-note">
+                          依赖 {(nd.deps ?? []).map((d) => (
+                            <span key={d.id} className={`pn-dep${d.done ? ' is-done' : ''}`}>
+                              {d.title}{d.done ? ' ✓' : `（${NODE_STATE_LABEL[d.state] ?? d.state}）`}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {nd.state === 'pending' && <div className="pn-node-note">{nd.waiting_reason || '就绪，等待启动'}</div>}
+                      {blocked && (
+                        <div className="pn-node-actions">
+                          <span className="pn-node-note">受阻：{nd.blocked_reason}</span>
+                          {onResolve && (
+                            <span className="pn-node-btns">
+                              <Button size="small" onClick={() => onResolve(nd.id, 'skip')} data-testid={`task-node-skip-${nd.id}`}>跳过</Button>
+                              <Button size="small" type="primary" onClick={() => onResolve(nd.id, 'launch')} data-testid={`task-node-launch-${nd.id}`}>仍然启动</Button>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </div>
         )
       })}
-      {groups.length === 0 && (!plan || plan.stages.length === 0) && (
+      {rows.length === 0 && (
         <Typography.Text type="secondary" className="pn-empty">尚无阶段——启动后由编排者出路线图。</Typography.Text>
       )}
     </div>
