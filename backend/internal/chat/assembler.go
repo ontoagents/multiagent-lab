@@ -124,6 +124,9 @@ type assembleScope struct {
 	// 顶层任务或上游未完成为空）。UpstreamNodes 为注入的节点标题（run.started 留痕）。
 	Upstream      []store.UpstreamItem
 	UpstreamNodes []string
+	// ToolNames REQ-665-47f0：装配面工具名→来源（assembleTools 后由装配路径回填）——基础
+	// 提示词条件纪律段（todo_write/job_output 等）的依据；nil=按无条件句注入。
+	ToolNames map[string]string
 }
 
 // resolveWorkRoot REQ-202 ①：文件原语工具的安全根解析——项目会话沿用项目文件根
@@ -707,6 +710,7 @@ func (a *Assembler) assembleAgentAsTool(ctx context.Context, coord *store.Agent,
 		}
 	}
 
+	sc.ToolNames = src // REQ-665：基础提示词条件纪律段依据（含协调者自有工具面）
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
 	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
@@ -1229,6 +1233,7 @@ func (a *Assembler) assembleTransfer(ctx context.Context, coord *store.Agent, su
 	loaded := appendLoadedSkills(nil, tbc.LoadedSkills)
 
 	entries := make([]map[string]any, 0, len(subs)+1)
+	sc.ToolNames = tbc.SourceOf // REQ-665：基础提示词条件纪律段依据
 	coordInstruction := a.composeInstructionWithScope(coord, sc)
 	inst, err := newChatModelAgent(ctx, coord.Name, coord.Description, coordInstruction, coord.MaxIteration, cm, tbc.Tools, a.buildModelFailover(ctx, coord), a.summarizeTriggerTokens(ctx, coord))
 	if err != nil {
@@ -1288,6 +1293,7 @@ func (a *Assembler) buildOne(ctx context.Context, ag *store.Agent, sc assembleSc
 		return nil, err
 	}
 	// M8 §6.10-3：guide 注入——装配时取运行方案指引拼进 Agent 指引（失败并入降级；REQ-619 多选逐方案分段）
+	sc.ToolNames = tb.SourceOf // REQ-665：基础提示词条件纪律段依据
 	instruction := a.composeInstructionWithScope(ag, sc)
 	// REQ-642-c3b2/M450-c3b2：分层编排器——顶层任务（parent_id 空）的绑定会话挂编排器工具族
 	// （plan_propose/subtask_create/subtask_list/deliverable_read）＋编排简报（计划进度/当前阶段/
@@ -2036,8 +2042,9 @@ func ontoOpsDiscipline(ag *store.Agent) string {
 func (a *Assembler) composeInstructionWithScope(ag *store.Agent, sc assembleScope) string {
 	inst := a.composeInstruction(ag)
 	// REQ-632-98e1/M440：基础 harness 提示词前置（agent.use_base_prompt 默认开）+ AGENTS.md 链
-	// （绑定目录内 AGENTS.md，65536 字节预算）——用户指令逐字保留其后
-	inst = applyBasePromptAndAgentsMD(ag, inst, a.resolveWorkRoot(sc, ag))
+	// （绑定目录内 AGENTS.md，65536 字节预算）——用户指令逐字保留其后；REQ-665 条件纪律段
+	// 依据 sc.ToolNames（装配路径回填）
+	inst = applyBasePromptAndAgentsMD(ag, inst, a.resolveWorkRoot(sc, ag), sc.ToolNames)
 	// REQ-360/M161：对话建本体能力开关 on 时注入内置纪律段（source=onchat，单 Agent/协调者/成员三路径共用）
 	inst += onchatDiscipline(ag)
 	// REQ-366/M164：本体操作能力开关 on 时注入内置纪律段（source=onto_ops，三路径共用）

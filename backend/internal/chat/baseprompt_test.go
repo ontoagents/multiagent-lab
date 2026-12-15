@@ -25,7 +25,7 @@ func bpFixture(t *testing.T) (*Assembler, *store.Store, string) {
 	return asm, st, wd
 }
 
-// TestBasePromptOnOff 开关开→四段基础提示词前置且用户指令逐字在后；关→回归存量。
+// TestBasePromptOnOff 开关开→基础提示词前置且用户指令逐字在后；关→回归存量。
 func TestBasePromptOnOff(t *testing.T) {
 	asm, st, wd := bpFixture(t)
 	sc := assembleScope{}
@@ -35,8 +35,12 @@ func TestBasePromptOnOff(t *testing.T) {
 	instOn := asm.composeInstructionWithScope(on, sc)
 	instOff := asm.composeInstructionWithScope(off, sc)
 	_ = wd
-	if !strings.Contains(instOn, "平台执行约定（平台内置 v1）") || !strings.Contains(instOn, "## 工具纪律") {
-		t.Fatalf("开关开应含基础提示词四段: %.160s", instOn)
+	if !strings.Contains(instOn, "平台执行约定（平台内置 v2）") || !strings.Contains(instOn, "## 工具纪律") || !strings.Contains(instOn, "## 执行纪律") {
+		t.Fatalf("开关开应含基础提示词各段（v2 含执行纪律）: %.160s", instOn)
+	}
+	// ToolNames 空（nil）→条件纪律段不注入
+	if strings.Contains(instOn, "## 后台任务") || strings.Contains(instOn, "todo_write") {
+		t.Fatalf("无装配面依据不应注入条件段: %.200s", instOn)
 	}
 	if !strings.HasSuffix(strings.TrimSpace(instOn), "你是专属助手。") || !strings.Contains(instOn, "你是专属助手。") {
 		t.Fatalf("用户指令应逐字保留: %.200s", instOn)
@@ -46,6 +50,41 @@ func TestBasePromptOnOff(t *testing.T) {
 	}
 	if instOff != "你是专属助手。" {
 		t.Fatalf("开关关应与用户指令逐字一致: %q", instOff)
+	}
+}
+
+// TestBasePromptV2Conditional REQ-665：条件纪律段按装配面工具名注入——todo_write→计划维护
+// 子句；read_file+run_command→文件工具路由行；job_output→后台任务段；缺键不注入。
+func TestBasePromptV2Conditional(t *testing.T) {
+	full := map[string]string{
+		"read_file": "builtin:file", "run_command": "builtin:cmd",
+		"todo_write": "builtin:todo", "job_output": "builtin:job",
+	}
+	p := basePromptFor("", full)
+	if !strings.Contains(p, "计划与进度用 todo_write 维护并同步更新") {
+		t.Fatal("有 todo_write 应注入计划维护子句")
+	}
+	if !strings.Contains(p, "不用 run_command 跑 cat/type/find") {
+		t.Fatal("有 read_file+run_command 应注入文件工具路由行")
+	}
+	if !strings.Contains(p, "## 后台任务") || !strings.Contains(p, "job_status/job_output 查询结果") {
+		t.Fatal("有 job_output 应注入后台任务段")
+	}
+	// 仅 todo_write：无路由行、无后台段
+	p2 := basePromptFor("", map[string]string{"todo_write": "x"})
+	if strings.Contains(p2, "todo_write") == false {
+		t.Fatal("todo_write 子句缺失")
+	}
+	if strings.Contains(p2, "## 后台任务") || strings.Contains(p2, "cat/type/find") {
+		t.Fatal("无 job_output/read_file+run_command 不应注入对应段")
+	}
+	// 空 map：执行纪律段仍在（无条件句），版本头 v2
+	p3 := basePromptFor("", map[string]string{})
+	if !strings.Contains(p3, "## 执行纪律") || !strings.Contains(p3, "先列计划再动手") {
+		t.Fatal("无条件执行纪律段应恒注入")
+	}
+	if strings.Contains(p3, "## 后台任务") || strings.Contains(p3, "todo_write") {
+		t.Fatal("空装配面不应有条件子句")
 	}
 }
 
@@ -84,7 +123,7 @@ func TestAgentsMDChain(t *testing.T) {
 
 // TestInstructionSegmentsBasePrompt 透镜：base_prompt/agentsmd 两段标注。
 func TestInstructionSegmentsBasePrompt(t *testing.T) {
-	inst := basePromptFor("") + "\n# 项目指令（AGENTS.md）\n内容" + "\n\n用户指令正文"
+	inst := basePromptFor("", nil) + "\n# 项目指令（AGENTS.md）\n内容" + "\n\n用户指令正文"
 	segs := instructionSegments(inst)
 	var sources []string
 	for _, s := range segs {
