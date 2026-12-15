@@ -13,9 +13,10 @@ import (
 
 // listConversations GET /api/conversations?scope=&agent_id=&project_id=&engineering_id=——会话列表
 // （旧查询参 workspace_id 别名已随 REQ-641-0c2d 摘除）。
-// REQ-637-6740/D11：智能体任务会话默认不出现在列表（任务会话在智能体页隐藏，由任务详情「展开过程」
-// 承载）；include_task_bound=true 显式包含（定时续跑列表等需要全量会话的调用方）。团队任务会话
-// 是项目会话，照常显示。
+// REQ-663-e3c5/M473-e3c5（反转 124 号 D11 智能体侧）：任务会话默认**不再**从列表剔除——智能体任务会话
+// 回到智能体页（执行记录归执行主体），项目侧团队任务会话本就照常显示；前端按 task_id 加任务徽标。
+// 显式 exclude_task_bound=true 时仍剔除智能体任务会话（兼容确实要排除的调用方）；旧参
+// include_task_bound=true 等价于默认行为，保留仅为老调用方不报错。
 func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	convs, err := s.Store.ListConversations(store.ConversationFilter{
@@ -23,7 +24,7 @@ func (s *Server) listConversations(w http.ResponseWriter, r *http.Request) {
 		AgentID:          q.Get("agent_id"),
 		ProjectID:        q.Get("project_id"),
 		EngineeringID:    q.Get("engineering_id"),
-		ExcludeTaskBound: q.Get("include_task_bound") != "true",
+		ExcludeTaskBound: q.Get("exclude_task_bound") == "true" && q.Get("include_task_bound") != "true",
 	})
 	if err != nil {
 		writeErr(w, err)

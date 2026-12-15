@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Button, Checkbox, Divider, Empty, Form, Input, Popconfirm, Select, Space, Spin, Tag, Tooltip, Typography } from 'antd'
 import {
   BranchesOutlined,
+  CarryOutOutlined,
   DiffOutlined,
   DoubleLeftOutlined,
   DoubleRightOutlined,
@@ -17,17 +18,19 @@ import {
   TeamOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
+import { gotoTask } from '../lib/deepLink' // REQ-663-e3c5/M473-e3c5：被派任务行深链工程任务详情
 import { projectFullPayload } from '../api/payload' // REQ-400①③：单源载荷构造器
 import CollabTopology from './CollabTopology'
 import AIOptimizeButton from './AIOptimizeButton'
 import SaveToNotebookModal from './SaveToNotebookModal'
-import type { Agent, DirValidation, GitBranch, GitCommit, GitFileChange, GitWorkingFile, Project, ProjectDirEntry, Engineering } from '../api/types'
+import type { Agent, DirValidation, GitBranch, GitCommit, GitFileChange, GitWorkingFile, Project, ProjectDirEntry, Engineering, Task, TaskStatus } from '../api/types'
 import DirCheckResult from './DirCheckResult'
 import RelationConsequenceBlock from './RelationConsequenceBlock'
 import { RELATION_SENTENCE } from '../lib/relations' // REQ-617-87d8/M425-87d8 R4（121 号 §4.4 正式关系句单源——转发源区落点）
 import { useUI } from '../store/ui'
 
-export type PanelView = 'files' | 'git' | 'config' | 'collab'
+// REQ-663-e3c5/M473-e3c5：tasks＝「被派任务」视图（本项目作为负责人被工程派的任务）
+export type PanelView = 'files' | 'git' | 'config' | 'collab' | 'tasks'
 
 /** 侧边栏小节标题（左对齐小标题；窄面板收紧边距；REQ-622-9268/M432-9268：hint 说明语收悬停 Tooltip 图标） */
 function Section({ children, first, hint }: { children: ReactNode; first?: boolean; hint?: string }) {
@@ -118,6 +121,7 @@ function gitStatusTag(s?: string | null) {
 export default function ProjectSidePanel({
   project,
   agents,
+  tasks,
   open,
   view,
   onViewChange,
@@ -126,6 +130,8 @@ export default function ProjectSidePanel({
 }: {
   project: Project
   agents: Agent[]
+  /** REQ-663-e3c5/M473-e3c5：全部任务清单（项目页一次拉取传入——「任务」视图按负责人＝本项目过滤，免逐视图请求） */
+  tasks: Task[]
   /** 展开态（true=内容面板，false=竖条）；面板常驻挂载（REQ-237） */
   open: boolean
   view: PanelView
@@ -236,6 +242,20 @@ export default function ProjectSidePanel({
             <SettingOutlined />
           </button>
         </Tooltip>
+        {/* REQ-663-e3c5/M473-e3c5：被派任务视图——本项目作为负责人被工程派的任务（含未启动），点击深链工程任务详情 */}
+        <Tooltip title="任务" placement="left">
+          <button
+            type="button"
+            className={`proj-bar-btn${view === 'tasks' && !collapsed ? ' active' : ''}`}
+            aria-label="任务"
+            aria-selected={view === 'tasks' && !collapsed}
+            role="tab"
+            onClick={() => switchView('tasks')}
+            data-testid="proj-panel-tasks-btn"
+          >
+            <CarryOutOutlined />
+          </button>
+        </Tooltip>
         <span className="proj-bar-spacer" />
         {/* REQ-237：竖条常驻后无「关闭」态——展开/收起即开合（原「关闭侧边栏」按钮退役，与收起语义重复） */}
         <Tooltip title={collapsed ? '展开侧边栏' : '收起为竖条'} placement="left">
@@ -264,9 +284,68 @@ export default function ProjectSidePanel({
           {view === 'git' && <GitView project={project} />}
           {view === 'config' && <ConfigView project={project} onChanged={onChanged} />}
           {view === 'collab' && <CollabView project={project} agents={agents} onChanged={onChanged} />}
+          {view === 'tasks' && <TasksView project={project} tasks={tasks} />}
         </div>
       )}
     </aside>
+  )
+}
+
+/** 任务状态呈现（被派任务行）：色点＋文字，与工程看板 StatusTag 同语义 */
+const ASSIGNED_STATUS: Record<TaskStatus, { label: string; tone: string }> = {
+  todo: { label: '待开始', tone: 'var(--oa-fg-3)' },
+  in_progress: { label: '进行中', tone: 'var(--oa-accent)' },
+  waiting: { label: '等你', tone: 'var(--oa-warn)' },
+  done: { label: '已完成', tone: 'var(--oa-ok)' },
+  cancelled: { label: '已取消', tone: 'var(--oa-fg-3)' },
+}
+const ASSIGNED_WAITING: Record<string, string> = {
+  question: '等回答', approval: '等审批', decision: '等裁决', deliverable: '待确认交付', failed: '运行失败',
+}
+
+/** 被派任务视图（REQ-663-e3c5/M473-e3c5）：以任务为行列出本项目作为负责人被工程派的任务——含尚未启动的
+ *  （任务会话首启动才创建，只看会话列表会漏掉待开始的任务）；点击深链工程页任务详情（时间线／过程视图
+ *  在那里）。执行记录本身仍在会话列表（团队任务会话＝项目会话，REQ-640 徽标互链）。 */
+function TasksView({ project, tasks }: { project: Project; tasks: Task[] }) {
+  const mine = tasks.filter((t) => t.assignee_type === 'project' && t.assignee_id === project.id)
+  // 未完结在前（待开始/进行中/等你），了结在后；组内新的在前
+  const rank: Record<string, number> = { in_progress: 0, waiting: 1, todo: 2, done: 3, cancelled: 4 }
+  mine.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || b.created_at.localeCompare(a.created_at))
+  return (
+    <div className="proj-view-body" data-testid="proj-tasks-view">
+      <Section first hint="工程把任务派给本项目时出现在这里。执行记录在会话列表里（带「任务」徽标）；任务详情、时间线与过程视图在工程页。">
+        被派任务{mine.length > 0 ? `（${mine.length}）` : ''}
+      </Section>
+      {mine.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="本项目还没有被工程派任务" />
+      ) : (
+        <ul className="proj-assigned">
+          {mine.map((t) => {
+            const st = ASSIGNED_STATUS[t.status]
+            return (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  className="proj-assigned-row"
+                  data-testid={`proj-assigned-${t.id}`}
+                  title={`${t.title}——点击到工程页打开任务`}
+                  onClick={() => gotoTask(t.id)}
+                >
+                  <span className="proj-assigned-dot" style={{ background: st.tone }} aria-hidden="true" />
+                  <span className="proj-assigned-main">
+                    <span className="proj-assigned-title">{t.title}</span>
+                    <span className="proj-assigned-meta">
+                      <span className="proj-assigned-state">{st.label}{t.status === 'waiting' && t.waiting_kind ? `·${ASSIGNED_WAITING[t.waiting_kind] ?? t.waiting_kind}` : ''}</span>
+                      {t.parent_id ? <span>子任务</span> : <span>顶层任务</span>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 

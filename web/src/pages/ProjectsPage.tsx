@@ -286,6 +286,7 @@ export default function ProjectsPage() {
             <ProjectSidePanel
               project={activeProject}
               agents={agents}
+              tasks={tasks}
               open={sidePanelOpen}
               view={panelView}
               onViewChange={setPanelView}

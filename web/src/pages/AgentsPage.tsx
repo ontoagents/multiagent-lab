@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Splitter, Typography } from 'antd'
 import { api } from '../api/client'
-import type { Agent, Conversation, Engineering } from '../api/types'
+import type { Agent, Conversation, Engineering, Task } from '../api/types'
 import { useUI } from '../store/ui'
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember } from '../lib/layout'
 import Sidebar from '../components/Sidebar'
@@ -23,6 +23,8 @@ export default function AgentsPage() {
   // REQ-536/M390 现场恢复：选中智能体进 sessionStorage（eino.agent.active）
   // REQ-577/M392：工程清单（直挂对话头部徽标名解析）
   const [workspaces, setEngineerings] = useState<Engineering[]>([])
+  // REQ-663-e3c5/M473-e3c5：任务清单（会话行任务徽标的标题解析——智能体任务会话回到智能体名下）
+  const [tasks, setTasks] = useState<Task[]>([])
   const [activeAgentId, setActiveAgentId] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem('eino.agent.active')
@@ -137,6 +139,7 @@ export default function AgentsPage() {
       const selected = cs.find((c) => c.id === useUI.getState().currentConvId)
       if (selected?.scope === 'agent' && selected.agent_id) setActiveAgentId(selected.agent_id)
     }).catch(() => setConvs([]))
+    api.listTasks({ top: false }).then(setTasks).catch(() => setTasks([]))
   }
 
   useEffect(reload, [dataVersion])
@@ -205,6 +208,7 @@ export default function AgentsPage() {
           agents={agents}
           projects={[]}
           engineerings={workspaces}
+          tasks={tasks}
           conversations={convs}
           activeAgentId={activeAgentId}
           activeProjectId={null}

@@ -167,20 +167,38 @@ func TestTaskRunAPI(t *testing.T) {
 		t.Fatalf("状态记录失真: %+v", logs)
 	}
 
-	// ④ 会话列表：智能体任务会话默认隐藏，include_task_bound=true 可见；
-	// 团队任务会话（scope=project，①无成员启动尝试的遗留）不受 D11 影响，照常可见
-	if code, _, got := do("GET", "/api/conversations", nil); code != 200 {
-		t.Fatalf("会话列表应 200: %d", code)
+	// ④ 会话列表（REQ-663-e3c5/M473-e3c5 反转 124 号 D11 智能体侧）：智能体任务会话默认可见——执行记录
+	// 回到执行主体名下；显式 exclude_task_bound=true 才剔除。团队任务会话（scope=project）不受影响照常可见
+	if code, _, got := do("GET", "/api/conversations", nil); code != 200 || len(arr(got)) != 2 {
+		t.Fatalf("默认列表应含智能体任务会话与团队任务会话（REQ-663）: %d %v", code, got)
+	} else {
+		n := 0
+		for _, c := range arr(got) {
+			m := obj(c)
+			if m["scope"] == "agent" && m["task_id"] != nil {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Fatalf("默认列表应恰有 1 条智能体任务会话: n=%d", n)
+		}
+	}
+	if code, _, got := do("GET", "/api/conversations?exclude_task_bound=true", nil); code != 200 {
+		t.Fatalf("显式剔除应 200: %d", code)
 	} else {
 		for _, c := range arr(got) {
 			m := obj(c)
 			if m["scope"] == "agent" && m["task_id"] != nil {
-				t.Fatalf("智能体任务会话默认不应出现在列表（D11）: %v", m)
+				t.Fatalf("exclude_task_bound=true 时智能体任务会话应被剔除: %v", m)
 			}
 		}
+		if len(arr(got)) != 1 {
+			t.Fatalf("显式剔除后应只剩团队任务会话: n=%d", len(arr(got)))
+		}
 	}
+	// 旧参 include_task_bound=true（REQ-637 时代的「显式包含」）保持等价于默认行为——老调用方不报错
 	if code, _, got := do("GET", "/api/conversations?include_task_bound=true", nil); code != 200 || len(arr(got)) != 2 {
-		t.Fatalf("显式包含应可见（智能体任务会话＋团队任务会话）: %d %v", code, got)
+		t.Fatalf("include_task_bound=true 应与默认等价（2 条）: %d %v", code, got)
 	}
 
 	// ⑤ 详情回执（已启动）：会话随详情返回，记忆作用域=工程

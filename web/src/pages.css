@@ -559,6 +559,18 @@ tr.onto-diff-row-only-b > td { background: rgba(250, 173, 20, 0.12) !important; 
 .proj-view-toolbar { display: flex; align-items: center; gap: 6px; }
 .proj-view-actions { margin-top: auto; display: flex; gap: 8px; }
 
+/* REQ-663-e3c5/M473-e3c5：项目侧板「被派任务」视图——以任务为行（状态色点＋标题＋状态/层级元信息），
+   整行可点深链工程任务详情 */
+.proj-assigned { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.proj-assigned-row { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--oa-r-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.proj-assigned-row:hover { background: var(--oa-bg-hover); }
+.proj-assigned-row:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 1px; }
+.proj-assigned-dot { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+.proj-assigned-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.proj-assigned-title { font-size: var(--oa-fs-body); line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-assigned-meta { display: flex; gap: 8px; font-size: var(--oa-fs-caption); line-height: 16px; color: var(--oa-fg-3); }
+.proj-assigned-state { font-weight: 500; }
+
 /* ---- 面板节奏件（AgentSidePanel 重设计）：三层节奏统一 ----
    页头（页名+一句话定位）→ 分区标题（sec：发丝 Divider+可选一行 hint）→ 表单分区；
    字号三档 = 13（页头标题）/ 12（分区标题）/ 11~11.5（注记与说明）。

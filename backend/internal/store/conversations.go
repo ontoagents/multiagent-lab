@@ -80,9 +80,12 @@ type ConversationFilter struct {
 	AgentID       string
 	ProjectID     string
 	EngineeringID string // REQ-548/M355：工程归属过滤（工程树按归属列会话）
-	// ExcludeTaskBound REQ-637-6740/D11：剔除智能体任务会话（scope=agent 且 task_id 非空）——任务会话
-	// 在智能体页隐藏，由任务详情「展开过程」承载（同一会话两处列表同现是 121 号 E7 的旧混淆）。
-	// 仅会话列表端点置位；全量导出等存档面不剔除。团队任务会话（项目会话）照常显示。
+	// ExcludeTaskBound REQ-637-6740/D11（REQ-663-e3c5/M473-e3c5 反转智能体侧）：剔除智能体任务会话
+	// （scope=agent 且 task_id 非空）。REQ-663 起智能体页不再剔除——任务会话回到执行主体（智能体）名下，
+	// 工程模块承载「任务」对象、智能体模块承载「执行记录」，与项目侧（团队任务会话＝项目会话）对称；
+	// 124 号 D11 的「同一会话两处出现」顾虑已随 REQ-662 工程树只挂任务不再成立。本开关保留给确实要
+	// 排除任务会话的调用方（存量测试与显式 include_task_bound=false 的兼容口径）。团队任务会话照常显示；
+	// 成员委派子会话（conversation_delegate.child）的可见性不在本开关范围、维持现状。
 	ExcludeTaskBound bool
 }
 
