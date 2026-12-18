@@ -4,8 +4,10 @@ package importer
 // （owl:Class/subClassOf/label/ObjectProperty domain·range/DatatypeProperty/个体断言）。
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	pkgspec "github.com/ontoagents/ontoagents/pkg/ontology/spec"
 )
@@ -168,7 +170,7 @@ func TestTTLUnregisteredPrefixFails(t *testing.T) {
 }
 
 // REQ-419/M215：同义词 round-trip——spec.Synonyms 导出 skos:altLabel、读入 altLabel 捕获回写
-//（首个别名不再丢弃）；纯 altLabel 概念（无 prefLabel）名取 altLabel 首值、其余入 Synonyms。
+// （首个别名不再丢弃）；纯 altLabel 概念（无 prefLabel）名取 altLabel 首值、其余入 Synonyms。
 func TestTTLSynonymRoundTrip(t *testing.T) {
 	sp := &pkgspec.Spec{
 		Name:     "syn",
@@ -289,7 +291,7 @@ func TestTTLRelationCharacteristicsRoundTrip_Req473(t *testing.T) {
 }
 
 // REQ-510/M318：建模备注 round-trip——spec.Note 导出 skos:note、读入 noteT 捕获回写
-//（概念+关系双侧；sidecar.py 导出层同口径已接）。
+// （概念+关系双侧；sidecar.py 导出层同口径已接）。
 func TestTTLNoteRoundTrip_Req510(t *testing.T) {
 	sp := &pkgspec.Spec{
 		Name:      "note",
@@ -322,5 +324,56 @@ func TestTTLNoteRoundTrip_Req510(t *testing.T) {
 	}
 	if res.Spec.Relations[0].Note != sp.Relations[0].Note {
 		t.Fatalf("关系备注回写不符: %q", res.Spec.Relations[0].Note)
+	}
+}
+
+// TestTTLLargeScalePerf 规模回归护栏（REQ-378 读入端）：数千属性声明＋SHACL 形态
+// （大量空白节点＋数字字面量＋非系统谓词）须秒级完成。2026-12-18 实锤两处平方级——
+// ①解析器 tryDirective/tryNumberOrBool 每语句/每词元 string(p.src[pos:]) 转换剩余全文
+// ②投影期 objs() 线性扫全表（predObjs 索引声明而未填充）——真机 1.1MB/5 千属性文件导入 >4 分钟
+// 卡死（前端无限等待）；修复后同形态 <0.2s。
+func TestTTLLargeScalePerf(t *testing.T) {
+	const n = 3000
+	var b strings.Builder
+	b.WriteString("@prefix owl: <http://www.w3.org/2002/07/owl#> .\n" +
+		"@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n" +
+		"@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n" +
+		"@prefix sh: <http://www.w3.org/ns/shacl#> .\n" +
+		"@prefix ex: <https://example.invalid/onto#> .\n" +
+		"ex:设备 a owl:Class ; rdfs:label \"设备\" .\n")
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "ex:attr_%04d a owl:DatatypeProperty ; rdfs:label \"属性%04d\" ; rdfs:domain ex:设备 ; rdfs:range xsd:decimal .\n", i, i)
+	}
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "ex:shape_%04d a sh:NodeShape ; sh:targetNode ex:attr_%04d ; sh:property [ sh:path ex:attr_%04d ; sh:minInclusive 0 ; sh:maxInclusive 100 ] .\n", i, i, i)
+	}
+	src := b.String()
+
+	t0 := time.Now()
+	res, err := ReadTurtleSpec(src)
+	elapsed := time.Since(t0)
+	if err != nil {
+		t.Fatalf("读入失败: %v", err)
+	}
+	if elapsed > 10*time.Second {
+		t.Fatalf("导入耗时 %v（>10s，疑平方级回归：解析/投影索引失效）", elapsed)
+	}
+	if len(res.Spec.DataProperties) != n {
+		t.Fatalf("数据属性数不符: %d（期望 %d）", len(res.Spec.DataProperties), n)
+	}
+	if len(res.Spec.Instances) != n {
+		t.Fatalf("实例数不符: %d（期望 %d——NodeShape 实例）", len(res.Spec.Instances), n)
+	}
+	var spot *pkgspec.DataProperty
+	for i := range res.Spec.DataProperties {
+		if res.Spec.DataProperties[i].Name == "属性1234" {
+			spot = &res.Spec.DataProperties[i]
+		}
+	}
+	if spot == nil {
+		t.Fatalf("抽查属性 属性1234 未注册")
+	}
+	if spot.Domain != "设备" || spot.Range != "decimal" {
+		t.Fatalf("抽查属性定义域/值域不符: %+v", spot)
 	}
 }

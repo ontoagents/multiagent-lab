@@ -58,7 +58,7 @@ type ttlParser struct {
 	pos     int
 	prefix  map[string]string
 	base    string
- triples []ttlTriple
+	triples []ttlTriple
 }
 
 // ParseTurtleGo Turtle 文本 → 三元组（语法子集见文件头；解析失败返回 error 由调用方回落 sidecar）。
@@ -87,7 +87,7 @@ func (p *ttlParser) parseDoc() error {
 
 func (p *ttlParser) tryDirective() bool {
 	rest := strings.ToLower(string(p.src[min2(p.pos, len(p.src)):min2(p.pos+10, len(p.src))]))
-	at := strings.HasPrefix(string(p.src[p.pos:]), "@")
+	at := p.src[p.pos] == '@' // 调用方 parseDoc 已保证 pos<len；原 string(p.src[p.pos:]) 转剩余全文是 O(n²)
 	if strings.HasPrefix(rest, "prefix") && !at {
 		p.pos += 6
 		p.skipWS()
@@ -354,10 +354,13 @@ func (p *ttlParser) parseTerm(asSubject bool) (ttlTerm, error) {
 }
 
 func (p *ttlParser) tryNumberOrBool() (ttlTerm, bool) {
-	rest := string(p.src[p.pos:])
+	// 布尔字面量：有界窥窗判定（parseTerm 每 term 调一次本函数——原 string(p.src[p.pos:]) 转剩余全文
+	// 是 O(词元数×全文) 的平方级，万级 token 文件即分钟级卡死；数字扫描下方 rune 循环天然有界不受影响）
 	for _, b := range []string{"true", "false"} {
-		if strings.HasPrefix(rest, b) && (p.pos+len(b) >= len(p.src) || isTTLWS(p.src[p.pos+len(b)]) || punctTTL(p.src[p.pos+len(b)])) {
-			p.pos += len(b)
+		end := p.pos + len(b)
+		if end <= len(p.src) && string(p.src[p.pos:end]) == b &&
+			(end >= len(p.src) || isTTLWS(p.src[end]) || punctTTL(p.src[end])) {
+			p.pos = end
 			return ttlTerm{Kind: "literal", Value: b, Datatype: nsXSD + "boolean"}, true
 		}
 	}
@@ -418,7 +421,7 @@ func (p *ttlParser) readIRI() *ttlTerm {
 }
 
 func (p *ttlParser) readLongOrNormalString(q rune) (ttlTerm, error) {
-	// 长字符串 """ ''' 
+	// 长字符串 """ '''
 	if p.pos+2 < len(p.src) && p.src[p.pos+1] == q && p.src[p.pos+2] == q {
 		p.pos += 3
 		var b strings.Builder
@@ -570,8 +573,8 @@ func containsStr(list []string, v string) bool {
 	return false
 }
 
-func isTTLWS(c rune) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
-func punctTTL(c rune) bool { return c == '.' || c == ',' || c == ';' || c == '<' || c == '>' }
+func isTTLWS(c rune) bool     { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
+func punctTTL(c rune) bool    { return c == '.' || c == ',' || c == ';' || c == '<' || c == '>' }
 func runeIsDigit(c rune) bool { return c >= '0' && c <= '9' }
 func isPNCharU(c rune) bool {
 	return unicodeTTL(c)
@@ -606,7 +609,6 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 		return nil, err
 	}
 	res := &TTLReadResult{Spec: pkgspec.Spec{Concepts: []pkgspec.Concept{}, Relations: []pkgspec.Relation{}, Instances: []pkgspec.Instance{}, DataProperties: []pkgspec.DataProperty{}}}
-	type termKey = ttlTerm
 	isSys := func(t ttlTerm) bool {
 		return t.Kind == "iri" && (strings.HasPrefix(t.Value, nsRDF) || strings.HasPrefix(t.Value, nsRDFS) ||
 			strings.HasPrefix(t.Value, nsOWL) || strings.HasPrefix(t.Value, nsSKOS) || strings.HasPrefix(t.Value, nsXSD))
@@ -630,17 +632,23 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 		return t.Kind == "iri" && (t.Value == nsOWL+"Class" || t.Value == nsRDFS+"Class" || t.Value == nsSKOS+"Concept")
 	}
 
-	// 索引
-	predObjs := map[termKey][]ttlTerm{} // s+pred -> objects
+	// 索引：建一次 O(n)，投影期 per-element 查询 O(1)。原实现 objs() 每次线性扫全表
+	// 且 predObjs 声明而未填充——数千属性声明的文件（每属性 ~10 次查询）即 O(属性×三元组)
+	// 分钟级卡死，导入动线表现为前端无限等待。
+	type spoKey struct{ s, p ttlTerm } // ttlTerm 全 string 字段可直接作 map key，等价 eq() 语义
+	spoIdx := make(map[spoKey][]ttlTerm, len(triples))
+	for _, t := range triples {
+		k := spoKey{t.S, t.P}
+		spoIdx[k] = append(spoIdx[k], t.O)
+	}
+	type subjKey struct{ s ttlTerm }
+	subjIdx := make(map[subjKey][]ttlTriple, len(triples)) // s → 整三元组（限制公理/实例属性扫描用）
+	for _, t := range triples {
+		k := subjKey{t.S}
+		subjIdx[k] = append(subjIdx[k], t)
+	}
 	objs := func(s, pred ttlTerm) []ttlTerm {
-		var out []ttlTerm
-		for _, t := range triples {
-			if eq(t.S, s) && eq(t.P, pred) {
-				out = append(out, t.O)
-			}
-		}
-		_ = predObjs
-		return out
+		return spoIdx[spoKey{s, pred}]
 	}
 
 	declared := map[string]bool{} // iri
@@ -935,10 +943,7 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 			continue
 		}
 		rst := pkgspec.Restriction{}
-		for _, tp := range triples {
-			if !eq(tp.S, t.S) {
-				continue
-			}
+		for _, tp := range subjIdx[subjKey{t.S}] {
 			switch {
 			case eq(tp.P, onPropT) && tp.O.Kind == "iri":
 				rst.Property = relNameByURI[tp.O.Value]
@@ -967,9 +972,9 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 	// REQ-473/M273：关系特性捕获——rdf:type owl:Transitive/Symmetric/Functional/InverseFunctionalProperty
 	// + owl:inverseOf（两端均注册为关系才入层；导出端 ttlexport 对偶 round-trip）。
 	chTypeIRIs := map[string]string{
-		nsOWL + "TransitiveProperty":       "transitive",
-		nsOWL + "SymmetricProperty":        "symmetric",
-		nsOWL + "FunctionalProperty":       "functional",
+		nsOWL + "TransitiveProperty":        "transitive",
+		nsOWL + "SymmetricProperty":         "symmetric",
+		nsOWL + "FunctionalProperty":        "functional",
 		nsOWL + "InverseFunctionalProperty": "inverse_functional",
 	}
 	invOfT := ttlTerm{Kind: "iri", Value: nsOWL + "inverseOf"}
@@ -1103,8 +1108,8 @@ func ReadTurtleSpec(src string) (*TTLReadResult, error) {
 	}
 	for _, d := range drafts {
 		t := ttlTerm{Kind: "iri", Value: d.uri}
-		for _, tr := range triples {
-			if !eq(tr.S, t) || eq(tr.P, typeT) || isSys(tr.P) || tr.P.Kind != "iri" {
+		for _, tr := range subjIdx[subjKey{t}] {
+			if eq(tr.P, typeT) || isSys(tr.P) || tr.P.Kind != "iri" {
 				continue
 			}
 			pn := relNameByURI[tr.P.Value]
