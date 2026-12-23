@@ -23,14 +23,9 @@ type PathProber interface {
 	LookPath() (string, error)
 }
 
-// LookPath 实现 cliAdapter 的 PathProber。
+// LookPath 实现 cliAdapter 的 PathProber（REQ-670：与 Probe/Run 同口径——托管目录优先→PATH 兜底）。
 func (c *cliAdapter) LookPath() (string, error) {
-	for _, b := range c.bin {
-		if p, err := exec.LookPath(b); err == nil {
-			return p, nil
-		}
-	}
-	return "", fmt.Errorf("PATH 中未找到 %q", c.bin[0])
+	return c.resolveBinary()
 }
 
 // DockerRunSpec REQ-427②：CLI 成员沙箱执行参数（docker CLI 直跑不引入 SDK，沿 runtime.DockerBackend

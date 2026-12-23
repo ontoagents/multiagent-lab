@@ -456,6 +456,9 @@ func (s *Server) routes() {
 	// M13/D-O13 §6.16：推理后端探测清单
 	m.HandleFunc("GET /api/inference-backends", s.listInferenceBackends)
 	m.HandleFunc("POST /api/inference-backends/reprobe", s.reprobeInferenceBackends)
+	// REQ-670：托管安装（单二进制形态一键安装/卸载；三段路径与上方两段固定路由无交集）
+	m.HandleFunc("POST /api/inference-backends/{name}/install", s.installInferenceBackend)
+	m.HandleFunc("DELETE /api/inference-backends/{name}/install", s.uninstallInferenceBackend)
 
 	// 使用统计（按 model|agent|project 聚合 run_event）
 	m.HandleFunc("GET /api/stats/storage", s.storageOverview) // REQ-113②：数据量概览

@@ -111,19 +111,23 @@ type Status struct {
 	Reason       string       `json:"reason,omitempty"`
 	Default      bool         `json:"default"` // eino-adk
 	Capabilities Capabilities `json:"capabilities"`
-	// REQ-450：安装引导（引导安装非代为安装——平台不下载不托管）
+	// REQ-450：安装引导（引导安装非代为安装——复杂形态后端不下载不托管）
 	InstallCmd  string `json:"install_cmd,omitempty"`
 	InstallDocs string `json:"install_docs,omitempty"`
 	InstallNote string `json:"install_note,omitempty"`
+	// REQ-670：托管安装态（单二进制形态后端透出；nil=不支持一键安装走上方引导）
+	Install *ManagedInstallInfo `json:"install,omitempty"`
 }
 
 // Registry 推理后端注册表：内置 eino-adk + 外部 CLI 适配器，探测结果 10min TTL 缓存。
 type Registry struct {
-	mu       sync.Mutex
-	backends map[string]Backend
-	order    []string
-	cache    map[string]cacheEntry
-	ttl      time.Duration
+	mu         sync.Mutex
+	backends   map[string]Backend
+	order      []string
+	cache      map[string]cacheEntry
+	ttl        time.Duration
+	installMu  sync.Mutex
+	installRuns map[string]*installRun // REQ-670：托管安装运行态（key=后端名）
 }
 
 type cacheEntry struct {
@@ -134,9 +138,10 @@ type cacheEntry struct {
 // NewRegistry 构造注册表并登记默认与全部内置适配器。
 func NewRegistry() *Registry {
 	r := &Registry{
-		backends: map[string]Backend{},
-		cache:    map[string]cacheEntry{},
-		ttl:      10 * time.Minute,
+		backends:  map[string]Backend{},
+		cache:     map[string]cacheEntry{},
+		ttl:       10 * time.Minute,
+		installRuns: map[string]*installRun{},
 	}
 	r.Register(newEinoADK())
 	for _, b := range newCLIAdapters() {
@@ -195,6 +200,7 @@ func (r *Registry) List(ctx context.Context, force bool) []Status {
 		if h, ok := installHints[n]; ok {
 			st.InstallCmd, st.InstallDocs, st.InstallNote = h.Cmd, h.Docs, h.Note
 		}
+		st.Install = r.installInfo(n)
 		pr := r.probe(ctx, b, force)
 		st.Available, st.Version, st.Path, st.Reason = pr.Available, pr.Version, pr.Path, pr.Reason
 		out = append(out, st)
@@ -217,4 +223,11 @@ func (r *Registry) probe(ctx context.Context, b Backend, force bool) ProbeResult
 	r.cache[b.Name()] = cacheEntry{res: res, at: time.Now()}
 	r.mu.Unlock()
 	return res
+}
+
+// InvalidateProbe 清除后端探测缓存（REQ-670：托管安装/卸载完成后即点即刷）。
+func (r *Registry) InvalidateProbe(name string) {
+	r.mu.Lock()
+	delete(r.cache, name)
+	r.mu.Unlock()
 }

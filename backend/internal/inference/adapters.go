@@ -60,20 +60,11 @@ func (c *cliAdapter) Capabilities() Capabilities {
 	}
 }
 
-// Probe PATH 探测 + --version（5s 超时），版本取首个非空 stdout 行。
+// Probe 探测（REQ-670：托管目录优先→PATH 兜底，见 resolveBinary）+ --version（5s 超时），版本取首个非空 stdout 行。
 func (c *cliAdapter) Probe(ctx context.Context) ProbeResult {
-	path, err := exec.LookPath(c.bin[0])
+	path, err := c.resolveBinary()
 	if err != nil {
-		// 依次尝试候选名（如 opencode 某些安装形态为 opencode-linux 等）
-		for _, cand := range c.bin[1:] {
-			if p, e := exec.LookPath(cand); e == nil {
-				path, err = p, nil
-				break
-			}
-		}
-	}
-	if err != nil {
-		return ProbeResult{Available: false, Reason: fmt.Sprintf("PATH 中未找到 %q（未安装或未加入 PATH）", c.bin[0])}
+		return ProbeResult{Available: false, Reason: fmt.Sprintf("未找到 %q（未安装或未加入 PATH）", c.bin[0])}
 	}
 	vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -87,9 +78,9 @@ func (c *cliAdapter) Probe(ctx context.Context) ProbeResult {
 
 // Run 启动子进程，stdout 逐行交给 parseLine（或整段输出），stderr 缓存用于错误信息。
 func (c *cliAdapter) Run(ctx context.Context, req *RunRequest, emit func(Event)) error {
-	path, err := exec.LookPath(c.bin[0])
+	path, err := c.resolveBinary()
 	if err != nil {
-		return fmt.Errorf("推理后端 %q 不可用: PATH 中未找到 %q", c.name, c.bin[0])
+		return fmt.Errorf("推理后端 %q 不可用: %v", c.name, err)
 	}
 	args := c.buildArgs(req)
 	cmd := exec.CommandContext(ctx, path, args...)

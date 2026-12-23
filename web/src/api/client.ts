@@ -445,6 +445,9 @@ export const api = {
   // inference backends（M13 §6.16：探测清单，10min TTL 缓存）
   listInferenceBackends: () => req<{ backends: InferenceBackendStatus[] }>('/api/inference-backends'),
   reprobeInferenceBackends: () => req<{ backends: InferenceBackendStatus[] }>('/api/inference-backends/reprobe', { method: 'POST' }),
+  // REQ-670：托管安装（单二进制形态一键安装/卸载；安装异步执行，进度随清单透出）
+  installInferenceBackend: (name: string) => req<{ install: unknown }>(`/api/inference-backends/${encodeURIComponent(name)}/install`, { method: 'POST' }),
+  uninstallInferenceBackend: (name: string) => req<{ ok: boolean }>(`/api/inference-backends/${encodeURIComponent(name)}/install`, { method: 'DELETE' }),
   /**
    * 自动获取某提供商（锚点连接）的可用模型列表（ASSUMED 契约，接口可能未就绪 → 抛错由 UI 降级）。
    * POST /api/model-connections/{anchorId}/list-models → { models: string[] }

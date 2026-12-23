@@ -137,10 +137,12 @@ export interface InferenceBackendStatus {
   path?: string
   reason?: string
   default: boolean
-  /** REQ-450：安装引导（引导安装非代为安装——平台不下载不托管） */
+  /** REQ-450：安装引导（复杂形态后端引导安装不代为安装） */
   install_cmd?: string
   install_docs?: string
   install_note?: string
+  /** REQ-670：托管安装态（单二进制形态后端透出；缺省=不支持一键安装走引导） */
+  install?: ManagedInstallInfo
   capabilities: {
     chat: boolean
     stream: boolean
@@ -150,6 +152,18 @@ export interface InferenceBackendStatus {
     workflow: boolean
     resume: boolean
   }
+}
+
+/** REQ-670：托管安装态（一键安装/进度/卸载） */
+export interface ManagedInstallInfo {
+  installable: boolean
+  state: 'absent' | 'installing' | 'installed' | 'error'
+  /** 将安装的 pin 版本（前端按钮展示） */
+  pinned?: string
+  progress?: number
+  version?: string
+  path?: string
+  error?: string
 }
 
 export interface Project {

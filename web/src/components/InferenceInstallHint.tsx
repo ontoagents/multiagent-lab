@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react'
 import { Button, Popover, Space, Typography } from 'antd'
 import { api } from '../api/client'
 import type { InferenceBackendStatus } from '../api/types'
+import ManagedInstallControl from './ManagedInstallControl'
 
 /**
- * REQ-450：未安装推理后端安装引导（引导安装非代为安装——平台不下载不托管）。
- * 未发现（PATH 探测失败）后端 ≥1 时在推理后端字段下方出「安装指引」入口：
- * Popover 逐后端列安装命令（可复制）/官方文档/说明，装好后「重新探测」即点即刷
+ * REQ-450：未安装推理后端安装引导（复杂形态后端引导安装不代为安装）。
+ * 未发现（探测失败）后端 ≥1 时在推理后端字段下方出「安装指引」入口：
+ * Popover 逐后端处理——REQ-670 单二进制形态出「一键安装」控件（托管下载＋进度＋自动刷新）；
+ * npm/pip 等复杂形态维持安装命令（可复制）/官方文档/说明，装好后「重新探测」即点即刷
  * （POST /api/inference-backends/reprobe，沿设置页「推理后端」面板同款）。
  */
 export default function InferenceInstallHint({
@@ -48,6 +50,12 @@ export default function InferenceInstallHint({
           {missing.map((b) => (
             <div key={b.name} style={{ marginBottom: 10 }}>
               <Typography.Text strong style={{ fontSize: 'var(--oa-fs-body)' }}>{b.name}</Typography.Text>
+              {b.install ? (
+                // REQ-670：单二进制形态——一键托管安装（进度轮询在控件内自驱动）
+                <div style={{ marginTop: 4 }}>
+                  <ManagedInstallControl backend={b} onChanged={onReprobed} />
+                </div>
+              ) : null}
               {b.install_cmd ? (
                 <div style={{ marginTop: 2 }}>
                   <Typography.Text code copyable={{ text: b.install_cmd }} style={{ fontSize: 'var(--oa-fs-caption)' }}>

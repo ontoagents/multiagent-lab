@@ -18,6 +18,7 @@ import { ConnectorsPane } from './settings/ConnectorsPane'
 import { ProtocolPane } from './settings/ProtocolPane'
 import { isBuiltinVendor, providerOfName, vendorDisplayOf, vendorKeyOf, type ProviderGroup } from './settings/grouping'
 import AppearancePanel from './settings/AppearancePanel'
+import ManagedInstallControl from '../components/ManagedInstallControl'
 
 type Category = 'models' | 'connectors' | 'stats' | 'inference' | 'runtime' | 'security' | 'diag' | 'protocol' | 'appearance'
 /** 统计维度：供应商为前端归并（后端无提供商实体），其余直接映射后端 group_by */
@@ -765,6 +766,12 @@ function InferencePanel() {
       },
     },
     {
+      title: '托管安装', key: 'managed',
+      render: (_, r) => r.install
+        ? <ManagedInstallControl backend={r} onChanged={(bs) => setBackends(bs)} />
+        : <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>-</Typography.Text>,
+    },
+    {
       title: '路径 / 说明', key: 'where',
       render: (_, r) => <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)' }}>{r.path || r.reason || '-'}</Typography.Text>,
     },
@@ -783,7 +790,7 @@ function InferencePanel() {
       />
       <div className="tab-footer">
         <Button loading={probing} onClick={() => { setProbing(true); load(true); setProbing(false) }}>重新探测</Button>
-        <HintIcon text="外部 CLI 后端按 PATH 探测（结果缓存 10 分钟）；eino-adk 为平台自研默认（完整能力），外部后端能力降级（技能/MCP 注入为提示，不支持多 Agent 编排）" />
+        <HintIcon text="外部 CLI 后端探测序＝托管安装目录优先（REQ-670 一键安装）→ 系统 PATH 兜底（结果缓存 10 分钟）；eino-adk 为平台自研默认（完整能力），外部后端能力降级（技能/MCP 注入为提示，不支持多 Agent 编排）" />
       </div>
     </div>
   )
