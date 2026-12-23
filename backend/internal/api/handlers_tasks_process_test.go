@@ -210,6 +210,17 @@ func TestTaskProcessExport(t *testing.T) {
 	if nodes, _ := env["nodes"].([]any); len(nodes) != 4 {
 		t.Fatalf("信封应附节点表: %d", len(nodes))
 	}
+	// REQ-669 迭代：信封补齐过程视图的对等数据面——阶段表/编排器卡/事件计数
+	if stages, _ := env["stages"].([]any); len(stages) == 0 {
+		t.Fatalf("信封应附阶段表: %v", env["stages"])
+	}
+	orch, ok := env["orchestrator"].(map[string]any)
+	if !ok || orch["id"] != store.ProcessOrchestratorNode {
+		t.Fatalf("信封应附编排器卡: %v", env["orchestrator"])
+	}
+	if num(env, "event_count") != 5 || num(env, "key_event_count") < 1 {
+		t.Fatalf("信封应附事件计数: event_count=%v key_event_count=%v", env["event_count"], env["key_event_count"])
+	}
 	fid := procObj(t, env, "fidelity")
 	if num(fid, "event_count") != 5 || num(fid, "runs") != 2 || num(fid, "unfinished_runs") != 1 || fid["model_step"] != true || fid["message_delta"] != false {
 		t.Fatalf("保真度声明失真: %v", fid)

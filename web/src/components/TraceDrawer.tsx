@@ -5,8 +5,10 @@ import { api } from '../api/client'
 import { useUI } from '../store/ui'
 import type { RunEvaluationDTO, RunEventDTO } from '../api/types'
 import { describeEvent, levelGated, TRACE_GROUPS } from '../lib/eventRegistry'
+import { readReplayFile, type ReplayEnvelope } from '../lib/replayFile'
 import DelegatesPanel from './DelegatesPanel'
 import EventReplayDrawer from './EventReplayDrawer'
+import OfflineTaskProcessDrawer from './OfflineTaskProcessDrawer' // REQ-669 迭代：task_process 文件→离线过程视图
 import RunMetricsPanel from './RunMetricsPanel'
 import { DRAWER_SIZES, drawerSizeProps } from '../lib/layout'
 
@@ -83,6 +85,8 @@ export default function TraceDrawer({
   // REQ-657-2230：导入的是父任务过程导出文件（source.scope=task_process）时按「合并」口径回放——
   // 那是多次运行的事件流，助手文本在 message.segment 里（不带流式增量）
   const [offlineMerged, setOfflineMerged] = useState(false)
+  // REQ-669 迭代：task_process 全家文件→离线过程视图（节点图＋过程线＋指标同构活体过程视图）
+  const [processEnv, setProcessEnv] = useState<ReplayEnvelope | null>(null)
   // REQ-557/M364 过程账本：单 run 指标（参与度/介入/阶段——后端派生聚合，前端不复算）
   const [metricsOpen, setMetricsOpen] = useState(false)
   const [metrics, setMetrics] = useState<any>(null)
@@ -115,28 +119,20 @@ export default function TraceDrawer({
     window.open(`/api/conversations/${conversationId}/events/export?run_id=${encodeURIComponent(runId)}`, '_blank')
   }
 
-  // REQ-555：导入回放文件（beforeUpload 校验 envelope——format/format_version/events 齐备；
-  // 超前大版本拒绝并提示而非崩溃；纯本地喂 Drawer 零 API 请求）
+  // REQ-555：导入回放文件（beforeUpload——envelope 校验单源 lib/replayFile〔REQ-669-5da8 与工程任务板共用〕；
+  // 纯本地喂 Drawer 零 API 请求）。REQ-669 迭代：task_process 全家文件路由到离线过程视图
   const importReplay = async (file: File): Promise<boolean> => {
     try {
-      const text = await file.text()
-      const env = JSON.parse(text)
-      if (env?.format !== 'ontoagents-replay' || typeof env?.format_version !== 'number') {
-        throw new Error('不是 ontoagents 回放文件（缺 format 标识）')
+      const r = await readReplayFile(file)
+      if (r.merged) {
+        setProcessEnv(r)
+      } else {
+        setOfflineTitle(r.title)
+        setOfflineMerged(r.merged)
+        setOfflineEvents(r.events)
+        setReplayRun('__none__')
       }
-      if (env.format_version > 1) {
-        throw new Error(`回放文件版本超前（v${env.format_version} > 本端 v1）——请升级平台后导入`)
-      }
-      if (!Array.isArray(env.events) || env.events.length === 0) {
-        throw new Error('回放文件无事件（events 为空）')
-      }
-      const fid = env.fidelity ?? {}
-      const t = `离线回放 · ${env.source?.title ?? '（无标题）'} · ${env.events.length} 事件`
-      setOfflineTitle(t)
-      setOfflineMerged(env.source?.scope === 'task_process')
-      setOfflineEvents(env.events as RunEventDTO[])
-      setReplayRun('__none__')
-      showToast(`${t}${fid.message_delta === false ? '（未记录调试细节）' : ''}`)
+      showToast(`${r.title}${r.honestNote}`)
     } catch (e: any) {
       showToast(e?.message ?? '回放文件解析失败', 'err')
     }
@@ -344,6 +340,9 @@ export default function TraceDrawer({
           onClose={() => { setReplayRun(null); setOfflineEvents(null) }}
         />
       )}
+
+      {/* REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件仍走上方事件步进器 */}
+      {processEnv && <OfflineTaskProcessDrawer env={processEnv} open onClose={() => setProcessEnv(null)} />}
     </Drawer>
   )
 }

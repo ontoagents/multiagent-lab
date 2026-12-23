@@ -53,8 +53,8 @@ func (s *Server) taskProcessEvents(w http.ResponseWriter, r *http.Request) {
 
 // taskProcessExport GET /api/tasks/{id}/process/export——全家回放文件。导出闸：父任务到整体确认或全部节点
 // 终态后才可导出（进行中导出会得到永远不完整的文件），否则 409 人话。信封沿 ontoagents-replay v1：
-// source 带任务 id 与标题，另附节点表与保真度声明；events 每条带所属任务与节点。文件名
-// task-process-{任务 id}-{日期}.json。
+// source 带任务 id 与标题，另附阶段表/节点表/编排器卡/事件计数（REQ-669 迭代——导入侧离线重建过程视图
+// 的对等数据面）与保真度声明；events 每条带所属任务与节点。文件名 task-process-{任务 id}-{日期}.json。
 func (s *Server) taskProcessExport(w http.ResponseWriter, r *http.Request) {
 	proc, err := s.Store.TaskProcess(r.PathValue("id"))
 	if err != nil {
@@ -125,14 +125,18 @@ func (s *Server) taskProcessExport(w http.ResponseWriter, r *http.Request) {
 		"status": proc.Status, "run_count": len(runs),
 	}
 	envelope := map[string]any{
-		"format":         "ontoagents-replay",
-		"format_version": 1,
-		"generated_at":   time.Now().UTC().Format(time.RFC3339),
-		"generator":      "ontoagents",
-		"source":         source,
-		"fidelity":       fidelity,
-		"nodes":          proc.Nodes,
-		"events":         evs,
+		"format":          "ontoagents-replay",
+		"format_version":  1,
+		"generated_at":    time.Now().UTC().Format(time.RFC3339),
+		"generator":       "ontoagents",
+		"source":          source,
+		"fidelity":        fidelity,
+		"stages":          proc.Stages,       // 阶段名与门控（过程视图分列头）
+		"nodes":           proc.Nodes,        // 计划节点表（含 depends_on/负责人/起止）
+		"orchestrator":    proc.Orchestrator, // 编排器卡（父任务自身会话）
+		"event_count":     proc.EventCount,
+		"key_event_count": proc.KeyEventCount,
+		"events":          evs,
 	}
 	if proc.Metrics != nil {
 		envelope["metrics"] = proc.Metrics

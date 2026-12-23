@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Breadcrumb, Button, Drawer, Form, Input, Modal, Segmented, Select, Splitter, Switch, Tag, Tooltip, Typography } from 'antd'
+import { Badge, Breadcrumb, Button, Drawer, Form, Input, Modal, Segmented, Select, Splitter, Switch, Tag, Tooltip, Typography, Upload } from 'antd'
 import type { InputRef } from 'antd'
 import {
   ApartmentOutlined,
@@ -21,11 +21,15 @@ import {
   ReadOutlined,
   RedoOutlined,
   StopOutlined,
+  UploadOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
 import { api } from '../api/client'
 import { SectionHeader, StatusTag, TypeTag, type StatusTone } from '../components/templates'
-import type { Agent, Engineering, KnowledgeBase, Project, RuntimeProfile, Skill, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
+import type { Agent, Engineering, KnowledgeBase, Project, RunEventDTO, RuntimeProfile, Skill, Task, TaskDeliverable, TaskDetailResp, TaskStageGroup, TaskStatus, TaskTimelineItem } from '../api/types'
+import { readReplayFile, type ReplayEnvelope } from '../lib/replayFile' // REQ-669-5da8：回放文件校验单源（与轨迹抽屉共用）
+import EventReplayDrawer from '../components/EventReplayDrawer'
+import OfflineTaskProcessDrawer from '../components/OfflineTaskProcessDrawer' // REQ-669 迭代：task_process 文件→离线过程视图
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
@@ -671,6 +675,24 @@ function TaskBoard({
     inputRef.current?.focus() // 快捷建聚焦（quickFocusTick 变化经 key 重建触发）
   }, [])
 
+  // REQ-669-5da8：导入回放文件（任务板级入口——选中工程即可达，不依赖本地已有父任务；离线查看
+  // 其他环境/工程导出的任务执行过程。纯前端渲染零 API 请求不写本地库，校验单源 lib/replayFile）
+  // REQ-669 迭代：task_process（父任务全家）文件路由到离线过程视图（节点图＋过程线＋指标同构活体视图）；
+  // 单 run 文件保持事件步进器
+  const [replay, setReplay] = useState<{ title: string; events: RunEventDTO[]; merged: boolean } | null>(null)
+  const [processEnv, setProcessEnv] = useState<ReplayEnvelope | null>(null)
+  const importReplay = async (file: File): Promise<boolean> => {
+    try {
+      const r = await readReplayFile(file)
+      if (r.merged) setProcessEnv(r)
+      else setReplay({ title: r.title, events: r.events, merged: r.merged })
+      showToast(`${r.title}${r.honestNote}`)
+    } catch (e: any) {
+      showToast(e?.message ?? '回放文件解析失败', 'err')
+    }
+    return false // 阻断 antd Upload 自动上传
+  }
+
   const submit = async () => {
     const t = title.trim()
     if (!t) return
@@ -871,6 +893,13 @@ function TaskBoard({
           onChange={(e) => onKw(e.target.value)}
           data-testid="eng-board-search"
         />
+        <span style={{ flex: 1 }} />
+        {/* REQ-669-5da8：导入回放文件——离线查看其他环境/工程导出的任务执行过程（只读不写本地库） */}
+        <Tooltip title="导入回放文件：离线查看其他环境导出的任务执行过程（只读，不写入本地库）">
+          <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importReplay}>
+            <Button size="small" icon={<UploadOutlined />} data-testid="eng-board-import-replay">导入回放</Button>
+          </Upload>
+        </Tooltip>
       </div>
 
       {/* 看板四列 */}
@@ -905,6 +934,19 @@ function TaskBoard({
           )
         })}
       </div>
+
+      {/* REQ-669-5da8：导入回放的离线播放抽屉（纯本地渲染；标题用文件自带 source——
+          查看的是文件来源任务的过程，与当前工程无数据关联）。
+          REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件→事件步进器 */}
+      {processEnv && <OfflineTaskProcessDrawer env={processEnv} open onClose={() => setProcessEnv(null)} />}
+      <EventReplayDrawer
+        conversationId=""
+        title={replay?.title ?? ''}
+        open={!!replay}
+        onClose={() => setReplay(null)}
+        offlineEvents={replay?.events}
+        merged={replay?.merged}
+      />
     </div>
   )
 }

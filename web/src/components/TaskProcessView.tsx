@@ -4,6 +4,7 @@ import { DownloadOutlined, PlayCircleOutlined, ReloadOutlined } from '@ant-desig
 import { api } from '../api/client'
 import type { Agent, ProcessNode, Project, RunEventDTO, TaskProcess } from '../api/types'
 import { describeEvent } from '../lib/eventRegistry'
+import { PROCESS_KEY_TYPES } from '../lib/replayFile' // REQ-669 迭代：离线模式的关键类型集与后端同口径
 import { useUI } from '../store/ui'
 import EventReplayDrawer from './EventReplayDrawer'
 import RunMetricsPanel from './RunMetricsPanel'
@@ -15,7 +16,18 @@ import { NODE_STATE_LABEL } from './PlanNodes'
  * 合并事件（默认只取关键类型，可按节点过滤、勾全量、分页加载）、合并回放（喂给既有的离线回放抽屉）与
  * 回放文件导出（沿 ontoagents-replay 信封，可被「导入回放」打开）。跨会话的审批与恢复动作不提供。
  * 自 EngineeringPage 抽出成独立文件。
+ * REQ-669 迭代：新增离线模式（offline prop）——task_process 回放文件在导入侧重建同一视图
+ * （节点图＋过程线＋指标同构；无 API 请求，节点过滤与关键/全量切换在客户端过滤，「查看子任务」
+ * 与导出/刷新不可用——数据面来自文件）。
  */
+
+/** 离线回放数据面（lib/replayFile 解析 task_process 信封后构造） */
+export interface OfflineReplay {
+  proc: TaskProcess
+  events: RunEventDTO[]
+  generatedAt?: string
+  honestNote?: string
+}
 
 /** 编排器（父任务自身的会话）在过程视图里的节点标识（与后端 store.ProcessOrchestratorNode 一致） */
 const ORCHESTRATOR = '__parent'
@@ -50,22 +62,25 @@ interface DepLine {
 export default function TaskProcessView({
   taskId,
   title,
-  agents,
-  projects,
-  dataVersion,
+  agents = [],
+  projects = [],
+  dataVersion = 0,
   onOpenTask,
+  offline,
 }: {
-  taskId: string
+  taskId?: string
   title: string
-  agents: Agent[]
-  projects: Project[]
-  /** 页面数据版本——运行终态后随之刷新 */
-  dataVersion: number
-  /** 从节点卡进入子任务详情 */
-  onOpenTask: (taskId: string) => void
+  agents?: Agent[]
+  projects?: Project[]
+  /** 页面数据版本——运行终态后随之刷新（离线模式不适用） */
+  dataVersion?: number
+  /** 从节点卡进入子任务详情（离线模式没有本地任务，不可用） */
+  onOpenTask?: (taskId: string) => void
+  /** 离线回放数据面——给定即不从 API 取数，节点过滤与关键/全量在客户端过滤 */
+  offline?: OfflineReplay
 }) {
   const { showToast } = useUI()
-  const [proc, setProc] = useState<TaskProcess | null>(null)
+  const [proc, setProc] = useState<TaskProcess | null>(offline?.proc ?? null)
   const [procErr, setProcErr] = useState<string | null>(null)
   const [node, setNode] = useState('')
   const [all, setAll] = useState(false)
@@ -78,18 +93,24 @@ export default function TaskProcessView({
   const graphRef = useRef<HTMLDivElement>(null)
 
   const loadProc = useCallback(() => {
+    if (!taskId || offline) return
     api.taskProcess(taskId).then(setProc).catch((e) => setProcErr(e.message ?? '过程视图加载失败'))
-  }, [taskId])
+  }, [taskId, offline])
   useEffect(loadProc, [loadProc, dataVersion])
+  // 离线模式：连续导入多个文件时跟随 offline 数据面刷新（同一抽屉实例复用，不能只在首挂载取值）
+  useEffect(() => {
+    if (offline) setProc(offline.proc)
+  }, [offline?.proc])
   useEffect(() => {
     setNode('')
     setAll(false)
   }, [taskId])
 
-  // 合并事件：筛选变化回到第一页；「加载更多」按偏移续取
+  // 合并事件：筛选变化回到第一页；「加载更多」按偏移续取。离线模式不请求——客户端过滤文件自带全量
   const query = { node: node || undefined, all }
   const loadEvents = useCallback(
     (offset: number) => {
+      if (offline || !taskId) return
       setLoadingEvents(true)
       api.taskProcessEvents(taskId, { ...query, offset, limit: PAGE })
         .then((r) => {
@@ -100,11 +121,20 @@ export default function TaskProcessView({
         .finally(() => setLoadingEvents(false))
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [taskId, node, all],
+    [taskId, node, all, offline],
   )
   useEffect(() => {
+    if (offline) return
     loadEvents(0)
   }, [loadEvents, dataVersion])
+
+  // 离线模式：文件自带全家全量，按节点与关键/全量在客户端过滤（与后端 ProcessKeyTypes 同口径）
+  const KEY_TYPES = useMemo(() => new Set(PROCESS_KEY_TYPES), [])
+  const shownEvents = useMemo(() => {
+    if (!offline) return events
+    const byNode = node ? offline.events.filter((e) => e.node_id === node) : offline.events
+    return all ? byNode : byNode.filter((e) => KEY_TYPES.has(e.type))
+  }, [offline, node, all, events, KEY_TYPES])
 
   // 依赖连线：按卡片实际位置画贝塞尔曲线（上游卡片右缘→本卡片左缘）；尺寸变化时重算
   const measure = useCallback(() => {
@@ -159,7 +189,7 @@ export default function TaskProcessView({
   }, [proc])
 
   const doExport = () => {
-    if (!proc) return
+    if (!proc || !taskId) return
     if (!proc.exportable) {
       showToast(proc.export_blocked_reason ?? '任务尚未了结，暂不能导出', 'err')
       return
@@ -211,7 +241,7 @@ export default function TaskProcessView({
         )}
         {n.state === 'blocked' && n.blocked_reason && <div className="tp-card-note tp-warn">受阻：{n.blocked_reason}</div>}
         {n.state === 'pending' && n.waiting_reason && <div className="tp-card-note">{n.waiting_reason}</div>}
-        {n.task_id && !orchestrator && (
+        {n.task_id && !orchestrator && !offline && onOpenTask && (
           <a className="tp-card-link" onClick={(e) => { e.stopPropagation(); onOpenTask(n.task_id!) }}>
             查看子任务
           </a>
@@ -223,19 +253,24 @@ export default function TaskProcessView({
   return (
     <div className="tp" data-testid="task-process-view">
       <div className="tp-head">
-        <Typography.Text strong className="tp-title">过程</Typography.Text>
+        <Typography.Text strong className="tp-title">过程{offline ? '（离线回放）' : ''}</Typography.Text>
         {summary && (
           <Typography.Text type="secondary" className="tp-summary">{summary}</Typography.Text>
         )}
         <span className="tp-spacer" />
-        <Button size="small" icon={<PlayCircleOutlined />} disabled={events.length === 0} onClick={() => setReplayOpen(true)} data-testid="task-process-replay">
+        <Button size="small" icon={<PlayCircleOutlined />} disabled={shownEvents.length === 0} onClick={() => setReplayOpen(true)} data-testid="task-process-replay">
           合并回放
         </Button>
-        <Button size="small" icon={<DownloadOutlined />} onClick={doExport} data-testid="task-process-export">导出回放文件</Button>
-        <Button size="small" icon={<ReloadOutlined />} onClick={() => { loadProc(); loadEvents(0) }} data-testid="task-process-refresh" />
+        {!offline && <Button size="small" icon={<DownloadOutlined />} onClick={doExport} data-testid="task-process-export">导出回放文件</Button>}
+        {!offline && <Button size="small" icon={<ReloadOutlined />} onClick={() => { loadProc(); loadEvents(0) }} data-testid="task-process-refresh" />}
       </div>
+      {offline && (
+        <Typography.Text type="secondary" className="tp-note" data-testid="task-process-offline-note">
+          离线回放——数据来自回放文件{offline.generatedAt ? `（生成于 ${offline.generatedAt.slice(0, 19).replace('T', ' ')}）` : ''}{offline.honestNote}；跨会话审批与恢复动作不提供，「查看子任务」需在来源环境打开。
+        </Typography.Text>
+      )}
       {procErr && <Typography.Text type="danger" className="tp-note">{procErr}</Typography.Text>}
-      {proc && !proc.exportable && proc.export_blocked_reason && (
+      {proc && !offline && !proc.exportable && proc.export_blocked_reason && (
         <div className="tp-note" data-testid="task-process-export-hint">{proc.export_blocked_reason}</div>
       )}
 
@@ -286,15 +321,15 @@ export default function TaskProcessView({
         />
         <Checkbox checked={all} onChange={(e) => setAll(e.target.checked)} data-testid="task-process-all">全量事件</Checkbox>
         <Typography.Text type="secondary" className="tp-filter-label">
-          {loadingEvents ? '加载中…' : `共 ${total} 条`}
+          {loadingEvents ? '加载中…' : offline ? `共 ${shownEvents.length} 条（离线）` : `共 ${total} 条`}
           {!all ? '（默认只列关键事件——流式增量与调试细节需勾「全量」）' : ''}
         </Typography.Text>
       </div>
-      {events.length === 0 && !loadingEvents ? (
+      {shownEvents.length === 0 && !loadingEvents ? (
         <Typography.Text type="secondary" className="tp-note">暂无过程事件——启动后这里会按时间列出全家的运行。</Typography.Text>
       ) : (
         <ul className="tp-events" data-testid="task-process-events">
-          {events.map((e) => {
+          {shownEvents.map((e) => {
             let data: any = null
             try {
               data = JSON.parse(e.data ?? '')
@@ -311,7 +346,7 @@ export default function TaskProcessView({
           })}
         </ul>
       )}
-      {events.length < total && (
+      {!offline && events.length < total && (
         <Button size="small" className="tp-more" loading={loadingEvents} onClick={() => loadEvents(events.length)} data-testid="task-process-more">
           加载更多（已显示 {events.length}/{total}）
         </Button>
@@ -319,10 +354,10 @@ export default function TaskProcessView({
 
       <EventReplayDrawer
         conversationId=""
-        title={`过程回放 · ${title}`}
+        title={`过程回放 · ${title}${offline ? '（离线）' : ''}`}
         open={replayOpen}
         onClose={() => setReplayOpen(false)}
-        offlineEvents={events}
+        offlineEvents={shownEvents}
         merged
       />
     </div>
