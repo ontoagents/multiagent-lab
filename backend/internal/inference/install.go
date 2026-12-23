@@ -1,6 +1,7 @@
 // REQ-450：外部推理后端安装引导。
 //
-// 定位=引导安装而非代为安装：平台不下载不托管（安装器异构——npm/curl/pip 各异，
+// 定位=引导安装而非代为安装（演进注 REQ-670：单二进制形态已升级一键托管安装，见
+// managed_install.go——本档只承载 npm/pip 等复杂形态后端；安装器异构——npm/curl/pip 各异，
 // 长时下载不进创建主链；对照 REQ-146——oxigraph 一键安装仅单一 release 资产成立，
 // fuseki 同 REQ 仅手动指引）。dsh 系无公开安装命令，只给凭据/获取说明，不臆造命令。
 package inference

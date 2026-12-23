@@ -100,6 +100,11 @@ func (r *Registry) Install(name string) (*ManagedInstallInfo, error) {
 	if !ok {
 		return nil, fmt.Errorf("后端 %q 不支持托管安装（仅单二进制形态后端支持；其余按安装指引手动安装）", name)
 	}
+	// 镜像缝（REQ-670）：MANAGED_RELEASE_BASE_URL 指向自托管镜像基址（含 tag 段，SHA256SUMS
+	// 与资产同名同布局）——受限网络环境与冒烟夹具共用；未设即官方源。
+	if base := os.Getenv("MANAGED_RELEASE_BASE_URL"); base != "" {
+		spec.BaseURL = strings.TrimSuffix(base, "/")
+	}
 	if managedBinDir == "" {
 		return nil, fmt.Errorf("托管安装目录未启用")
 	}
@@ -218,18 +223,25 @@ func (r *Registry) installManagedBinary(ctx context.Context, name string, spec I
 		return err
 	}
 	// 校验和先行（小文件，60s 上限）：官方 SHA256SUMS 清单取本资产行
-	sums, err := httpGetBytes(ctx, spec.BaseURL+"/"+spec.ChecksumFile, 60*time.Second, 1<<20)
-	if err != nil {
+	var sums []byte
+	if err := httpRetry(ctx, 3, func() error {
+		var e error
+		sums, e = httpGetBytes(ctx, spec.BaseURL+"/"+spec.ChecksumFile, 60*time.Second, 1<<20)
+		return e
+	}); err != nil {
 		return fmt.Errorf("获取校验和清单: %w", err)
 	}
 	expect, err := checksumLine(sums, asset)
 	if err != nil {
 		return err
 	}
-	// 流式下载到临时件（边下边算 SHA256；进度节流回写运行态）
+	// 流式下载到临时件（边下边算 SHA256；进度节流回写运行态；有界重试抗瞬时网络故障）
 	tmpPath := filepath.Join(managedBinDir, "."+name+".downloading")
 	defer os.Remove(tmpPath) // 成功路径已改名此删空转；失败路径清场
-	if _, err := httpDownload(ctx, spec.BaseURL+"/"+asset, tmpPath, spec.MaxBytes, setProgress); err != nil {
+	if err := httpRetry(ctx, 3, func() error {
+		_, e := httpDownload(ctx, spec.BaseURL+"/"+asset, tmpPath, spec.MaxBytes, setProgress)
+		return e
+	}); err != nil {
 		return fmt.Errorf("下载 %s: %w", asset, err)
 	}
 	if err := verifyFileChecksum(tmpPath, expect); err != nil {
@@ -268,6 +280,36 @@ func warmBinary(path string, args []string) {
 	_ = cmd.Run()
 }
 
+// releaseHTTPClient release 资产专用客户端：握手/响应头限时（默认传输栈同款代理语义保留）；
+// 响应头 30s——透明中间盒拦截时通常秒级给出畸形应答，快失败交给上层重试。
+var releaseHTTPClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	},
+}
+
+// httpRetry 有界重试（幂等 GET；REQ-433 DoWithRetry 先例）——本机网络对 release CDN 存在
+// 间歇性拦截/抖动（req670 真机实证：首轮成功、次轮 "server gave HTTP response to HTTPS client"），
+// 3 次＋短退避把瞬时故障与确定失败（校验不匹配等）区分开。
+func httpRetry(ctx context.Context, attempts int, fn func() error) error {
+	var last error
+	for i := 0; i < attempts; i++ {
+		if err := fn(); err == nil {
+			return nil
+		} else {
+			last = err
+		}
+		select {
+		case <-ctx.Done():
+			return last
+		case <-time.After(time.Duration(2*(i+1)) * time.Second):
+		}
+	}
+	return last
+}
+
 // httpGetBytes 小文件 GET（校验和清单用）：限时＋限尺，超限即断。
 func httpGetBytes(ctx context.Context, url string, timeout time.Duration, maxBytes int64) ([]byte, error) {
 	gctx, cancel := context.WithTimeout(ctx, timeout)
@@ -276,7 +318,7 @@ func httpGetBytes(ctx context.Context, url string, timeout time.Duration, maxByt
 	if err != nil {
 		return nil, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := releaseHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +349,7 @@ func httpDownload(ctx context.Context, url, dst string, maxBytes int64, progress
 	if err != nil {
 		return 0, err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := releaseHTTPClient.Do(req)
 	if err != nil {
 		return 0, err
 	}
