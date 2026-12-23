@@ -990,6 +990,8 @@ export interface ProcessNode {
   waiting_reason?: string
   assignee_type?: string
   assignee_id?: string
+  /** 负责人现名（REQ-671 二迭代——过程视图/导出文件人可读；实体已删省略，前端回落 id） */
+  assignee_name?: string
   task_id?: string
   /** 首次进入进行中（没有则取最早的状态记录） */
   started_at?: string
@@ -1055,6 +1057,29 @@ export interface ProcessEventPage {
   total: number
   offset: number
   limit: number
+}
+
+/** 回放文件 task_meta 里的负责人注册表行（来源环境的 id→名记忆快照，REQ-671-220a） */
+export interface ReplayAssigneeRef {
+  assignee_type: 'agent' | 'project'
+  assignee_id: string
+  /** 来源环境实体名；实体已删除时回落为 id */
+  name: string
+  /** true=父任务自身的负责人（其余为计划节点负责人） */
+  parent?: boolean
+}
+
+/** 回放文件 task_meta 段（REQ-671-220a 导出侧）——「存为本地任务」的预填面；旧版文件没有此段 */
+export interface ReplayTaskMeta {
+  title?: string
+  description?: string
+  acceptance?: string[]
+  work_dir?: string
+  skill_id?: string
+  /** 技能名（来源环境）——同名重映射键 */
+  skill_name?: string
+  parent_assignee?: { assignee_type: 'agent' | 'project'; assignee_id: string }
+  assignees?: ReplayAssigneeRef[]
 }
 
 /** 沉淀出的工作流技能草稿（POST /api/tasks/{id}/distill，T8——入库走 POST /api/skills 由用户确认） */

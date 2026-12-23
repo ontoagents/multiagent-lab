@@ -937,8 +937,20 @@ function TaskBoard({
 
       {/* REQ-669-5da8：导入回放的离线播放抽屉（纯本地渲染；标题用文件自带 source——
           查看的是文件来源任务的过程，与当前工程无数据关联）。
-          REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件→事件步进器 */}
-      {processEnv && <OfflineTaskProcessDrawer env={processEnv} open onClose={() => setProcessEnv(null)} />}
+          REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件→事件步进器。
+          REQ-671-220a：「存为本地任务」实例化入口（预选当前工程；建成深链任务详情） */}
+      {processEnv && (
+        <OfflineTaskProcessDrawer
+          env={processEnv}
+          open
+          onClose={() => setProcessEnv(null)}
+          defaultEngineeringId={eng.id}
+          onCreated={(taskId) => {
+            onChanged() // 新任务先入列表，深链才有落点（activeTask 派生自 tasks）
+            onOpenTask(taskId)
+          }}
+        />
+      )}
       <EventReplayDrawer
         conversationId=""
         title={replay?.title ?? ''}
@@ -1096,8 +1108,9 @@ function TaskDetail({
   }
   const t = detail
   const open = ['todo', 'in_progress', 'waiting'].includes(t.status)
-  // REQ-657-2230：顶层任务且有拆分计划或已有子任务——开放「过程」视图
-  const processable = !t.parent_id && (!!t.plan?.split || stageGroups.length > 0)
+  // REQ-657-2230：顶层任务开放「过程」视图；REQ-671 二迭代（2026-12-23）放开到全部顶层任务——
+  // 无拆分计划的简单任务也有过程线（编排器会话的事件）与导出入口（已了结即可导出），不再只有时间线
+  const processable = !t.parent_id
   // REQ-662-4e07 醒目切换：过程选项带「等你／受阻」节点角标——有要处理的事一眼可见
   const waitCount = stageGroups.flatMap((g) => g.nodes ?? []).filter((n) => n.state === 'waiting' || n.state === 'blocked').length
   // REQ-662-4e07：时间线条目渲染（轮次块子条目与独立节点共用）

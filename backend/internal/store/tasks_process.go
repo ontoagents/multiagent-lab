@@ -28,11 +28,11 @@ var ProcessKeyTypes = []string{
 	"artifact.saved",
 }
 
-// 合并事件体量护栏（场景方案 §5.4：默认只取关键类型、分页有上限）。
+// 合并事件体量护栏（场景方案 §5.4：默认只取关键类型、分页有上限）。导出无上限——REQ-671 迭代
+// （2026-12-23）：原 20000 条 413 拒绝反转取消，复杂任务必须可整任务导出（单机自部署，文件多大由用户自决）。
 const (
-	ProcessEventDefaultLimit = 200   // 合并事件分页默认条数
-	ProcessEventMaxLimit     = 1000  // 单页上限
-	ProcessExportCap         = 20000 // 导出文件的事件数上限——超出如实拒绝，不静默截断
+	ProcessEventDefaultLimit = 200  // 合并事件分页默认条数
+	ProcessEventMaxLimit     = 1000 // 单页上限
 )
 
 // ProcessOrchestratorNode 编排器（父任务自身的会话）在合并事件里的节点标识——父任务的运行不对应计划节点。
@@ -67,6 +67,7 @@ type ProcessNode struct {
 	WaitingReason string   `json:"waiting_reason,omitempty"`
 	AssigneeType  string   `json:"assignee_type,omitempty"`
 	AssigneeID    string   `json:"assignee_id,omitempty"`
+	AssigneeName  string   `json:"assignee_name,omitempty"` // 负责人现名（REQ-671 迭代——导出文件人可读；实体已删为空，前端回落 id）
 	TaskID        string   `json:"task_id,omitempty"`
 	StartedAt     string   `json:"started_at,omitempty"` // 首次进入进行中（没有则取最早的状态记录）
 	EndedAt       string   `json:"ended_at,omitempty"`   // 进入终态（完成／取消）的时间；未了结为空
@@ -191,6 +192,27 @@ func (f *processFamily) nodeOfTask(taskID string) *PlanNodeView {
 		}
 	}
 	return nil
+}
+
+// assigneeName 负责人现名（REQ-671 迭代：过程视图/导出文件人可读）——实体已删返回空，前端回落 id。
+func (s *Store) assigneeName(typ, id string) string {
+	if id == "" {
+		return ""
+	}
+	if typ == "" {
+		typ = AssigneeAgent
+	}
+	switch typ {
+	case AssigneeProject:
+		if p, err := s.GetProject(id); err == nil {
+			return p.Name
+		}
+	default:
+		if a, err := s.GetAgent(id); err == nil {
+			return a.Name
+		}
+	}
+	return ""
 }
 
 // assigneeOf 节点负责人：已落实取任务行；未落实按计划节点的指派（没写＝继承父任务的负责人）。
@@ -465,6 +487,7 @@ func (s *Store) TaskProcess(parentID string) (*TaskProcess, error) {
 		n := ProcessNode{ID: v.ID, StageNo: v.StageNo, Index: v.Index, Title: v.Title, State: v.State,
 			DependsOn: v.DependsOn, BlockedReason: v.Blocked, WaitingReason: v.Waiting}
 		n.AssigneeType, n.AssigneeID = fam.assigneeOf(v)
+		n.AssigneeName = s.assigneeName(n.AssigneeType, n.AssigneeID)
 		if v.Task != nil {
 			n.TaskID = v.Task.ID
 			n.StartedAt, n.EndedAt, n.ActiveMS = timingFromLogs(logs[v.Task.ID], nowTS)
@@ -475,6 +498,7 @@ func (s *Store) TaskProcess(parentID string) (*TaskProcess, error) {
 	if parent.ConversationID != "" {
 		o := &ProcessNode{ID: ProcessOrchestratorNode, Title: ProcessOrchestratorTitle, State: parent.Status}
 		o.AssigneeType, o.AssigneeID, o.TaskID = parent.AssigneeType, parent.AssigneeID, parent.ID
+		o.AssigneeName = s.assigneeName(o.AssigneeType, o.AssigneeID)
 		o.StartedAt, o.EndedAt, o.ActiveMS = timingFromLogs(logs[parent.ID], nowTS)
 		fillConv(o, parent)
 		p.Orchestrator = o
@@ -587,7 +611,8 @@ func (s *Store) ListProcessEvents(parentID string, q ProcessEventQuery) (*Proces
 	return page, nil
 }
 
-// ListProcessEventsAll 导出用：全家全部落库事件（不限类型，时间正序）。超过上限返回 ErrProcessExportTooLarge。
+// ListProcessEventsAll 导出用：全家全部落库事件（不限类型、不限条数——REQ-671 迭代取消 20000 上限，
+// 整任务一起导；时间正序）。
 func (s *Store) ListProcessEventsAll(parentID string) ([]*ProcessEvent, error) {
 	fam, err := s.loadProcessFamily(parentID)
 	if err != nil {
@@ -601,8 +626,7 @@ func (s *Store) ListProcessEventsAll(parentID string) ([]*ProcessEvent, error) {
 		args = append(args, c)
 	}
 	rows, err := s.DB.Query(`SELECT id,conversation_id,run_id,type,data,created_at,COALESCE(schema_version,1)
- FROM run_event WHERE conversation_id IN (`+placeholders(len(fam.convs))+`) ORDER BY created_at, id LIMIT ?`,
-		append(args, ProcessExportCap+1)...)
+ FROM run_event WHERE conversation_id IN (`+placeholders(len(fam.convs))+`) ORDER BY created_at, id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -610,14 +634,8 @@ func (s *Store) ListProcessEventsAll(parentID string) ([]*ProcessEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(evs) > ProcessExportCap {
-		return nil, ErrProcessExportTooLarge
-	}
 	return annotateProcessEvents(fam, evs), nil
 }
-
-// ErrProcessExportTooLarge 合并事件超过导出上限。
-var ErrProcessExportTooLarge = &HTTPError{Status: 413, Msg: "合并事件超过导出上限（20000 条），文件会过大——请在各子任务的会话里分别导出单次运行"}
 
 // annotateProcessEvents 给事件标上所属任务与节点（编排器的运行标 ProcessOrchestratorNode）。
 func annotateProcessEvents(fam *processFamily, evs []*RunEvent) []*ProcessEvent {

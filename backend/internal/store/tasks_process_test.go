@@ -423,13 +423,14 @@ func TestListProcessEventsAll_Export(t *testing.T) {
 	if err != nil || len(evs) != 16 {
 		t.Fatalf("全量导出失真: %d %v", len(evs), err)
 	}
-	// 体量上限：超出如实报错，不静默截断
+	// REQ-671 迭代：导出无上限——超过原 20000 上限也不再拒绝，整任务一起导出不静默截断
 	tx, err := f.st.DB.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t0 := time.Date(2026, 12, 12, 11, 0, 0, 0, time.UTC)
-	for i := 0; i < ProcessExportCap+1; i++ {
+	const extra = 20001
+	for i := 0; i < extra; i++ {
 		if _, err := tx.Exec(`INSERT INTO run_event (id,conversation_id,run_id,type,data,created_at,schema_version) VALUES (?,?,?,?,?,?,?)`,
 			NewID(), f.conv["p"], "px", "message.delta", "{}", t0.Add(time.Duration(i)*time.Millisecond).Format(dbTimeLayout), 2); err != nil {
 			t.Fatal(err)
@@ -438,8 +439,12 @@ func TestListProcessEventsAll_Export(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.ListProcessEventsAll(f.parent.ID); err != ErrProcessExportTooLarge {
-		t.Fatalf("超上限应报错: %v", err)
+	evs2, err := f.st.ListProcessEventsAll(f.parent.ID)
+	if err != nil {
+		t.Fatalf("超原上限不应报错: %v", err)
+	}
+	if len(evs2) != 16+extra {
+		t.Fatalf("全量导出应含全部事件: %d", len(evs2))
 	}
 	// 空任务（没有任何绑定会话）导出为空集而不是报错
 	eng, err := f.st.GetEngineering(f.parent.EngineeringID)

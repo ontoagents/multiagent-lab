@@ -341,7 +341,8 @@ export default function TraceDrawer({
         />
       )}
 
-      {/* REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件仍走上方事件步进器 */}
+      {/* REQ-669 迭代：task_process 全家文件→离线过程视图（同构活体过程视图）；单 run 文件仍走上方事件步进器。
+          REQ-671-220a：实例化入口在此无工程预选（弹窗内自选目标工程） */}
       {processEnv && <OfflineTaskProcessDrawer env={processEnv} open onClose={() => setProcessEnv(null)} />}
     </Drawer>
   )

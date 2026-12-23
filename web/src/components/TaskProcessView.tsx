@@ -179,7 +179,11 @@ export default function TaskProcessView({
 
   const agentName = (id?: string) => agents.find((a) => a.id === id)?.name ?? id ?? ''
   const projectName = (id?: string) => projects.find((p) => p.id === id)?.name ?? id ?? ''
-  const assigneeLabel = (n: ProcessNode) => (n.assignee_type === 'project' ? `团队《${projectName(n.assignee_id)}》` : agentName(n.assignee_id))
+  // REQ-671 二迭代：节点卡负责人优先显示接口/导出文件自带的现名（离线视图无智能体清单，靠 assignee_name 才可读）
+  const assigneeLabel = (n: ProcessNode) => {
+    const name = n.assignee_name ?? (n.assignee_type === 'project' ? projectName(n.assignee_id) : agentName(n.assignee_id))
+    return n.assignee_type === 'project' ? `团队《${name}》` : name
+  }
   const byStage = useMemo(() => {
     const m = new Map<number, ProcessNode[]>()
     for (const n of proc?.nodes ?? []) {

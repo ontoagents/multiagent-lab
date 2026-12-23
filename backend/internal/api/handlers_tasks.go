@@ -4,7 +4,10 @@ package api
 // REQ-637-6740/M445-6740：建即跑、详情附绑定会话与上下文回执；运行联动端点见 handlers_tasks_run.go。
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/ontoagents/ontoagents/backend/internal/fsutil"
 	"github.com/ontoagents/ontoagents/backend/internal/store"
@@ -15,6 +18,8 @@ func (s *Server) registerTaskRoutes() {
 	m := s.Mux
 	m.HandleFunc("GET /api/tasks", s.listTasks)
 	m.HandleFunc("POST /api/tasks", s.createTask)
+	// REQ-671-220a：从回放文件实例化本地任务（存为本地任务·待启动；字面段优先于 {id} 通配）
+	m.HandleFunc("POST /api/tasks/from-replay", s.createTaskFromReplay)
 	m.HandleFunc("GET /api/tasks/{id}", s.getTask)
 	m.HandleFunc("PUT /api/tasks/{id}", s.updateTask)
 	m.HandleFunc("DELETE /api/tasks/{id}", s.deleteTask)
@@ -119,6 +124,95 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.launchTask(w, created, taskLaunch{event: store.EvStart})
+}
+
+// taskFromReplayReq REQ-671-220a「存为本地任务（待运行）」载荷：任务面由导入侧映射 UI 提供（负责人
+// 已映射为本地实体 id、技能同名重映射后传本地 id）；plan 为回放文件 plan_propose 事件的 arguments
+// 原文（字段名与 StagePlan 对齐）。薄端点＝打包建父任务（CreateTask，todo 态待启动）＋落计划——
+// 不启动运行、不灌历史事件（原执行过程仍以文件为事实源，离线查看）。
+type taskFromReplayReq struct {
+	EngineeringID string          `json:"engineering_id"`
+	Title         string          `json:"title"`
+	Description   string          `json:"description"`
+	Acceptance    []string        `json:"acceptance"`
+	AssigneeType  string          `json:"assignee_type"`
+	AssigneeID    string          `json:"assignee_id"`
+	WorkDir       string          `json:"work_dir"`
+	SkillID       string          `json:"skill_id"`
+	Plan          json.RawMessage `json:"plan,omitempty"`
+}
+
+// createTaskFromReplay POST /api/tasks/from-replay——从回放文件实例化本地任务（REQ-671-220a）。
+// 计划经 ValidatePlan 机制校验＋NormalizePlan 补缺省标识，并清掉来源环境的落实回写（task_id/
+// launched/skipped 是原环境的生命线状态，不随剧本迁移——新建的是 todo 副本，done 为状态机吸收态）；
+// 计划节点负责人逐个复核为本地实体（人话退回），计划为空＝不拆分单层任务照常可建。
+func (s *Server) createTaskFromReplay(w http.ResponseWriter, r *http.Request) {
+	var req taskFromReplayReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, err)
+		return
+	}
+	workDir, err := normalizeTaskWorkDir(req.WorkDir)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := s.checkTaskSkill(req.SkillID); err != nil {
+		writeErr(w, err)
+		return
+	}
+	t := &store.Task{
+		EngineeringID: req.EngineeringID, Title: req.Title, Description: req.Description,
+		Acceptance: req.Acceptance, AssigneeType: req.AssigneeType, AssigneeID: req.AssigneeID,
+		WorkDir: workDir, SkillID: req.SkillID,
+	}
+	if raw := strings.TrimSpace(string(req.Plan)); raw != "" && raw != "null" {
+		var p store.StagePlan
+		if err := json.Unmarshal(req.Plan, &p); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "plan 不是合法的计划 JSON（须为 plan_propose 的 arguments 结构）: " + err.Error()})
+			return
+		}
+		for i := range p.Stages {
+			for j := range p.Stages[i].Subtasks {
+				p.Stages[i].Subtasks[j].TaskID = ""
+				p.Stages[i].Subtasks[j].Launched = false
+				p.Stages[i].Subtasks[j].Skipped = false
+			}
+		}
+		if err := store.ValidatePlan(&p); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		for i, stg := range p.Stages {
+			for j, sub := range stg.Subtasks {
+				if strings.TrimSpace(sub.AssigneeID) == "" {
+					continue
+				}
+				typ := sub.AssigneeType
+				if typ == "" {
+					typ = store.AssigneeAgent
+				}
+				if err := s.Store.CheckTaskAssignee(typ, sub.AssigneeID); err != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]string{
+						"error": fmt.Sprintf("阶段 %d 子任务 %d 的负责人在本地不存在（%s：%s）——请先在映射里为它选择本地负责人", i+1, j+1, typ, sub.AssigneeID)})
+					return
+				}
+			}
+		}
+		store.NormalizePlan(&p)
+		b, err := json.Marshal(p)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		t.Plan = b
+	}
+	created, err := s.Store.CreateTask(t)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
 }
 
 // taskDetail 任务详情＝任务字段（平铺）＋绑定会话＋上下文回执数据（124 号 §4.3）。

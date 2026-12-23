@@ -189,6 +189,11 @@ export const listTasks = (q: { engineering_id?: string; status?: string; q?: str
 export const createTask = (body: Record<string, unknown>) =>
   req<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
 
+// REQ-671-220a：从回放文件实例化本地任务（存为本地任务·待启动）——plan 为 plan_propose 事件
+// arguments 原文（负责人已由映射 UI 改写为本地 id）；服务端校验计划并清落实回写。
+export const createTaskFromReplay = (body: Record<string, unknown>) =>
+  req<Task>('/api/tasks/from-replay', { method: 'POST', body: JSON.stringify(body) })
+
 export const getTask = (id: string) => req<TaskDetailResp>(`/api/tasks/${encodeURIComponent(id)}`)
 export const updateTask = (id: string, body: Record<string, unknown>) =>
   req<Task>(`/api/tasks/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })
@@ -1127,6 +1132,7 @@ export const api = {
   // REQ-637-6740/M445-6740 任务 API（对象内简写引用模块级绑定；SSE 三件见文件尾独立导出）
   listTasks,
   createTask,
+  createTaskFromReplay,
   getTask,
   updateTask,
   deleteTask,
