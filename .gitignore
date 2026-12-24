@@ -1,34 +1,51 @@
-backend/data/
+# =============================================================================
+# 不入库产物分组清单。新增条目放进对应分组，并补一行来源注释（REQ 号/事故来源）。
+# 本地产物落位约定（新产物照此选位，避免各层级散落）：
+#   ① 持久运行数据 → 各服务目录 data/ 及 tools/bin（业务库与已装引擎二进制，
+#      误清即数据丢失/需重装——不并入临时目录；进程以各自 cwd 落盘，跨服务
+#      收敛属部署行为变更，不随本文件调整）
+#   ② 易变运行残留 → run/（引擎以仓库根为 cwd 启动的落盘，可随时清空重建）
+#   ③ 开发/验证产物 → smoke/、out/（截图冒烟、工作流评审副本，可随时清空）
+#   ④ 构建产物 → 工具链固定位置（node_modules/dist/target/staging），不可迁移
+#   ⑤ 工具本地产物 → 工具自管理目录（.zcode/ 等）；个人专属目录若需整体
+#      不入库，用「目录自带 .gitignore 内含 *」自封闭，不逐条堆入本文件
+# =============================================================================
+
+# ---- ① 前端与依赖构建（工具链固定位置） ----
 web/node_modules/
-web/dist/
 website/node_modules/
+web/dist/
 website/dist/
-*.log
-web/tsconfig.tsbuildinfo
 *.tsbuildinfo
+web/public/vendor/
+
+# ---- ② 服务运行数据与引擎文件（持久，随服务 cwd 落盘，不入库） ----
 /data/
-__pycache__/
-tools/bin/
-web/tools/
+backend/data/
+ontology-service/data/
 runtime-manager/data/
 runtime-manager/run/
 runtime-manager/internal/data/
-web/public/vendor/
-backend/internal/companion/data/
-smoke
-exe/
-.workbuddy
-# ZCode 工具本地产物（会话计划/工具 ignore 镜像——自动生成不入库，沿 .workbuddy 先例）
-.zcode/
-.zcodeignore
-# 动态工作流运行产物目录（评审报告等——落档后单源入 platform-knowledge，运行副本不入库）
-out/
+runtime-manager/internal/engine/fuseki/run/
 # REQ-223 agenteval 评测产物（agent 写入的样例文件，不入库）
 backend/internal/agenteval/data/
 backend/internal/inference/data/
 # KB-4②③/M287 轮实测发现：以 store 包为 cwd 跑后端时 DB_PATH 默认 ./data/platform.db 落此处（运行时数据不入库，沿 agenteval/inference data/ 先例）
 backend/internal/store/data/
+# companion 冒烟固定目录（有意非 TempDir——oxigraph 进程跨测试 run 残留时 TempDir 已清理会致 IO 错，见 internal/companion/smoke_test.go）
+backend/internal/companion/data/
+# 引擎可执行文件候选安装位（oxigraph/companion candidatePaths 探测序 data/bin → tools/bin）
+tools/bin/
 
+# ---- ③ 易变运行残留与开发/验证产物（可随时清空重建） ----
+# 仓库根 run/（fuseki 以仓库根为 cwd 启动落下的运行时数据——REQ-621 冒烟期产物；引擎标准位上行已有忽略，根目录漏）
+run/
+# 截图与冒烟产物（AGENTS 约束5：截图留本地 smoke/ 不强制入库；无锚点匹配，覆盖 backend/smoke 等层级漂移）
+smoke
+*.log
+__pycache__/
+
+# ---- ④ 桌面端与安装包构建产物 ----
 # REQ-321 Windows 桌面安装包构建产物（staging/安装包/本地编译的壳二进制不入库）
 deploy/windows/build/
 deploy/windows/dist/
@@ -36,6 +53,7 @@ deploy/windows/launcher/OntoAgents.exe
 deploy/windows/launcher/MultiAgentLab.exe
 deploy/macos/build/
 deploy/macos/dist/
+deploy/macos/.build-number
 apps/desktop/node_modules/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/bin/
@@ -47,10 +65,9 @@ apps/desktop/src-tauri/platform-knowledge/
 apps/desktop/src-tauri/research/
 apps/desktop/src-tauri/tools/
 apps/desktop/src-tauri/.cargo/
-deploy/macos/.build-number
-ontology-service/data/
-runtime-manager/internal/engine/fuseki/run/
-# 仓库根 run/（fuseki 以仓库根为 cwd 启动落下的运行时数据——REQ-621 冒烟期产物；引擎标准位上行已有忽略，根目录漏）
-run/
-# 个人公众号文章草稿与出图管线（本地写作材料，不入库）
-articles/
+
+# ---- ⑤ 工具本地产物 ----
+# ZCode 工具本地产物（会话计划/工具 ignore 镜像——自动生成不入库，沿 .workbuddy 先例）
+.zcode/
+.zcodeignore
+.workbuddy
