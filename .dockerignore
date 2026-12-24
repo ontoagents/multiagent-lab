@@ -14,5 +14,6 @@ exe
 *.log
 docs
 platform-knowledge
-seeds
+# seeds 不排除：web 以 ?raw 编译期内联 seeds/learning、seeds/workspace-templates 等内容资产
+# （REQ-505/109/590），backend/Dockerfile 构建前端时需随上下文拷入 /seeds/（2026-12-24）
 research

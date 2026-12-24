@@ -15,6 +15,8 @@ COPY pkg/ ./pkg/
 COPY backend/ ./backend/
 COPY ontology-service/ ./ontology-service/
 COPY runtime-manager/ ./runtime-manager/
+# go.work 注册了桌面启动器模块（deploy/*）——workspace 解析需其 go.mod 在 /src/deploy/ 就位
+COPY deploy/ ./deploy/
 RUN cd runtime-manager && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/runtime-manager ./cmd/runtimed
 
 # stage2: 运行时（debian-slim：oxigraph 0.5+ 官方二进制为 glibc 链接，无 musl 资产）
