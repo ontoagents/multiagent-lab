@@ -179,18 +179,22 @@ func (s *Server) validateProjectDir(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "dir 必填"})
 		return
 	}
+	writeJSON(w, http.StatusOK, validateLocalDir(dir, req.Dir))
+}
+
+// validateLocalDir 本地目录分字段校验单源（REQ-672：项目绑定目录与智能体工作目录两入口共用）。
+// dir 须已过 NormalizeDir 非空检查；raw 用于错误文案回显。分字段语义见 validateDirResp。
+func validateLocalDir(dir, raw string) validateDirResp {
 	resp := validateDirResp{}
 	if !fsutil.IsAbsDir(dir) {
-		resp.Error = "dir 必须是绝对路径（以 / 开头，Windows 用 C:\\ 开头，或以 ~ 开头）；收到: " + req.Dir
-		writeJSON(w, http.StatusOK, resp)
-		return
+		resp.Error = "dir 必须是绝对路径（以 / 开头，Windows 用 C:\\ 开头，或以 ~ 开头）；收到: " + raw
+		return resp
 	}
 	resp.FormatOK = true
 	resp.Reachable = (fsutil.PathForm(dir) == "windows") == (runtime.GOOS == "windows")
 	if !resp.Reachable {
 		// 远程目录（如 Linux 后端 + Windows 本机目录）：格式合法即通过，存在性未知
-		writeJSON(w, http.StatusOK, resp)
-		return
+		return resp
 	}
 	exists, isDir := false, false
 	resp.Exists, resp.IsDir = &exists, &isDir
@@ -199,24 +203,20 @@ func (s *Server) validateProjectDir(w http.ResponseWriter, r *http.Request) {
 		if !os.IsNotExist(err) {
 			resp.Error = err.Error()
 		}
-		writeJSON(w, http.StatusOK, resp)
-		return
+		return resp
 	}
 	exists = true
 	isDir = fi.IsDir()
 	if !isDir {
-		writeJSON(w, http.StatusOK, resp)
-		return
+		return resp
 	}
 	if _, err := exec.LookPath("git"); err != nil {
 		resp.Error = "git 命令不可用"
-		writeJSON(w, http.StatusOK, resp)
-		return
+		return resp
 	}
 	// .git 存在（worktree 下为文件）视为 git 仓库
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		writeJSON(w, http.StatusOK, resp)
-		return
+		return resp
 	}
 	resp.IsGit = true
 	if out, err := gitOutput(dir, "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
@@ -234,7 +234,7 @@ func (s *Server) validateProjectDir(w http.ResponseWriter, r *http.Request) {
 	} else if resp.Error == "" {
 		resp.Error = err.Error()
 	}
-	writeJSON(w, http.StatusOK, resp)
+	return resp
 }
 
 // ---- REQ-133 同机部署系统目录选择 ----

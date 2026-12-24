@@ -25,7 +25,8 @@ import AIOptimizeButton from './AIOptimizeButton'
 import AgentCompanionManage from './AgentCompanionManage'
 import AssistantProposalBanner from './AssistantProposalBanner'
 import type { SandboxStatus } from '../api/client'
-import type { Agent, AgentConfigVersion, Connector, InferenceBackendStatus, McpServeInfo, ModelConnection, OntoChatSession, Ontology, Skill, ToolInfo } from '../api/types'
+import type { Agent, AgentConfigVersion, Connector, DirValidation, InferenceBackendStatus, McpServeInfo, ModelConnection, OntoChatSession, Ontology, Skill, ToolInfo } from '../api/types'
+import DirCheckResult from './DirCheckResult' // REQ-672：工作目录分字段检查结果（与项目侧共用组件）
 import { companionApi } from '../api/companion'
 import { useUI } from '../store/ui'
 import { deepLinkOnto } from '../pages/ontology/shared/ontoRoute'
@@ -1886,6 +1887,8 @@ function McpServeTab({ agent }: { agent: Agent }) {
 // 智能体文件视图（REQ-218④/M49）：以 agent.work_dir 为安全根浏览——面包屑 + 单层列表 +
 // 1MB 文本预览（沿项目 FilesView 交互模型）；「设为工作目录」把当前浏览目录持久化为
 // agent.work_dir（全量载荷防清零），装配期 resolveWorkRoot 随新值生效 = 新 Run 文件工具安全根切换。
+// REQ-672：配置前「检查」按钮（validateLocalDir 分字段直连，与项目侧共用 DirCheckResult）＋
+// 已配置态「修改工作目录」（任意绝对路径——原先空态输入框只在未配置时出现，配置后仅能换子目录）。
 // 诚实边界：沙箱容器执行世界与 work_dir 零 volume 绑定（REQ-202 口径，文件原语平台进程内执行）。
 // ---------------------------------------------------------------------------
 
@@ -1899,6 +1902,11 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
   const [previewErr, setPreviewErr] = useState<string | null>(null)
   const [manualDir, setManualDir] = useState('') // 空态手工输入
   const [setting, setSetting] = useState(false)
+  // REQ-672：工作目录状态检查（配置前/后均可）与已配置后的修改——分字段直连沿项目 validate-dir 先例
+  const [editOpen, setEditOpen] = useState(false) // 已配置态：修改工作目录输入区
+  const [editDir, setEditDir] = useState('')
+  const [dirCheck, setDirCheck] = useState<DirValidation | null>(null)
+  const [checking, setChecking] = useState(false)
 
   const load = useCallback((p = path) => {
     setLoading(true)
@@ -1927,11 +1935,31 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
     try {
       await api.updateAgent(agent.id, { ...agentFullPayload(agent, { ...agent }), work_dir: dir })
       showToast(`工作目录已设为：${dir || agent.work_dir}（新 Run 的文件工具安全根即此目录）`)
+      setPath('')
+      load('') // 立即按新根刷新列表（effect 依赖 [agent.id, path]，值不变时不自动触发）
       onChanged?.()
     } catch (e: any) {
       showToast(e.message, 'err')
     } finally {
       setSetting(false)
+    }
+  }
+
+  // REQ-672：检查目录状态（形态/可达/存在/目录/Git——后端分字段直连，前端不自行推断）
+  const checkDir = async (dir: string) => {
+    const d = dir.trim()
+    if (!d) {
+      showToast('请先填写目录路径', 'err')
+      return
+    }
+    setChecking(true)
+    try {
+      setDirCheck(await api.validateAgentDir(d))
+    } catch (e: any) {
+      setDirCheck(null)
+      showToast(e.message, 'err')
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -1957,7 +1985,15 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
           description="未设置工作目录——设置后文件工具（grep/glob/read/write）以此为安全根"
         />
         <Space.Compact style={{ width: '100%', marginTop: 8 }}>
-          <Input placeholder="输入绝对路径，如 /home/me/project" value={manualDir} onChange={(e) => setManualDir(e.target.value)} />
+          <Input
+            placeholder="输入绝对路径，如 /home/me/project"
+            value={manualDir}
+            onChange={(e) => {
+              setManualDir(e.target.value)
+              setDirCheck(null)
+            }}
+          />
+          <Button loading={checking} onClick={() => checkDir(manualDir)}>检查</Button>
           <Button
             type="primary"
             loading={setting}
@@ -1965,12 +2001,12 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
               const d = manualDir.trim()
               if (!d) return
               await setWorkDir(d)
-              setPath('')
             }}
           >
             设为工作目录
           </Button>
         </Space.Compact>
+        {dirCheck && <div style={{ marginTop: 8 }}><DirCheckResult result={dirCheck} /></div>}
         <Typography.Text type="secondary" style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginTop: 8 }}>
           也可在 Harness 视图填写工作目录；后端以 fsutil.SafeJoin 限制浏览与文件工具不越出该目录。
         </Typography.Text>
@@ -1998,7 +2034,50 @@ function AgentFilesView({ agent, onChanged }: { agent: Agent; onChanged?: () => 
             设为工作目录
           </Button>
         </Tooltip>
+        {/* REQ-672：已配置态也可改为任意绝对路径（原先只能在此根的子目录里换根） */}
+        <Tooltip title="修改工作目录（任意绝对路径；新 Run 文件工具安全根切换）">
+          <Button
+            size="small"
+            onClick={() => {
+              setEditDir(agent.work_dir || '')
+              setDirCheck(null)
+              setEditOpen((v) => !v)
+            }}
+          >
+            修改工作目录
+          </Button>
+        </Tooltip>
       </div>
+      {editOpen && (
+        <div style={{ marginBottom: 8 }}>
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              placeholder="输入新的绝对路径，如 /home/me/project"
+              value={editDir}
+              onChange={(e) => {
+                setEditDir(e.target.value)
+                setDirCheck(null)
+              }}
+            />
+            <Button loading={checking} onClick={() => checkDir(editDir)}>检查</Button>
+            <Button
+              type="primary"
+              loading={setting}
+              disabled={!editDir.trim()}
+              onClick={async () => {
+                const d = editDir.trim()
+                if (!d) return
+                await setWorkDir(d)
+                setEditOpen(false)
+                setDirCheck(null)
+              }}
+            >
+              保存
+            </Button>
+          </Space.Compact>
+          {dirCheck && <div style={{ marginTop: 8 }}><DirCheckResult result={dirCheck} /></div>}
+        </div>
+      )}
       {err && <Alert type="error" showIcon title={err} style={{ marginBottom: 8 }} />}
       {loading ? (
         <Spin size="small" />

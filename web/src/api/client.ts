@@ -902,7 +902,14 @@ export const api = {
       `/api/agents/${agentId}/dir-files?path=${encodeURIComponent(path)}`,
     ),
   getAgentDirFile: (agentId: string, path: string) =>
-    reqText(`/api/agents/${agentId}/dir-file?path=${encodeURIComponent(path)}`),  sandboxStart: (id: string) =>
+    reqText(`/api/agents/${agentId}/dir-file?path=${encodeURIComponent(path)}`),
+  /** REQ-672：校验智能体工作目录（分字段直连，与项目 validate-dir 同实现——配置前后均可检查） */
+  validateAgentDir: (dir: string) =>
+    req<DirValidation>('/api/agents/validate-dir', { method: 'POST', body: JSON.stringify({ dir }) }),
+  /** REQ-673：读取任务产物文件文本（≤1MB；安全根=任务生效工作目录；path 相对路径或目录内绝对路径） */
+  getTaskFile: (taskId: string, path: string) =>
+    reqText(`/api/tasks/${encodeURIComponent(taskId)}/file?path=${encodeURIComponent(path)}`),
+  sandboxStart: (id: string) =>
     req<{ endpoint: string }>(`/api/agents/${encodeURIComponent(id)}/sandbox/start`, { method: 'POST' }),
   sandboxStop: (id: string) =>
     req<{ stopped: string }>(`/api/agents/${encodeURIComponent(id)}/sandbox/stop`, { method: 'POST' }),

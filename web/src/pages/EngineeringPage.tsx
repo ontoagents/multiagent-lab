@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Breadcrumb, Button, Drawer, Form, Input, Modal, Segmented, Select, Splitter, Switch, Tag, Tooltip, Typography, Upload } from 'antd'
+import { Alert, Badge, Breadcrumb, Button, Drawer, Form, Input, Modal, Segmented, Select, Spin, Splitter, Switch, Tag, Tooltip, Typography, Upload } from 'antd'
 import type { InputRef } from 'antd'
 import {
   ApartmentOutlined,
@@ -14,6 +14,7 @@ import {
   FolderOpenOutlined,
   FolderOutlined,
   HistoryOutlined,
+  LinkOutlined,
   PartitionOutlined,
   PlayCircleOutlined,
   ProfileOutlined,
@@ -33,6 +34,7 @@ import OfflineTaskProcessDrawer from '../components/OfflineTaskProcessDrawer' //
 // REQ-590/M431：场景模板单源（seeds/workspace-templates——?raw 编译期内联，沿 REQ-505 单源先例；改 seeds 文件即改向导模板）
 import ENG_TEMPLATES_RAW from '../../../seeds/workspace-templates/templates.json?raw'
 import { useUI } from '../store/ui'
+import { gotoConversation } from '../lib/deepLink' // REQ-673：任务详情跳转到实际执行会话（按 scope 分流到项目/工程/智能体页）
 import { SIDEBAR_WIDTH, sidebarDefaultSize, sidebarRemember, innerPanelWidth } from '../lib/layout'
 import { pushRecent } from '../lib/recent' // REQ-616-aa64/M424-aa64 A7（121 号 R3）
 import { notifyPending } from '../lib/notify' // REQ-395：任务进「等你」且页面不可见时系统通知（124 号 §4.5）
@@ -475,21 +477,61 @@ function useRefNames() {
 }
 
 /** 交付卡（REQ-639-9ff3/M447-9ff3，124 号 §4.4）：摘要＋产物（存笔记本）＋未完成/未验证＋
- *  structured=false 兜底如实标注＋动作（确认完成/打回——仅等你·待确认交付）。 */
+ *  structured=false 兜底如实标注＋动作（确认完成/打回——仅等你·待确认交付）。
+ *  REQ-673：产物名可点击弹框预览——file_id 走项目文件链（getProjectFileByID→dir-file），
+ *  否则走任务生效工作根（GET /api/tasks/{id}/file，1MB 文本）；链路互为回退。 */
 function DeliverableCard({
   d,
+  taskId,
   engineering,
   taskWaiting,
   onConfirm,
   onReject,
 }: {
   d: TaskDeliverable
+  taskId: string
   engineering?: Engineering | null
   taskWaiting: boolean
   onConfirm: () => void
   onReject: () => void
 }) {
   const [saveTarget, setSaveTarget] = useState<{ name: string; path?: string; size?: number; file_id?: string } | null>(null)
+  // REQ-673：产物预览弹框（加载中/错误/内容三态分离）
+  const [pv, setPv] = useState<{ name: string; path: string; content: string } | null>(null)
+  const [pvErr, setPvErr] = useState<string | null>(null)
+  const [pvLoading, setPvLoading] = useState(false)
+  const openArtifact = async (a: { file_id?: string; name: string; path?: string }) => {
+    setPv(null)
+    setPvErr(null)
+    setPvLoading(true)
+    const tryTaskFile = async (p: string) => await api.getTaskFile(taskId, p)
+    try {
+      let content = ''
+      let shown = a.path || a.name
+      if (a.file_id) {
+        const meta = await api.getProjectFileByID(a.file_id)
+        shown = meta.path
+        try {
+          content = await api.getProjectDirFile(meta.project_id, meta.path)
+        } catch {
+          // 项目目录里已不在（如产物写在任务工作根）→ 回退任务生效目录按绝对路径读取
+          if (!a.path) throw new Error(meta.path)
+          shown = a.path
+          content = await tryTaskFile(a.path)
+        }
+      } else if (a.path) {
+        content = await tryTaskFile(a.path)
+      } else {
+        throw new Error('无 file_id 且未记录路径')
+      }
+      setPv({ name: a.name, path: shown, content })
+    } catch (e: any) {
+      setPvErr(`${a.name}: ${e.message}`)
+    } finally {
+      setPvLoading(false)
+    }
+  }
+  const closePv = () => { setPv(null); setPvErr(null); setPvLoading(false) }
   return (
     <div data-testid={`task-deliverable-${d.run_id.slice(0, 8)}`} style={{ background: 'var(--oa-bg-subtle)', borderRadius: 8, padding: '8px 10px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -505,7 +547,8 @@ function DeliverableCard({
           <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 'var(--oa-fs-caption)', lineHeight: 1.9 }}>
             {d.artifacts.map((a, i) => (
               <li key={a.file_id + a.name + i}>
-                {a.name}
+                {/* REQ-673：产物名可点击预览（1MB 文本；title 悬停看完整路径） */}
+                <a style={{ cursor: 'pointer' }} title={a.path || a.name} onClick={() => openArtifact(a)}>{a.name}</a>
                 {a.file_id && engineering && (
                   <Button size="small" type="link" style={{ padding: '0 4px', fontSize: 'var(--oa-fs-caption)' }} data-testid={`deliverable-save-${i}`} onClick={() => setSaveTarget({ name: a.name, path: a.path, file_id: a.file_id })}>
                     存笔记本
@@ -540,6 +583,26 @@ function DeliverableCard({
           onClose={() => setSaveTarget(null)}
         />
       )}
+      {/* REQ-673：产物预览弹框——路径可复制，正文与文件视图同款发丝预览样式 */}
+      <Modal
+        open={pvLoading || !!pv || !!pvErr}
+        title={pv?.name || '产物预览'}
+        onCancel={closePv}
+        footer={null}
+        width={720}
+        destroyOnHidden
+      >
+        {pvLoading && <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>}
+        {pvErr && !pvLoading && <Alert type="warning" showIcon title={pvErr} />}
+        {pv && !pvLoading && (
+          <>
+            <Typography.Text className="task-kv-mono" copyable={{ text: pv.path }} style={{ fontSize: 'var(--oa-fs-caption)', display: 'block', marginBottom: 6 }}>
+              {pv.path}
+            </Typography.Text>
+            <pre className="proj-preview" style={{ maxHeight: 420 }}>{pv.content}</pre>
+          </>
+        )}
+      </Modal>
     </div>
   )
 }
@@ -1143,6 +1206,7 @@ function TaskDetail({
       {it.kind === 'deliverable' && it.deliverable && (
         <DeliverableCard
           d={it.deliverable}
+          taskId={t.id}
           engineering={detail.context.engineering}
           taskWaiting={t.status === 'waiting' && t.waiting_kind === 'deliverable'}
           onConfirm={() => doAction(() => api.confirmTask(t.id), '已完成')}
@@ -1386,6 +1450,27 @@ function TaskDetail({
                     <span className="task-kv-k"><HistoryOutlined />记忆作用域</span>
                     <span className="task-kv-v">{detail.context.memory_scope === 'engineering' ? `工程《${engName}》` : '无'}</span>
                   </div>
+                  {/* REQ-673：跳转到本任务实际执行的会话界面——团队任务→项目页、智能体任务→智能体页
+                      （AgentsPage 消费 focus.conv 选中该会话+归属智能体；不落工程页——任务工作台
+                      不消费会话焦点）。未启动无绑定会话时不显示 */}
+                  {detail.conversation && (
+                    <div className="task-kv-row" data-testid="task-goto-conv">
+                      <span className="task-kv-k"><LinkOutlined />执行会话</span>
+                      <span className="task-kv-v">
+                        <Button
+                          size="small"
+                          type="link"
+                          style={{ padding: 0, fontSize: 'var(--oa-fs-caption)' }}
+                          onClick={() => {
+                            const c = detail.conversation!
+                            gotoConversation({ id: c.id, scope: c.scope, project_id: c.project_id })
+                          }}
+                        >
+                          打开任务会话（{detail.conversation.scope === 'project' ? '项目页' : '智能体页'}）
+                        </Button>
+                      </span>
+                    </div>
+                  )}
                   {detail.context.engineering && (
                     <div className="task-kv-row">
                       <span className="task-kv-k"><ReadOutlined />知识库/方案</span>

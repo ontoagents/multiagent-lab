@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/ontoagents/ontoagents/backend/internal/fsutil"
@@ -31,6 +33,8 @@ func (s *Server) registerTaskRoutes() {
 	m.HandleFunc("POST /api/tasks/{id}/stop", s.stopTask)
 	m.HandleFunc("POST /api/tasks/{id}/cancel", s.cancelTask)
 	m.HandleFunc("GET /api/tasks/{id}/timeline", s.taskTimeline)
+	// REQ-673：任务产物文件文本预览（安全根=生效工作目录，与运行期文件工具同一解析）
+	m.HandleFunc("GET /api/tasks/{id}/file", s.getTaskFile)
 	// REQ-657-2230：父任务级过程视图与回放导出（聚合视图／合并事件／导出）
 	m.HandleFunc("GET /api/tasks/{id}/process", s.taskProcess)
 	m.HandleFunc("GET /api/tasks/{id}/process/events", s.taskProcessEvents)
@@ -276,8 +280,61 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// taskMemoryScope 任务会话的记忆作用域（与工程记忆旁路管线的 resolveEngineeringID 同一解析）：
-// 智能体任务会话挂任务所属工程；团队任务会话经负责人项目转发其归属工程（D8：不强带任务所属工程）。
+// getTaskFile GET /api/tasks/{id}/file?path=：读取任务产物文件文本预览（REQ-673；1MB 上限沿文件视图口径）。
+// 安全根=任务生效工作目录（TaskWorkRootOf，与运行期文件工具同一解析）。path 接受相对路径；
+// 也接受目录内绝对路径——交付卡产物记录的是绝对路径，先归一为相对再 SafeJoin 防越界。
+func (s *Server) getTaskFile(w http.ResponseWriter, r *http.Request) {
+	t, err := s.Store.GetTask(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var conv *store.Conversation
+	if t.ConversationID != "" {
+		conv, _ = s.Store.GetConversation(t.ConversationID)
+	}
+	root := s.Chat.TaskWorkRootOf(t, conv)
+	if root == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "任务未解析出生效工作目录（未启动且无任务/负责人目录）"})
+		return
+	}
+	p := strings.TrimSpace(r.URL.Query().Get("path"))
+	if p == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "path 必填"})
+		return
+	}
+	if filepath.IsAbs(p) {
+		rel, relErr := filepath.Rel(root, p)
+		if relErr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "路径不在任务生效工作目录内"})
+			return
+		}
+		p = rel
+	}
+	full, err := fsutil.SafeJoin(root, p)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "路径越界"})
+		return
+	}
+	fi, err := os.Stat(full)
+	if err != nil || fi.IsDir() {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "文件不存在"})
+		return
+	}
+	if fi.Size() > 1<<20 { // 1MB 预览上限（沿智能体/项目文件视图口径）
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "文件过大，请用本地编辑器打开"})
+		return
+	}
+	b, err := os.ReadFile(full)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", contentTypeOf(full))
+	_, _ = w.Write(b)
+}
+
+// taskMemoryScope 任务会话的记忆作用域（与工程记忆旁路管线的 resolveEngineeringID 同一解析）：// 智能体任务会话挂任务所属工程；团队任务会话经负责人项目转发其归属工程（D8：不强带任务所属工程）。
 // 有作用域=engineering，否则空。
 func (s *Server) taskMemoryScope(conv *store.Conversation) string {
 	if conv.EngineeringID != nil && *conv.EngineeringID != "" {

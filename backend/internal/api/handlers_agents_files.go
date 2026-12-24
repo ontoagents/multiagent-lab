@@ -31,6 +31,25 @@ func (s *Server) agentWorkRoot(a *store.Agent) (string, error) {
 	return root, nil
 }
 
+// validateAgentDir POST /api/agents/validate-dir：校验智能体工作目录（REQ-672）。
+// 与项目 validate-dir 同一实现（validateLocalDir 分字段直连：形态/可达/存在/目录/Git）——
+// 配置前后都可检查目录状态，避免设了不可用的安全根只能事后从 dir-files 404 间接发现。
+func (s *Server) validateAgentDir(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Dir string `json:"dir"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeErr(w, err)
+		return
+	}
+	dir := fsutil.NormalizeDir(req.Dir)
+	if dir == "" || dir == "." {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "dir 必填"})
+		return
+	}
+	writeJSON(w, http.StatusOK, validateLocalDir(dir, req.Dir))
+}
+
 // listAgentDirFiles GET /api/agents/{id}/dir-files?path=<sub>：以 work_dir 为根单层列出。
 func (s *Server) listAgentDirFiles(w http.ResponseWriter, r *http.Request) {
 	a, err := s.Store.GetAgent(r.PathValue("id"))
