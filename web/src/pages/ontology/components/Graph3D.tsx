@@ -47,10 +47,12 @@ function normLinks<T extends { source: any; target: any }>(links: T[]): T[] {
 /** VIZ-5：SPARQL 扩展查询前缀（label 锚点——TTL 导出 owl:Class/NamedIndividual 均带 rdfs:label，base 无关） */
 const SPARQL_PREFIXES = 'PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX owl: <http://www.w3.org/2002/07/owl#>\n'
 const sparqlString = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
-/** R3：标签 sprite 材质池（canvas 纹理，text+color 复用） */
+/** R3：标签 sprite 材质池（canvas 纹理，text+color+ink+box 复用）。
+ *  canvas 2D 不解析 CSS 变量——赋值无效时沿用上一个 fillStyle，ink/box 必须是真实色值
+ *  （useAppearance 令牌；否则文字回落底色的白，白字白底不可见）。 */
 const labelMatPool = new Map<string, THREE.SpriteMaterial>()
-function labelMaterial(text: string, color: string): THREE.SpriteMaterial {
-  const key = `${text}|${color}`
+function labelMaterial(text: string, color: string, ink: string, box: string): THREE.SpriteMaterial {
+  const key = `${text}|${color}|${ink}|${box}`
   let mat = labelMatPool.get(key)
   if (!mat) {
     const canvas = document.createElement('canvas')
@@ -65,12 +67,14 @@ function labelMaterial(text: string, color: string): THREE.SpriteMaterial {
     const r = 10
     ctx.beginPath()
     ctx.roundRect(0, 0, canvas.width, canvas.height, r)
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'
+    ctx.globalAlpha = 0.92
+    ctx.fillStyle = box
     ctx.fill()
+    ctx.globalAlpha = 1
     ctx.strokeStyle = color
     ctx.lineWidth = 3
     ctx.stroke()
-    ctx.fillStyle = 'var(--oa-fg)'
+    ctx.fillStyle = ink
     ctx.fillText(text, 14, fs + 6)
     mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false })
     labelMatPool.set(key, mat)
@@ -478,7 +482,8 @@ export default function Graph3D({
     const always = labelWorthy.get(n.id)
     if (always !== undefined) {
       // R3：根/高度数节点标签 sprite（子节点随 mesh.scale 缩放，尺度与偏移按 radius 补偿回世界尺寸）
-      const mat = labelMaterial(n.label, n.color)
+      // 文字/底色取当前明暗令牌——标签块自带对比底，画布明暗如何都可读
+      const mat = labelMaterial(n.label, n.color, vizTokens.fg, vizTokens.bgOverlay)
       const img = mat.map!.image as HTMLCanvasElement
       const worldW = 64
       const sp = new THREE.Sprite(mat)
@@ -561,11 +566,14 @@ export default function Graph3D({
     if (!n || !n.__threeObj) return
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(1.6, 0.15, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 'var(--oa-warn)', transparent: true, opacity: 0.8 }),
+      // three.js 同样不解析 CSS 变量（var() 落 Unknown color 告警并回落白色）——取真实令牌值
+      new THREE.MeshBasicMaterial({ color: vizTokens.warn, transparent: true, opacity: 0.8 }),
     )
     ring.position.copy(n.__threeObj.position)
     ring.scale.setScalar(n.radius * 1.1)
-    ring.lookAt(g.cameraPosition())
+    // lookAt 只收三个数值或 Object3D——直接传 cameraPosition() 的普通对象会算出 NaN 朝向，环永远画不出来
+    const cam = g.cameraPosition()
+    ring.lookAt(cam.x, cam.y, cam.z)
     g.scene().add(ring)
     ringRef.current = ring
   }
