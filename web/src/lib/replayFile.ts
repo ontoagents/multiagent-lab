@@ -53,8 +53,18 @@ export interface ReplayEnvelope {
   toProc: () => TaskProcess
 }
 
-/** 从事件流提取 plan_propose 的 arguments 原文（首个命中；arguments 为 JSON 字符串或对象）。 */
+/**
+ * 从事件流提取 plan_propose 的 arguments（实例化用剧本）。REQ-671 三迭代（2026-12-24 报障修复）：
+ * 事件流忠实记录编排器的**每次**提案调用——被源环境 ValidatePlan 退回的非法尝试（典型：split=false
+ * 却携带 stages）也在其中，而落库的任务计划只来自通过校验的那次。原实现取首个命中，会恰好拿到被拒
+ * 的首次提案，实例化时被服务端同规则拒绝（「split=false 时不应携带阶段」）。修复规则：
+ * ①优先取**最后一次 split=true 的提案**（机制上必已通过校验＝最终落库的计划）；
+ * ②全部提案都不拆分（split falsey）时，按源环境实际执行的「不拆分单层」剧本实例化——丢弃从未执行的
+ *   stages 残留（原 400 改为可用）；
+ * ③split=true 但 stages 为空的残次尝试跳过；全部尝试都解析失败时返回 null（入口诚实禁用）。
+ */
 function extractPlan(events: RunEventDTO[]): Record<string, unknown> | null {
+  let lastRaw: Record<string, unknown> | null = null
   for (const e of events) {
     if (e.type !== 'tool.call') continue
     let d: any = null
@@ -64,14 +74,21 @@ function extractPlan(events: RunEventDTO[]): Record<string, unknown> | null {
       continue
     }
     if (d?.tool_name !== 'plan_propose') continue
+    let args: any
     try {
-      const args = typeof d.arguments === 'string' ? JSON.parse(d.arguments) : d.arguments
-      if (args && typeof args === 'object' && !Array.isArray(args)) return args
+      args = typeof d.arguments === 'string' ? JSON.parse(d.arguments) : d.arguments
     } catch {
-      return null
+      continue
     }
+    if (!args || typeof args !== 'object' || Array.isArray(args)) continue
+    lastRaw = args
+    const stages = Array.isArray(args.stages) ? args.stages : []
+    if (args.split && stages.length > 0) return args // 最终落库的拆分提案
   }
-  return null
+  if (lastRaw && !lastRaw.split) {
+    return { ...lastRaw, stages: [] } // 全部提案都不拆分——丢弃被拒的 stages 残留，按单层剧本实例化
+  }
+  return lastRaw
 }
 
 export async function readReplayFile(file: File): Promise<ReplayEnvelope> {

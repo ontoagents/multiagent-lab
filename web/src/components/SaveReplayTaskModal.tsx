@@ -26,6 +26,8 @@ interface SourceAssignee {
   id: string
   name?: string
   parent: boolean
+  /** 该负责人在源计划里负责的节点（「阶段·节点名」）——映射人选的判断依据 */
+  nodes: string[]
 }
 
 interface AssigneeRef {
@@ -55,7 +57,8 @@ function mapPlan(plan: Record<string, unknown>, mapping: Map<AssigneeKey, Assign
   return p as Record<string, unknown>
 }
 
-/** 从计划原文提取来源负责人清单（权威——正是要实例化的节点），父任务负责人取 task_meta */
+/** 从计划原文提取来源负责人清单（权威——正是要实例化的节点），父任务负责人取 task_meta。
+ *  REQ-671 三迭代：每行附其在源计划里负责的节点清单（「阶段·节点名」）——映射时判断人选的依据。 */
 function sourceAssigneesOf(env: ReplayEnvelope): SourceAssignee[] {
   if (!env.plan) return []
   const meta = env.taskMeta
@@ -67,18 +70,24 @@ function sourceAssigneesOf(env: ReplayEnvelope): SourceAssignee[] {
   if (pa?.assignee_id) {
     const type = (pa.assignee_type || 'agent') as 'agent' | 'project'
     const key = `${type}:${pa.assignee_id}`
-    rows.set(key, { key, type, id: pa.assignee_id, name: registry.get(key)?.name, parent: true })
+    rows.set(key, { key, type, id: pa.assignee_id, name: registry.get(key)?.name, parent: true, nodes: [] })
   } else {
     const prow = (meta?.assignees ?? []).find((a) => a.parent)
-    if (prow) rows.set(`${prow.assignee_type}:${prow.assignee_id}`, { key: `${prow.assignee_type}:${prow.assignee_id}`, type: prow.assignee_type, id: prow.assignee_id, name: prow.name, parent: true })
+    if (prow) rows.set(`${prow.assignee_type}:${prow.assignee_id}`, { key: `${prow.assignee_type}:${prow.assignee_id}`, type: prow.assignee_type, id: prow.assignee_id, name: prow.name, parent: true, nodes: [] })
   }
-  const stages = (env.plan as { stages?: Array<{ subtasks?: Array<{ assignee_type?: string; assignee_id?: string }> }> }).stages ?? []
-  for (const stg of stages) {
+  const planStages = env.plan as { stages?: Array<{ name?: string; subtasks?: Array<{ title?: string; assignee_type?: string; assignee_id?: string }> }> }
+  for (const stg of planStages.stages ?? []) {
     for (const sub of stg.subtasks ?? []) {
       if (!sub.assignee_id) continue
       const type = (sub.assignee_type || 'agent') as 'agent' | 'project'
       const key = `${type}:${sub.assignee_id}`
-      if (!rows.has(key)) rows.set(key, { key, type, id: sub.assignee_id, name: registry.get(key)?.name, parent: false })
+      const nodeLabel = `${stg.name ? stg.name + '·' : ''}${sub.title ?? ''}`
+      const row = rows.get(key)
+      if (row) {
+        if (nodeLabel) row.nodes.push(nodeLabel)
+      } else {
+        rows.set(key, { key, type, id: sub.assignee_id, name: registry.get(key)?.name, parent: false, nodes: nodeLabel ? [nodeLabel] : [] })
+      }
     }
   }
   return [...rows.values()]
@@ -251,6 +260,18 @@ export default function SaveReplayTaskModal({
         <Form.Item label="任务标题" required>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="预填自来源任务名，可改" data-testid="replay-save-title" />
         </Form.Item>
+        {/* REQ-671 三迭代：来源任务信息前置展示——映射人选时能看见原任务在做什么、原负责人负责了哪些节点 */}
+        <Form.Item label="来源任务信息">
+          <div style={{ fontSize: 'var(--oa-fs-caption)', lineHeight: 1.6 }} data-testid="replay-save-srcinfo">
+            <div>
+              原任务：<Typography.Text strong style={{ fontSize: 'var(--oa-fs-caption)' }}>{env.sourceTitle}</Typography.Text>
+              {meta?.description ? <Typography.Text type="secondary">——{meta.description}</Typography.Text> : <Typography.Text type="secondary">（旧版文件未带描述——可在下方补填）</Typography.Text>}
+            </div>
+            {(meta?.acceptance?.length ?? 0) > 0 && (
+              <div>验收：{meta!.acceptance!.join('；')}</div>
+            )}
+          </div>
+        </Form.Item>
         <Form.Item label="负责人映射（来源 → 本地；计划节点按此改写，未指派的子任务继承父任务负责人）">
           {sourceRows.length === 0 ? (
             <Typography.Text type="secondary">计划未指派负责人——全部节点将继承父任务负责人。</Typography.Text>
@@ -286,22 +307,29 @@ export default function SaveReplayTaskModal({
               {sourceRows.map((a) => {
                 const to = resolve(a)
                 return (
-                  <div key={a.key} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                    <Tag style={{ marginInlineEnd: 0 }} color={a.parent ? 'processing' : 'default'}>{a.parent ? '父任务' : '节点'}</Tag>
-                    <Typography.Text style={{ flex: 1, fontSize: 'var(--oa-fs-caption)' }}>
-                      {a.name ?? '来源负责人（文件未带名字）'}{' '}
-                      <Typography.Text type="secondary">（{a.type === 'project' ? '团队' : '智能体'} · 来源 id {a.id.slice(0, 8)}）</Typography.Text>
-                    </Typography.Text>
-                    <Select
-                      style={{ width: 220 }}
-                      showSearch
-                      optionFilterProp="label"
-                      value={to ? `${to.type}:${to.id}` : undefined}
-                      onChange={(v) => setMapping((m) => ({ ...m, [a.key]: { type: v.split(':')[0], id: v.split(':')[1] } }))}
-                      options={assigneeOptions}
-                      placeholder={fallback ? '留空=用默认负责人' : '映射到本地智能体/团队'}
-                      data-testid={`replay-save-map-${a.id.slice(0, 8)}`}
-                    />
+                  <div key={a.key} style={{ marginBottom: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <Tag style={{ marginInlineEnd: 0 }} color={a.parent ? 'processing' : 'default'}>{a.parent ? '父任务' : '节点'}</Tag>
+                      <Typography.Text style={{ flex: 1, fontSize: 'var(--oa-fs-caption)' }}>
+                        {a.name ?? '来源负责人（文件未带名字）'}{' '}
+                        <Typography.Text type="secondary">（{a.type === 'project' ? '团队' : '智能体'} · 来源 id {a.id.slice(0, 8)}）</Typography.Text>
+                      </Typography.Text>
+                      <Select
+                        style={{ width: 220 }}
+                        showSearch
+                        optionFilterProp="label"
+                        value={to ? `${to.type}:${to.id}` : undefined}
+                        onChange={(v) => setMapping((m) => ({ ...m, [a.key]: { type: v.split(':')[0], id: v.split(':')[1] } }))}
+                        options={assigneeOptions}
+                        placeholder={fallback ? '留空=用默认负责人' : '映射到本地智能体/团队'}
+                        data-testid={`replay-save-map-${a.id.slice(0, 8)}`}
+                      />
+                    </div>
+                    {(a.nodes.length > 0 || a.parent) && (
+                      <div style={{ fontSize: 'var(--oa-fs-caption)', color: 'var(--oa-fg-3)', marginInlineStart: 44 }} data-testid={`replay-save-nodes-${a.id.slice(0, 8)}`}>
+                        {a.parent ? '原任务负责人（编排者会话）' : '负责'}{a.nodes.length > 0 ? `：${a.nodes.join('、')}` : ''}
+                      </div>
+                    )}
                   </div>
                 )
               })}
