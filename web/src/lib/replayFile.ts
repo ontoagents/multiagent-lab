@@ -44,7 +44,8 @@ export interface ReplayEnvelope {
   taskMeta?: ReplayTaskMeta
   /**
    * REQ-671-220a：plan_propose 事件的 arguments 原文（字段名与后端 StagePlan 对齐）——实例化的剧本；
-   * null=文件里没有计划事件（不可实例化，入口诚实禁用）。计划是初始路线图（落实回写与后续增补不随文件迁移）。
+   * null=文件里没有计划事件（不可实例化，入口诚实禁用）。计划取最后一次带阶段的提案（打回重提时带
+   * 增补节点的整份路线图）；用户在预览卡上手工改过的节点不随文件迁移。
    */
   plan: Record<string, unknown> | null
   /** 事件默认关键过滤（离线过程线用；与后端 ProcessKeyTypes 同口径） */
@@ -65,6 +66,7 @@ export interface ReplayEnvelope {
  */
 function extractPlan(events: RunEventDTO[]): Record<string, unknown> | null {
   let lastRaw: Record<string, unknown> | null = null
+  let lastPlan: Record<string, unknown> | null = null
   for (const e of events) {
     if (e.type !== 'tool.call') continue
     let d: any = null
@@ -83,8 +85,9 @@ function extractPlan(events: RunEventDTO[]): Record<string, unknown> | null {
     if (!args || typeof args !== 'object' || Array.isArray(args)) continue
     lastRaw = args
     const stages = Array.isArray(args.stages) ? args.stages : []
-    if (args.split && stages.length > 0) return args // 最终落库的拆分提案
+    if (args.split && stages.length > 0) lastPlan = args // 遍历完再定——打回重提时编排者会带着增补节点重提整份路线图，最后一次才是最终落库的
   }
+  if (lastPlan) return lastPlan
   if (lastRaw && !lastRaw.split) {
     return { ...lastRaw, stages: [] } // 全部提案都不拆分——丢弃被拒的 stages 残留，按单层剧本实例化
   }
