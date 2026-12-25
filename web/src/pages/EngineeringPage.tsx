@@ -215,8 +215,9 @@ export default function EngineeringPage() {
     setPanelView('config')
   }
 
-  /** 一句话建任务（TaskBoard 快捷建提交）：负责人缺省=工程默认智能体；「问一句」=auto＋建即跑 */
-  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string }) => {
+  /** 一句话建任务（TaskBoard 快捷建提交）：负责人缺省=工程默认智能体；「问一句」=auto＋建即跑；
+   *  REQ-674-6dc7：补详情新增目标（description）——留空取一句话标题（详情「目标」区与智能体简报不再空白） */
+  const quickCreate = async (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string; description?: string }) => {
     if (!activeEngineering) {
       showToast('先在左侧选择一个工程，再建任务', 'err')
       return
@@ -225,6 +226,7 @@ export default function EngineeringPage() {
       const t = await api.createTask({
         engineering_id: activeEngineering.id,
         title,
+        description: (opts.description ?? '').trim() || title,
         acceptance: opts.acceptance ?? [],
         assignee_id: opts.assigneeId || undefined,
         assignee_type: opts.assigneeType ?? 'agent',
@@ -684,7 +686,7 @@ function TaskCard({
   )
 }
 
-/** 任务板（右窗·未选中任务，124 号 §6）：顶部一句话建任务（可展开补验收/负责人/目录，可切「问一句」）
+/** 任务板（右窗·未选中任务，124 号 §6）：顶部一句话建任务（可展开补目标/验收/负责人/目录，可切「问一句」）
  *  ＋筛选行＋看板四列（待开始/进行中/等你/已完成；只放顶层任务——T7 子任务不占卡）。 */
 function TaskBoard({
   eng,
@@ -717,7 +719,7 @@ function TaskBoard({
   kw: string
   onKw: (v: string) => void
   onOpenTask: (id: string) => void
-  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string }) => void
+  onQuickCreate: (title: string, opts: { acceptance?: string[]; assigneeId?: string; assigneeType?: 'agent' | 'project'; workDir?: string; auto?: boolean; skillId?: string; description?: string }) => void
   launchTask: (taskId: string, onDone?: () => void) => { abort: () => void; done: Promise<void> }
   onChanged: () => void
   /** 工作流技能候选（REQ-643 T8：任务级手动指定编排参照——普通技能，集合除外） */
@@ -732,6 +734,7 @@ function TaskBoard({
   const [assigneeType, setAssigneeType] = useState<'agent' | 'project'>('agent')
   const [workDir, setWorkDir] = useState('')
   const [skillId, setSkillId] = useState('')
+  const [desc, setDesc] = useState('') // REQ-674-6dc7：目标（补详情；留空取一句话标题）
   const [creating, setCreating] = useState(false)
   const inputRef = useRef<InputRef>(null)
   useEffect(() => {
@@ -762,6 +765,7 @@ function TaskBoard({
     setCreating(true)
     try {
       await onQuickCreate(t, {
+        description: desc,
         acceptance: acceptanceText.split('\n').map((s) => s.trim()).filter(Boolean),
         assigneeId,
         assigneeType,
@@ -770,6 +774,7 @@ function TaskBoard({
         skillId,
       })
       setTitle('')
+      setDesc('')
       setAcceptanceText('')
       setWorkDir('')
       setAssigneeId('')
@@ -851,7 +856,7 @@ function TaskBoard({
           {eng.description}
         </Typography.Text>
       )}
-      {/* 一句话建任务（TaskQuickCreate）：折叠=标题一行；展开=验收（每行一条）/负责人/工作目录＋「问一句」 */}
+      {/* 一句话建任务（TaskQuickCreate）：折叠=标题一行；展开=目标/验收（每行一条）/负责人/工作目录＋「问一句」（REQ-674-6dc7） */}
       <div style={{ border: '1px dashed var(--oa-line)', borderRadius: 10, padding: '8px 10px', marginBottom: 12 }} data-testid="eng-task-quick">
         <div style={{ display: 'flex', gap: 8 }}>
           <Input
@@ -868,6 +873,14 @@ function TaskBoard({
         </div>
         {expanded && (
           <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Input.TextArea
+              size="small"
+              placeholder="目标（可选；留空取一句话标题）"
+              autoSize={{ minRows: 2, maxRows: 4 }}
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              data-testid="eng-task-quick-desc"
+            />
             <Input.TextArea
               size="small"
               placeholder="验收标准（每行一条，可选）"
