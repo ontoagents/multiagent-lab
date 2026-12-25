@@ -123,6 +123,87 @@ func TestFetchAgentCardHandshake(t *testing.T) {
 	}
 }
 
+// REQ-675-b1a2/M485：卡地址多形态——显式直用、well-known 惯例优先、变体回退（404 与
+// 200-非卡片推进下一候选；其余状态不回退）。
+func TestFetchAgentCardMultiFormCardPath(t *testing.T) {
+	writeCard := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"name": "A2A", "url": "TBD", "preferredTransport": "JSONRPC", "skills": []map[string]any{},
+		})
+	}
+	// ① 显式卡地址（无 well-known 前缀的变体路径）原样直用，不叠加推导
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /a2a/inst/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { writeCard(w) })
+	s1 := httptest.NewServer(mux)
+	defer s1.Close()
+	if _, _, err := FetchAgentCard(context.Background(), s1.URL+"/a2a/inst/agent-card.json", nil, 5*time.Second); err != nil {
+		t.Fatalf("显式卡地址应直用: %v", err)
+	}
+	// ② 基址：well-known 404 → 回退变体命中
+	s2 := httptest.NewServer(mux2For(writeCard, http.StatusNotFound))
+	defer s2.Close()
+	c, _, err := FetchAgentCard(context.Background(), s2.URL+"/a2a/inst", nil, 5*time.Second)
+	if err != nil {
+		t.Fatalf("404 应回退变体: %v", err)
+	}
+	if c.Name != "A2A" {
+		t.Fatalf("回退卡片解析不符: %+v", c)
+	}
+	// ③ well-known 惯例存在即用（不再试变体）
+	s3 := httptest.NewServer(mux3For(t, writeCard))
+	defer s3.Close()
+	if _, _, err := FetchAgentCard(context.Background(), s3.URL+"/a2a/inst", nil, 5*time.Second); err != nil {
+		t.Fatalf("well-known 优先应命中: %v", err)
+	}
+	// ④ 200 但非卡片结构（如代理错误页）→ 同样推进下一候选
+	mux4 := http.NewServeMux()
+	mux4.HandleFunc("GET /a2a/inst/.well-known/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>proxy</html>")) })
+	mux4.HandleFunc("GET /a2a/inst/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { writeCard(w) })
+	s4 := httptest.NewServer(mux4)
+	defer s4.Close()
+	if _, _, err := FetchAgentCard(context.Background(), s4.URL+"/a2a/inst", nil, 5*time.Second); err != nil {
+		t.Fatalf("200 非卡片应回退: %v", err)
+	}
+	// ⑤ 双候选均 404 → 聚合错误诚实列出两候选
+	s5 := httptest.NewServer(http.NewServeMux())
+	defer s5.Close()
+	_, _, err = FetchAgentCard(context.Background(), s5.URL+"/a2a/inst", nil, 5*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "均未命中") || !strings.Contains(err.Error(), "well-known") {
+		t.Fatalf("聚合错误不符: %v", err)
+	}
+	// ⑥ 非 404 失败（401）不回退——路径已命中，如实报错
+	mux6 := http.NewServeMux()
+	mux6.HandleFunc("GET /a2a/inst/.well-known/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "denied", http.StatusUnauthorized) })
+	s6 := httptest.NewServer(mux6)
+	defer s6.Close()
+	_, _, err = FetchAgentCard(context.Background(), s6.URL+"/a2a/inst", nil, 5*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+		t.Fatalf("401 应不回退如实报错: %v", err)
+	}
+}
+
+// mux2For well-known 恒 404、变体命中（回退场景）。
+func mux2For(writeCard func(http.ResponseWriter), wellKnownStatus int) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /a2a/inst/.well-known/agent-card.json", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "Not Found", wellKnownStatus)
+	})
+	mux.HandleFunc("GET /a2a/inst/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { writeCard(w) })
+	return mux
+}
+
+// mux3For well-known 命中、变体被触碰即失败（惯例优先场景）。
+func mux3For(t *testing.T, writeCard func(http.ResponseWriter)) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /a2a/inst/.well-known/agent-card.json", func(w http.ResponseWriter, _ *http.Request) { writeCard(w) })
+	mux.HandleFunc("GET /a2a/inst/agent-card.json", func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("well-known 已命中不应再试变体")
+		writeCard(w)
+	})
+	return mux
+}
+
 func TestSendAndAwaitTerminal(t *testing.T) {
 	s := newStubA2A(t, "")
 	ctx := context.Background()

@@ -191,50 +191,61 @@ func NewClient(n Negotiated, headers map[string]string) *Client {
 	return &Client{Endpoint: n.Endpoint, Headers: headers, Version: n.Version, Tenant: n.Tenant}
 }
 
-// cardURL 由连接目标推导卡地址：endpoint 或其基址 + /.well-known/agent-card.json
-// （已是卡地址则原样）。
-func cardURL(endpoint string) string {
+// cardCandidates 连接目标的卡地址候选序（REQ-675-b1a2/M485：多形态兼容）。
+//   - 显式卡地址——地址已以 /agent-card.json 结尾（含 /.well-known/agent-card.json 惯例
+//     形态）→ 原样直用，不再推导；
+//   - 其余按 A2A 惯例 well-known 优先，404 时回退实现变体 <endpoint>/agent-card.json
+//     （第三方实现如 dsh @hanphone/dsh-a2a 的卡路径无 well-known 前缀）。
+func cardCandidates(endpoint string) []string {
 	e := strings.TrimRight(strings.TrimSpace(endpoint), "/")
-	if strings.HasSuffix(e, "/.well-known/agent-card.json") {
-		return e
+	if strings.HasSuffix(e, "/agent-card.json") {
+		return []string{e}
 	}
-	return e + "/.well-known/agent-card.json"
+	return []string{e + "/.well-known/agent-card.json", e + "/agent-card.json"}
 }
 
-// FetchAgentCard 注册握手：拉取并解析 Agent Card（不可达/非卡片结构即失败——注册闸门）。
+// FetchAgentCard 注册握手：按候选序拉取并解析 Agent Card（不可达/非卡片结构即失败——注册闸门）。
 // 请求带 A2A-Version（本平台两个版本都支持，声明最新的；调用方显式给过的头不覆盖）。
+// 回退语义：仅 404 与「200 但非卡片结构」推进下一候选；其余状态（401/500 等）说明路径已
+// 命中，如实报错不回退；网络层失败与路径无关，同样不回退。
 func FetchAgentCard(ctx context.Context, endpoint string, headers map[string]string, timeout time.Duration) (*AgentCard, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cardURL(endpoint), nil)
-	if err != nil {
-		return nil, nil, fmt.Errorf("卡地址构造失败: %w", err)
+	var misses []string
+	for _, u := range cardCandidates(endpoint) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, nil, fmt.Errorf("卡地址构造失败: %w", err)
+		}
+		req.Header.Set("A2A-Version", Version10)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, nil, fmt.Errorf("agent card 不可达: %w", err)
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound {
+			misses = append(misses, fmt.Sprintf("%s → HTTP 404", u))
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			msg := string(raw)
+			if len(msg) > 512 {
+				msg = msg[:512]
+			}
+			return nil, nil, fmt.Errorf("agent card 拉取失败（HTTP %d）: %s", resp.StatusCode, strings.TrimSpace(msg))
+		}
+		var card AgentCard
+		if err := json.Unmarshal(raw, &card); err != nil || strings.TrimSpace(card.Name) == "" {
+			misses = append(misses, fmt.Sprintf("%s → 非 A2A 卡片结构", u))
+			continue
+		}
+		return &card, raw, nil
 	}
-	req.Header.Set("A2A-Version", Version10)
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, nil, fmt.Errorf("agent card 不可达: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, nil, fmt.Errorf("agent card 拉取失败（HTTP %d）: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return nil, nil, fmt.Errorf("agent card 读取失败: %w", err)
-	}
-	var card AgentCard
-	if err := json.Unmarshal(raw, &card); err != nil {
-		return nil, nil, fmt.Errorf("agent card 解析失败（非卡片结构）: %w", err)
-	}
-	if strings.TrimSpace(card.Name) == "" {
-		return nil, nil, fmt.Errorf("agent card 缺 name 字段（非 A2A 卡片）")
-	}
-	return &card, raw, nil
+	return nil, nil, fmt.Errorf("agent card 拉取失败——候选卡地址均未命中: %s", strings.Join(misses, "；"))
 }
 
 // rpc JSON-RPC 2.0 调用（与 server 端同形态；error 响应转 Go error）。每个请求显式带 A2A-Version。

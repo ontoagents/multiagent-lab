@@ -572,7 +572,7 @@ export function ConnectorsPane() {
                 label={kindWatched === 'a2a' ? 'A2A 智能体端点 URL' : 'MCP 端点 URL'}
                 rules={[{ required: true, message: 'URL 必填' }, { pattern: /^https?:\/\//, message: '须为 http(s) URL' }]}
                 extra={kindWatched === 'a2a'
-                  ? '如 http://127.0.0.1:8080/api/a2a/agents/{id}；保存时即握手拉取 /.well-known/agent-card.json（卡片不可达注册失败）'
+                  ? '如 http://host:8080/api/a2a/agents/{id}；卡地址自动兼容（惯例 /.well-known/agent-card.json 优先，实现变体 <端点>/agent-card.json 回退，也可直接填卡地址）——保存时即握手拉卡，均未命中则注册失败'
                   : '如 http://127.0.0.1:8092/mcp；指向本平台 /mcp 属自引用会被装配拒绝'}
               >
                 <Input placeholder={kindWatched === 'a2a' ? 'http://other-host:8080/api/a2a/agents/{id}' : 'http://127.0.0.1:8092/mcp'} />

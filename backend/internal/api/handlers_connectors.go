@@ -111,7 +111,7 @@ func validateConnectorIn(in *connectorIn) *store.HTTPError {
 		}
 	case store.ConnectorKindA2A:
 		if urlOf(in.Config) == "" {
-			return &store.HTTPError{Status: http.StatusBadRequest, Msg: "A2A 连接器须提供 config.url（外部智能体 A2A 端点，如 http://host:8080/api/a2a/agents/{id}）"}
+			return &store.HTTPError{Status: http.StatusBadRequest, Msg: "A2A 连接器须提供 config.url（外部智能体 A2A 端点或卡地址，如 http://host:8080/api/a2a/agents/{id}；卡地址多形态自动兼容，REQ-675）"}
 		}
 		if ci := strOf(in.Config, "context_injection"); ci != "" && ci != "auto" {
 			return &store.HTTPError{Status: http.StatusBadRequest, Msg: "context_injection 取值须为 空（关，默认）| auto（委派时注入项目上下文——内容随任务外发对端，请确认数据边界）"}
