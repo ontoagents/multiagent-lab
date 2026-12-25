@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/ontoagents/ontoagents/pkg/platformtoken"
 	"github.com/ontoagents/ontoagents/pkg/sparqlguard"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/ontoagents/ontoagents/runtime-manager/internal/store"
@@ -90,7 +91,13 @@ func (f *Facade) companionOntologyOf(agentID, convID string) (string, error) {
 		q = "conversation_id=" + url.QueryEscape(convID)
 	}
 	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get(platformAPIBase() + "/api/companion/graph-owner?" + q)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet,
+		platformAPIBase()+"/api/companion/graph-owner?"+q, nil)
+	if err != nil {
+		return "", fmt.Errorf("归属解析请求构造失败（%v）", err)
+	}
+	// 凭证经 platformtoken.Attach 附加（REQ-209：启用 PLATFORM_TOKEN 的部署非回环调用须持凭证）
+	resp, err := client.Do(platformtoken.Attach(req))
 	if err != nil {
 		return "", fmt.Errorf("平台不可达（%v）", err)
 	}

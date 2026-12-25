@@ -45,6 +45,9 @@ services:
       dockerfile: ontology-service/Dockerfile
     environment:
       PLATFORM_URL: http://backend:8080
+      # REQ-209 凭证透传：本服务出站调用主平台 /api/*（模型代理/embedding/运行档反代）
+      # 非回环须持凭证；空=不启用（本机回环豁免不受影响）
+      PLATFORM_TOKEN: ${PLATFORM_TOKEN:-}
       ADDR: ":8091" # REQ-383：容器网络内互通需绑全接口（宿主机直跑默认 127.0.0.1）
     volumes:
       - ontology-data:/app/data
@@ -63,6 +66,8 @@ services:
       # REQ-518/M325：sparql_query 的 graph=companion 查询归属解析依赖此编址——
       # 缺省时 OWNER_RESOLVE_FAILED（宿主直跑默认 127.0.0.1:8080 宿主机可用，容器内必败）
       PLATFORM_API_URL: http://backend:8080
+      # REQ-209 凭证透传：companion graph-owner 归属解析等出站调用主平台 /api/* 须持凭证（同上）
+      PLATFORM_TOKEN: ${PLATFORM_TOKEN:-}
       ADDR: ":8090" # REQ-383：同上
     volumes:
       - runtime-data:/app/data

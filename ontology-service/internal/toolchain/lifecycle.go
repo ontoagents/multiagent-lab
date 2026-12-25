@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ontoagents/ontoagents/pkg/platformtoken"
 )
 
 // PinEdge 引用 pin 边（REQ-540③ pin 对账数据源；与 repo.PinEdge 同构投影——
@@ -223,7 +225,8 @@ func ApplyAction(ctx context.Context, platformURL string, a LifecycleAction) err
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: 90 * time.Second}).Do(req)
+	// 凭证经 platformtoken.Attach 附加（REQ-209：启用 PLATFORM_TOKEN 的部署经主平台反代须持凭证）
+	resp, err := (&http.Client{Timeout: 90 * time.Second}).Do(platformtoken.Attach(req))
 	if err != nil {
 		return fmt.Errorf("运行平面不可达: %w", err)
 	}
@@ -240,7 +243,7 @@ func fetchProfiles(ctx context.Context, platformURL string) ([]profileDTO, error
 	if err != nil {
 		return nil, err
 	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(platformtoken.Attach(req)) // REQ-209 凭证透传（同 ApplyAction）
 	if err != nil {
 		return nil, fmt.Errorf("运行平面不可达（经主平台）: %w", err)
 	}

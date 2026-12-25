@@ -16,6 +16,10 @@ ingress:
 networkPolicy:
   enabled: true
 
+# REQ-209：平台准入凭证（空=不启用）——backend accessAuth 准入 + 两卫星出站透传共用同值；
+# 三组件 Deployment 统一注入（deployments.yaml 模板），生产请经 --set 或 Secret 外部化
+platformToken: ""
+
 qdrant:
   enabled: false        # 知识库向量检索需要时开启（backend env 同步指向）
   image: qdrant/qdrant:latest

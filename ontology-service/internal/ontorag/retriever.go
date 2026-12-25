@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	pkgspec "github.com/ontoagents/ontoagents/pkg/ontology/spec"
+	"github.com/ontoagents/ontoagents/pkg/platformtoken"
 )
 
 // Client 检索客户端（PlatformURL=主平台地址，与 llmcreate.Creator 同一装配口径）。
@@ -55,7 +56,8 @@ func (c *Client) embedOnce(ctx context.Context, texts []string) ([][]float64, er
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.HTTP.Do(req)
+	// 凭证经 platformtoken.Attach 附加（REQ-209：启用 PLATFORM_TOKEN 的部署非回环调用须持凭证）
+	resp, err := c.HTTP.Do(platformtoken.Attach(req))
 	if err != nil {
 		return nil, fmt.Errorf("调用主平台 embedding 代理失败: %w", err)
 	}
@@ -64,8 +66,15 @@ func (c *Client) embedOnce(ctx context.Context, texts []string) ([][]float64, er
 		Vectors [][]float64 `json:"vectors"`
 		Error   string      `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return nil, fmt.Errorf("embedding 代理响应解析失败: %w", err)
+	jerr := json.NewDecoder(resp.Body).Decode(&res)
+	if resp.StatusCode != http.StatusOK { // 非 2xx 按状态归一（与 llmcreate.callProxy 同口径，REQ-209 顺修）
+		if res.Error != "" {
+			return nil, fmt.Errorf("embedding 代理错误（HTTP %d）: %s", resp.StatusCode, res.Error)
+		}
+		return nil, fmt.Errorf("embedding 代理错误（HTTP %s）", resp.Status)
+	}
+	if jerr != nil {
+		return nil, fmt.Errorf("embedding 代理响应解析失败: %w", jerr)
 	}
 	if res.Error != "" {
 		return nil, fmt.Errorf("embedding 代理错误: %s", res.Error)

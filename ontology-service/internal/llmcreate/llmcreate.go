@@ -17,6 +17,7 @@ import (
 	"time"
 
 	pkgspec "github.com/ontoagents/ontoagents/pkg/ontology/spec"
+	"github.com/ontoagents/ontoagents/pkg/platformtoken"
 
 	"github.com/ontoagents/ontoagents/ontology-service/internal/qualitygate"
 	"github.com/ontoagents/ontoagents/ontology-service/internal/seed"
@@ -280,30 +281,18 @@ func buildPrompt(description, extraHint string, fixErrors []string, cqs []string
 // RawChat 自由文本对话（REQ-103 模式 A 补全轮归纳用）：同一平台代理，不做 schema 约束。
 func (c *Creator) RawChat(ctx context.Context, prompt string) (reply string, usage any, err error) {
 	body, _ := json.Marshal(map[string]any{"prompt": prompt, "schema": `{"type":"object","properties":{"reply":{"type":"string"}},"required":["reply"]}`})
-	resp, err := c.doGenerate(ctx, body)
+	draft, usage, err := c.callProxy(ctx, body)
 	if err != nil {
-		return "", nil, fmt.Errorf("调用主平台模型代理失败: %w", err)
-	}
-	defer resp.Body.Close()
-	var res struct {
-		DraftJSON string `json:"draft_json"`
-		Usage     any    `json:"usage"`
-		Error     string `json:"error"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return "", nil, fmt.Errorf("主平台响应解析失败: %w", err)
-	}
-	if res.Error != "" {
-		return "", nil, fmt.Errorf("主平台模型代理错误: %s", res.Error)
+		return "", nil, err
 	}
 	// 期望 {"reply": "..."}；容忍模型直接输出纯文本
 	var wrapped struct {
 		Reply string `json:"reply"`
 	}
-	if json.Unmarshal([]byte(res.DraftJSON), &wrapped) == nil && strings.TrimSpace(wrapped.Reply) != "" {
-		return wrapped.Reply, res.Usage, nil
+	if json.Unmarshal([]byte(draft), &wrapped) == nil && strings.TrimSpace(wrapped.Reply) != "" {
+		return wrapped.Reply, usage, nil
 	}
-	return res.DraftJSON, res.Usage, nil
+	return draft, usage, nil
 }
 
 func (c *Creator) callGenerate(ctx context.Context, prompt string) (draft string, usage any, err error) {
@@ -314,6 +303,13 @@ func (c *Creator) callGenerate(ctx context.Context, prompt string) (draft string
 // schema 参数化；返回模型输出的 JSON 字符串（调用方自行解析）与 usage；错误归一与 callGenerate 一致。
 func (c *Creator) Chat(ctx context.Context, prompt, schema string) (draft string, usage any, err error) {
 	body, _ := json.Marshal(map[string]any{"prompt": prompt, "schema": schema})
+	return c.callProxy(ctx, body)
+}
+
+// callProxy 统一代理调用与响应归一（RawChat/Chat 共用）：非 2xx 按状态归一透出（REQ-209
+// 顺修——原实现只认响应体 error 字段，401 准入 JSON 凑巧带 error 才可见，其余状态误报
+// 「响应解析失败」）；错误体 error 字段优先，随后状态码兜底。
+func (c *Creator) callProxy(ctx context.Context, body []byte) (draft string, usage any, err error) {
 	resp, err := c.doGenerate(ctx, body)
 	if err != nil {
 		return "", nil, fmt.Errorf("调用主平台模型代理失败: %w", err)
@@ -324,8 +320,15 @@ func (c *Creator) Chat(ctx context.Context, prompt, schema string) (draft string
 		Usage     any    `json:"usage"`
 		Error     string `json:"error"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
-		return "", nil, fmt.Errorf("主平台响应解析失败: %w", err)
+	jerr := json.NewDecoder(resp.Body).Decode(&res)
+	if resp.StatusCode != http.StatusOK {
+		if res.Error != "" {
+			return "", nil, fmt.Errorf("主平台模型代理错误（HTTP %d）: %s", resp.StatusCode, res.Error)
+		}
+		return "", nil, fmt.Errorf("主平台模型代理错误（HTTP %s）", resp.Status)
+	}
+	if jerr != nil {
+		return "", nil, fmt.Errorf("主平台响应解析失败: %w", jerr)
 	}
 	if res.Error != "" {
 		return "", nil, fmt.Errorf("主平台模型代理错误: %s", res.Error)
@@ -333,7 +336,8 @@ func (c *Creator) Chat(ctx context.Context, prompt, schema string) (draft string
 	return res.DraftJSON, res.Usage, nil
 }
 
-// doGenerate 统一 POST（ctx 贯穿：异步 job 取消 / 请求断连即时中止上游调用，REQ-271）。
+// doGenerate 统一 POST（ctx 贯穿：异步 job 取消 / 请求断连即时中止上游调用，REQ-271）；
+// 凭证经 platformtoken.Attach 附加（REQ-209：启用 PLATFORM_TOKEN 的部署非回环调用须持凭证）。
 func (c *Creator) doGenerate(ctx context.Context, body []byte) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		strings.TrimRight(c.PlatformURL, "/")+"/api/ontology-llm/generate", bytes.NewReader(body))
@@ -341,5 +345,5 @@ func (c *Creator) doGenerate(ctx context.Context, body []byte) (*http.Response, 
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	return c.HTTP.Do(req)
+	return c.HTTP.Do(platformtoken.Attach(req))
 }

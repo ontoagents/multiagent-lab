@@ -8,6 +8,7 @@ use (
 	./ontology-service
 	./pkg/ontology/spec
 	./pkg/migrate
+	./pkg/platformtoken
 	./pkg/sparqlguard
 	./runtime-manager
 )
