@@ -865,6 +865,14 @@ html[data-mode='dark'] .onto-engine-item:hover { border-color: #3b4266; box-shad
   max-width: 48px !important;
   overflow: hidden;
 }
+/* 收起态配套（工程看板右缘空白报障）：antd Splitter 两面板均为定宽 basis（flex-grow:0）——
+   左栏被上一规则压到 48px 后，内容面板 basis 仍按收起前宽度（容器−记忆宽）分配，
+   余量（记忆宽−48px，默认 140px）落右缘成大片空白。允许内容面板 grow 吃掉余量；
+   展开态两面板 basis 恰好铺满容器（余量 0），此规则不匹配，拖拽与宽度记忆均不受影响。 */
+.sidebar-panel:has(> .sidebar[data-collapsed='1']) ~ .ant-splitter-panel,
+.sidebar-panel:has(> aside[aria-label$='（已收起）']) ~ .ant-splitter-panel {
+  flex-grow: 1 !important;
+}
 
 /* ---- REQ-536/M390 暗色收编：pages.css 硬编码 hex 的暗色覆盖（亮色不动零回归；验收=暗色首启无浅灰压浅灰） ---- */
 html[data-mode='dark'] .hit { border-left-color: #3a3f55; }
