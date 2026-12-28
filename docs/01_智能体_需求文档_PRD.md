@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.85 ｜ 2026-12-25 ｜（v3.85=**REQ-209 部署缺口收口：卫星出站凭证透传——OntoChat 生成草稿 401 修复 ✅**〔沿 REQ-209 不领新号——ontology-service/runtime-manager 出站调用主平台 /api/* 经 pkg/platformtoken 按 PLATFORM_TOKEN env 附加 X-Platform-Token，compose/helm 同步透传；代理调用非 2xx 按状态归一；详录迭代表 v3.85/20 的 4.353/16 号 v0.31〕）；前版 v3.84=§3.47 **REQ-675-b1a2 A2A 连接器卡地址多形态兼容 交付 ✅**〔拉卡候选序放宽——显式卡地址直用＋well-known 惯例优先＋`<端点>/agent-card.json` 变体回退，第三方 A2A 实现（dsh-a2a 插件）可注册握手；详录本节 §3.47/20 的 4.352〕）；前版 v3.83=§3.46 **REQ-674-6dc7 任务快建「补详情」增加目标输入 交付 ✅**〔补详情增「目标」多行输入，留空取一句话标题——详情目标区与智能体简报不再空白；详录本节 §3.46/20 的 4.351〕）；前版 v3.82=§3.44 **REQ-671 四迭代·实例化映射上下文展示 ✅**〔映射弹窗增「来源任务信息」块（原任务名＋目标＋验收）与负责人行「负责节点」副行（阶段·节点名）——映射人选的判断依据；详录 01 §3.44 四迭代注/20 的 4.349〕）；更早前版逐版摘要见迭代表）。
+> 状态：Draft v3.86 ｜ 2026-12-28 ｜（v3.86=§3.48 **REQ-676-ff89 智能体运行时分域整理 立项 📋**〔runner/assembler 四域归位——54~56 号域档总体实现方案补齐轮的分层实测评估收口；REQ-390③「Service 分域拆 interface 评估」留专项的本件落地收口；零行为变更，只立项不开发；详录本节 §3.48〕）；前版 v3.85=**REQ-209 部署缺口收口：卫星出站凭证透传——OntoChat 生成草稿 401 修复 ✅**〔沿 REQ-209 不领新号——ontology-service/runtime-manager 出站调用主平台 /api/* 经 pkg/platformtoken 按 PLATFORM_TOKEN env 附加 X-Platform-Token，compose/helm 同步透传；代理调用非 2xx 按状态归一；详录迭代表 v3.85/20 的 4.353/16 号 v0.31〕）；前版 v3.84=§3.47 **REQ-675-b1a2 A2A 连接器卡地址多形态兼容 交付 ✅**〔拉卡候选序放宽——显式卡地址直用＋well-known 惯例优先＋`<端点>/agent-card.json` 变体回退，第三方 A2A 实现（dsh-a2a 插件）可注册握手；详录本节 §3.47/20 的 4.352〕）；前版 v3.83=§3.46 **REQ-674-6dc7 任务快建「补详情」增加目标输入 交付 ✅**〔补详情增「目标」多行输入，留空取一句话标题——详情目标区与智能体简报不再空白；详录本节 §3.46/20 的 4.351〕）；前版 v3.82=§3.44 **REQ-671 四迭代·实例化映射上下文展示 ✅**〔映射弹窗增「来源任务信息」块（原任务名＋目标＋验收）与负责人行「负责节点」副行（阶段·节点名）——映射人选的判断依据；详录 01 §3.44 四迭代注/20 的 4.349〕）；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -1102,6 +1102,18 @@
 
 > **REQ-675 交付注（验证证据=20 号 4.352）**：①`cardURL`→`cardCandidates` 候选序＋`FetchAgentCard` 回退循环（网络层失败与非 404 不回退；候选尽用聚合错误诚实列出各候选结局）；②连接器表单 A2A URL 字段说明与 config.url 校验提示同步多形态口径；③单测 `TestFetchAgentCardMultiFormCardPath` 六组（显式直用/404 回退/well-known 优先不试变体/200 非卡片回退/双候选聚合报错/401 不回退）；④真机 E2E：临时栈（:8095 临时库）对接 dsh 插件实例——注册握手「握手成功：A2A（1 项技能，transport JSONRPC），A2A 1.0」＋test 探测 ok＋Bearer 123456 直连对照（无凭据 -32040/有凭据过鉴权至方法层）；夹具已清；⑤边界=委派面方法名方言未通（插件 PascalCase vs 规范 slash）；真模型轮需 dsh 侧模型凭据；均不在本单。
 
+### 3.48 智能体运行时分域整理（REQ-676-ff89，2026-12-28 立项 📋 只立项不开发）
+
+> **批述段**：54~56 号域档「总体实现方案」补齐轮（2026-12-28）对三域代码分层的实测评估收口——评估结论：Context 职责约 1500+ 行散落（runner.go 组装段＋召回链 ≈400 行、assembler.go 提示词装配 ≈220 行）；runner.go 2354 行中 Loop 主干仅约 58%，混装沙箱/代理透传（runDocker/runA2AProxy ≈250 行）、对比编排（RunCompare pane 族 ≈190 行）、本体度量（≈80 行）；assembler.go 2543 行三域强交织（Graph 协作装配族 ≈21 函数与 Harness step 系、提示词段同文件）。REQ-390③「chat.Service 分域拆 interface 评估」自 2026-10-24 留专项未启动——本件为其评估收口的落地件。拍板=**零行为变更的文件级归位**（语句逐字搬移沿 REQ-390② 纪律），不改接口不改行为；token 估算口径统一与 injection_ratio 单位修复属行为面改动，明确不做（另行评估）。
+>
+> **范围**：①runner.go（2354 行→预期约 1400）：召回链族（recallKB/recallCompanion/recallMemory/recallChainWithExternal/persistRecallInjections/messagesChars/contextModeLabel）→`recall.go`；执行后端透传（runDocker/runA2AProxy/agentdRunRequest）→`execution_backends.go`；对比编排（RunCompare/pane 族）→`compare.go`；本体度量（recordOntologyHit/RecordOntologyCited）→`ontology_metrics.go`。②assembler.go（2543 行→预期约 1600）：协作装配族（assembleProject/assembleMention/assembleAgentAsTool/assembleA2A\*/assembleCLI\*/assembleExternalMemberAgents/externalMemberApproval/approveExternalMembers/assembleWorkflow/assemblePlanExecute/assembleTransfer/buildOne 等）→`collab_assembly.go`；提示词装配族（composeInstruction 系/onchat·ontoOps 纪律段/instructionSegments/summarizeTriggerTokens）→`prompt_assembly.go`。③context.go 头注陈旧修正（「已有状态下不再叠加压缩」已被 REQ-631 重合并推翻未同步）＋六类子题分节注释；压缩族（summarizeContext/resolveCompactAgent）小拆 `compact.go` 评估。④Service 字段注释分组（11 注入＋7 并发状态）＋runConsumer 职责拆分评估（事件翻译/usage 结算/交付卡 helper）——评估件，结论记交付注。
+>
+> **验收**：chat 包全量单测绿＋受影响包 `-race`（沿 REQ-522 基线）；docsize 拆后各文件不超阈值；零行为变更以既有测试全绿为证。**边界（不做）**：token 估算口径统一（EstimateTokens vs charTokenWeight）与 injection_ratio 单位修复（行为面另行评估）；workflow 包 dag 装配接线（REQ-552 余项独立边界，56 号 §五.1）；web 侧拆分已由 REQ-401 承载不重复。
+
+| REQ | M | 一句话 | 状态 |
+| --- | --- | --- | --- |
+| REQ-676-ff89 | M486-ff89 | runner/assembler 按 Loop·Context·Harness·Graph 四域拆分归位＋context.go 头注修正＋Service 分组/runConsumer 拆分评估（零行为变更） | 📋 2026-12-28 立项，待领取 |
+
 ## 4. 功能需求清单（汇总与优先级）
 
 | 编号 | 功能 | 优先级 | 学习目标 |
@@ -1354,6 +1366,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.86 | 2026-12-28 | **§3.48 REQ-676-ff89 智能体运行时分域整理 立项 📋（runner/assembler 四域归位——REQ-390③ 评估收口落地件；零行为变更只立项不开发）**（详录=§3.48 批节；基底 eac28d16） | 董奎 × 协作 Agent |
 | v3.85 | 2026-12-25 | **REQ-209 缺口收口 ✅ 卫星出站凭证透传（OntoChat 生成草稿 401 修复；沿 REQ-209 不领新号）**（卫星调主平台 /api/* 经 pkg/platformtoken 附加凭证＋compose/helm 透传；详录=20 号 4.353/16 号 v0.31；基底 8f3a0735） | 董奎 × 协作 Agent |
 | v3.82 | 2026-12-24 | **§3.44 REQ-671 四迭代·实例化映射上下文展示 ✅**（映射弹窗增来源任务信息块＋负责人行负责节点副行——人选判断依据；详录=§3.44 四迭代注/20 号 4.349；基底 5162e86d） | 董奎 × 协作 Agent |
 | v3.84 | 2026-12-25 | **§3.47 REQ-675-b1a2 A2A 连接器卡地址多形态兼容 交付 ✅（显式直用＋well-known 优先＋变体回退——dsh-a2a 插件等第三方实现可注册握手）**（详录=§3.47 批节＋交付注/20 号 4.352；基底 e8b4326e） | 董奎 × 协作 Agent |
