@@ -54,9 +54,9 @@ if [ "$STAGE_ONLY" != "1" ]; then
   fi
   echo "[build] 三服务编译（$(uname -m)）..."
   mkdir -p "$MACOS_DIR/build/bin"
-  (cd backend && go build -trimpath -o "$MACOS_DIR/build/bin/backend" ./cmd/backend)
-  (cd ontology-service && go build -trimpath -o "$MACOS_DIR/build/bin/ontologyd" ./cmd/ontologyd)
-  (cd runtime-manager && go build -trimpath -o "$MACOS_DIR/build/bin/runtimed" ./cmd/runtimed)
+  (cd services/backend && go build -trimpath -o "$MACOS_DIR/build/bin/backend" ./cmd/backend)
+  (cd services/ontology-service && go build -trimpath -o "$MACOS_DIR/build/bin/ontologyd" ./cmd/ontologyd)
+  (cd services/runtime-manager && go build -trimpath -o "$MACOS_DIR/build/bin/runtimed" ./cmd/runtimed)
   # ---- oxigraph 引擎内置（REQ-321 零捆绑口径 2026-10-15 反转）----
   # 官方 release v0.5.11 双架构下载 + lipo 合成 universal（Intel/Apple Silicon 一包双跑）；
   # 单架构下载或 lipo 不可用（CLT 损坏机）回落本机可达架构；全败则不内置（首启一键安装兜底）。
@@ -120,8 +120,8 @@ if [ "$SHELL_KIND" = "go" ]; then
   cp "$MACOS_DIR/shell/window.applescript" "$RES/shell/window.applescript"
   chmod +x "$APP/Contents/MacOS/OntoAgents" "$RES/bin/"*
   cp -R "$REPO/web/dist" "$RES/web/dist"
-  cp -R "$REPO/ontology-service/migrations" "$RES/migrations/ontology-service"
-  cp -R "$REPO/runtime-manager/migrations" "$RES/migrations/runtime-manager"
+  cp -R "$REPO/services/ontology-service/migrations" "$RES/migrations/ontology-service"
+  cp -R "$REPO/services/runtime-manager/migrations" "$RES/migrations/runtime-manager"
   # REQ-570 四区收敛：docs/ 一处即覆盖 handbook（现状手册）/research（调研）/learning
   #（学习资产）三子区——原 platform-knowledge/ 拷贝退役（launcher KNOWLEDGE_ROOT 指 docs/handbook）
   cp -R "$REPO/docs" "$RES/docs"
@@ -141,8 +141,8 @@ else
   mkdir -p "$TRES/migrations/ontology-service" "$TRES/migrations/runtime-manager" \
            "$TRES/tools/rdf-sidecar" "$TSRC/bin"
   cp -R "$REPO/web/dist" "$TRES/web-dist"
-  cp "$REPO/ontology-service/migrations/"*.sql "$TRES/migrations/ontology-service/"
-  cp "$REPO/runtime-manager/migrations/"*.sql "$TRES/migrations/runtime-manager/"
+  cp "$REPO/services/ontology-service/migrations/"*.sql "$TRES/migrations/ontology-service/"
+  cp "$REPO/services/runtime-manager/migrations/"*.sql "$TRES/migrations/runtime-manager/"
   cp "$REPO/tools/rdf-sidecar/sidecar.py" "$TRES/tools/rdf-sidecar/"
   # REQ-570 四区收敛：docs/ 一处即覆盖 handbook/research/learning 三子区——
   # 原 platform-knowledge/ 拷贝退役（launcher KNOWLEDGE_ROOT 指 docs/handbook）

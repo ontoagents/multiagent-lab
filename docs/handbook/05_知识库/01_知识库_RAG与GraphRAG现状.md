@@ -109,7 +109,7 @@ KG 抽取配置（模型/提示词覆写/本体挂载/语料预算）为**库级
 本体构建栏「由知识库构建本体」（D-O14）的数据源全部来自 KB，设计实现分两端：
 
 - **KB 侧选择器**：`GET /api/kbs/selectable-for-ontology-build`——RAG 库含 chunk_count，GraphRAG 库含 chunk_count+entity_count+relation_count；前端按 mode 徽标分组。
-- **本体侧编排**（`backend/internal/ontobuild`，独立包避免 kb→chat 回环）：策略 A `POST /api/ontologies/build-from-kb`（chunk-llm：chunk 池→LLM 抽 spec_json，复用 `/api/ontology-llm/generate`+CQ 引导）；策略 B/C `POST /api/ontologies/kg-to-spec-json`（kg-direct KG 直转薄映射层 entity→Concept / relation→Relation / claim→Attribute；kg-llm-hybrid KG 初稿+LLM 校验补全）；KG 源为自研内置 backend（策略 B/C 均读自存表）。
+- **本体侧编排**（`services/backend/internal/ontobuild`，独立包避免 kb→chat 回环）：策略 A `POST /api/ontologies/build-from-kb`（chunk-llm：chunk 池→LLM 抽 spec_json，复用 `/api/ontology-llm/generate`+CQ 引导）；策略 B/C `POST /api/ontologies/kg-to-spec-json`（kg-direct KG 直转薄映射层 entity→Concept / relation→Relation / claim→Attribute；kg-llm-hybrid KG 初稿+LLM 校验补全）；KG 源为自研内置 backend（策略 B/C 均读自存表）。
 - **门禁**：三生成端点草稿统一经构建平面 Spec.Validate+quality/check 快评（校验管线只有一条，degraded 降级标注）。
 - **学习价值闭环**：「文本→三种语义资产形态」完整矩阵——RAG 片段（检索用）/ KG（GraphRAG 检索端点数据）/ 本体（本路径抽取），与本体侧构建/运行/消费/审计四环节形成映射。
 
@@ -125,9 +125,9 @@ KG 抽取配置（模型/提示词覆写/本体挂载/语料预算）为**库级
 
 ## 11. 代码落点
 
-- `backend/internal/kb/`：service.go（导入/CRUD）、async.go（后台索引队列）、route.go（SearchUnified 统一检索路由）、vector.go/qdrant.go（双 Store）、graphrag.go（KG 检索三步）、hybrid.go/ppr.go（混合检索）、automerge.go/disambig.go/entityvec.go（消歧与向量建议）、dimcheck.go（维度漂移）、richtext.go（富格式文本层）、wiki.go（LLM Wiki 摄取与检索臂）、evaldata（KB eval）。
-- `backend/internal/kg/`：kg.go/pipeline.go（抽取管线）、community.go/community_vec.go（社区与 embedding 臂）、globalqa.go（全局问答）。
-- `backend/internal/ontobuild/`：KB→本体三策略编排。
+- `services/backend/internal/kb/`：service.go（导入/CRUD）、async.go（后台索引队列）、route.go（SearchUnified 统一检索路由）、vector.go/qdrant.go（双 Store）、graphrag.go（KG 检索三步）、hybrid.go/ppr.go（混合检索）、automerge.go/disambig.go/entityvec.go（消歧与向量建议）、dimcheck.go（维度漂移）、richtext.go（富格式文本层）、wiki.go（LLM Wiki 摄取与检索臂）、evaldata（KB eval）。
+- `services/backend/internal/kg/`：kg.go/pipeline.go（抽取管线）、community.go/community_vec.go（社区与 embedding 臂）、globalqa.go（全局问答）。
+- `services/backend/internal/ontobuild/`：KB→本体三策略编排。
 - 迁移：008_kb_mode / 040_kb_wiki（wiki_page+wiki_hash）/ 057_knowledge_graph（KG 三表）/ 066_kb_doc_dim。
 
 ## 12. 风险登记（现行）

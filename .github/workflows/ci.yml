@@ -21,13 +21,13 @@ jobs:
         with:
           go-version: '1.25'
       - name: backend build
-        working-directory: backend
+        working-directory: services/backend
         run: go build ./...
       - name: backend vet
-        working-directory: backend
+        working-directory: services/backend
         run: go vet ./internal/...
       - name: backend test
-        working-directory: backend
+        working-directory: services/backend
         run: go test -count=1 ./internal/store/ ./internal/doccheck/ ./internal/api/ ./internal/chat/
 
   ontology-service:
@@ -38,13 +38,13 @@ jobs:
         with:
           go-version: '1.25'
       - name: ontology-service build
-        working-directory: ontology-service
+        working-directory: services/ontology-service
         run: go build ./...
       - name: ontology-service vet
-        working-directory: ontology-service
+        working-directory: services/ontology-service
         run: go vet ./...
       - name: ontology-service test
-        working-directory: ontology-service
+        working-directory: services/ontology-service
         run: go test -count=1 ./...
 
   runtime-manager:
@@ -55,13 +55,13 @@ jobs:
         with:
           go-version: '1.25'
       - name: runtime-manager build
-        working-directory: runtime-manager
+        working-directory: services/runtime-manager
         run: go build ./...
       - name: runtime-manager vet
-        working-directory: runtime-manager
+        working-directory: services/runtime-manager
         run: go vet ./...
       - name: runtime-manager test
-        working-directory: runtime-manager
+        working-directory: services/runtime-manager
         run: go test -count=1 ./...
 
   pkg:

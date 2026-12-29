@@ -9,8 +9,8 @@ require (
 	github.com/ontoagents/ontoagents/pkg/sparqlguard v0.0.0
 )
 
-replace github.com/ontoagents/ontoagents/pkg/ontology/spec => ../pkg/ontology/spec
+replace github.com/ontoagents/ontoagents/pkg/ontology/spec => ../../pkg/ontology/spec
 
-replace github.com/ontoagents/ontoagents/pkg/platformtoken => ../pkg/platformtoken
+replace github.com/ontoagents/ontoagents/pkg/platformtoken => ../../pkg/platformtoken
 
-replace github.com/ontoagents/ontoagents/pkg/sparqlguard => ../pkg/sparqlguard
+replace github.com/ontoagents/ontoagents/pkg/sparqlguard => ../../pkg/sparqlguard

@@ -1,14 +1,14 @@
 go 1.25.0
 
 use (
-	./backend
+	./services/backend
 	./deploy/macos/launcher
 	./deploy/windows/launcher
 	./deploy/windows/setup
-	./ontology-service
+	./services/ontology-service
 	./pkg/ontology/spec
 	./pkg/migrate
 	./pkg/platformtoken
 	./pkg/sparqlguard
-	./runtime-manager
+	./services/runtime-manager
 )

@@ -29,7 +29,7 @@ synced: 2026-12-28
 
 harness = 模型之外「怎么把事做安全、做扎实」的一层。五层视角（Model/Context/Harness/Loop/Graph）中，**归 harness**：工具面（装配/来源/前缀）、防护（hooks/SSRF/安全根）、审批 gating、验证背压、重试、沙箱执行后端；**不归**：Context（预算/压缩/剪枝/召回）、Loop（迭代上限/轮间 checkpoint/续跑）、Model（连接/采样/推理后端选择）。侧板配置页签跨层聚合呈现，层职责以本口径为准。
 
-**实现形态＝三个支点的组合**（backend/）：
+**实现形态＝三个支点的组合**（services/backend/）：
 
 1. **工具装饰链**——所有工具统一为 Eino `BaseTool`，装配期按固定次序逐层包装（封顶→容错→归一→审批→hooks）；harness 不改 Eino ADK 的图结构，只改挂进图的工具对象——模型调用任何工具都必须穿过整条链（§1.5）。
 2. **ctx 事件汇**——运行开始时 `tool.WithEventSink` 把回调挂进 ctx（runner.go runOnce）；装配层与各包装层经 `tool.EmitEvent`（tool/sink.go）发结构化审计事件，与常规运行事件同走 `emitAndRecord`（SSE＋run_event 落库同源）；无汇（非运行期/单测）静默跳过。

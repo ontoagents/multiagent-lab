@@ -62,6 +62,9 @@ func main() {
 	//（CLI 外部成员装配与外部推理执行同源，避免双注册表探测口径分叉）
 	// REQ-670：托管安装目录（<DB 同级>/bin，探测序托管优先→PATH 兜底）先于注册表注入
 	inference.SetManagedBinDir(filepath.Join(filepath.Dir(dbPath), "bin"))
+	// REQ-677-2b2d：ACP 会话映射落 <DB 同级>（生产与默认 cwd 相对落点 backend/data/ 同值——
+	// 收口的是测试/其他 cwd 启动时的落点漂移；env ACP_SESSION_MAP 仍最优先）
+	inference.SetSessionMapPath(filepath.Join(filepath.Dir(dbPath), "acp_sessions.json"))
 	infReg := inference.NewRegistry() // M13/D-O13 §6.16：推理后端注册表（eino-adk + 外部 CLI）
 	// REQ-635-ed8b/M443①：连接器 kind=acp → 通用 ACP 后端同步注册（幂等；配置缺失诚实跳过）
 	chat.SyncACPBackends(infReg, st, box)

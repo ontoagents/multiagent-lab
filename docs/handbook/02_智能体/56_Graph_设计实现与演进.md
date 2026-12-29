@@ -17,7 +17,7 @@ synced: 2026-12-28
 
 ### 1.1 定义与实现形态
 
-Graph = 「多个智能体怎么组队与流转」的一层。**实现形态＝三个支点的组合**（backend/）：
+Graph = 「多个智能体怎么组队与流转」的一层。**实现形态＝三个支点的组合**（services/backend/）：
 
 1. **描述即路由的委派语义**——不做中心路由器：成员经 `buildOne` 全量装配（各自模型/工具/技能/指令）后包装为 ADK `AgentTool`（function name=成员名），协调者按成员 description 自主决定何时委派给谁；`ExternalMemberProfile`（REQ-429）把 A2A 卡片/CLI 探测能力矩阵注入成员画像强化该语义。委派韧性三件套（REQ-319）：错误降级回喂、per-member 超时、`subagent.delegate` 委派单事件。
 2. **装配期拓扑一次定型**——`Assemble` 按会话 scope 分发：项目会话经 `assembleProjectConv` 按 `collab_mode × workflow_mode × mentions` 分发到七种协作形态（§1.3）；运行期不再改变拓扑， intervene（steer/pause）走轮界安全点（55 号承载）。

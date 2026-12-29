@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.87 ｜ 2026-12-29 ｜（v3.87=§3.48 **REQ-676-ff89 智能体运行时分域整理 交付 ✅**〔chat 三巨石按五域归位——新立 recall/execution_backends/compare/ontology_metrics/collab_assembly/prompt_assembly/model_assembly/compact 八域件，runner 2354→1608、assembler 2543→983、context 605→535；零行为变更语句逐字搬移；REQ-390③ 评估收口；详录本节 §3.48 交付注/20 的 4.354〕）；前版 v3.86=§3.48 REQ-676-ff89 立项 📋；前版 v3.85=REQ-209 卫星出站凭证透传修复 ✅；更早前版逐版摘要见迭代表）。
+> 状态：Draft v3.88 ｜ 2026-12-29 ｜（v3.88=§3.49 **REQ-677-2b2d 仓库结构归拢与引擎落位收口 交付 ✅**〔三服务归拢 services/——module path 不变 import 零改动，引用面 ~20 文件全量更新；fuseki serve 工作目录固定＋ACP 会话映射 DB 同级注入＋冒烟命名约定；详录本节 §3.49 交付注/20 的 4.355〕）；前版 v3.87=§3.48 REQ-676-ff89 分域整理交付 ✅；前版 v3.86=§3.48 REQ-676-ff89 立项 📋；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -1116,6 +1116,16 @@
 
 > **REQ-676-ff89 交付注（2026-12-29，验证证据=20 号 4.354；runConsumer 拆分评估结论见④）**：①runner.go 2354→1608——四族拆出 `recall.go`（231 行：RecallProvider/recallChain/recallKB/recallCompanion/recallMemory/persistRecallInjections/messagesChars/contextModeLabel/injectSourceLabelCN）/`execution_backends.go`（271 行：runDocker/runA2AProxy/agentdRunRequest）/`compare.go`（211 行：RunCompare/resolvePaneAgent/paneConversation/paneAgent/paneMetaJSON/PaneConfig）/`ontology_metrics.go`（90 行：RecordOntologyCited/recordOntologyHit）。②assembler.go 2543→983——三族拆出 `collab_assembly.go`（1220 行：assembleProject 系七形态/assembleMention/assembleAgentAsTool/assembleTransfer/assembleWorkflow/assemblePlanExecute/buildOne/A2A·CLI 成员规格族/approveExternalMembers/connectorEnv/coordNameOf/agentBuild·agentMeta/requireAgentToolFields/IsSelfA2AEndpoint/buildExtContext/projectFileSummary/extContextDecorator）/`prompt_assembly.go`（153 行：composeInstruction 系/onchat·ontoOps 纪律段/instructionSegments）/`model_assembly.go`（226 行：newChatModelAgent/buildModel/buildModelFailover/modelRetryConfig·modelRetryMax/messageHasEmittedContent/patchedUnknownToolResult/ModelNotConfiguredError）。③context.go 605→535——`compact.go`（108 行：contextState/resolveCompactAgent/canSummarize/summarizeContext/summarizeModel＋summarizeTriggerTokens 自 assembler 归入压缩域）＋头注陈旧口径修正（「已有状态下不再叠加压缩」→REQ-631② 重合并已推翻）＋预算/历史还原/主入口三分节注释。④Service 字段分组注释（依赖注入 11 项〔含三单测缝〕/并发运行状态 7 项）；**runConsumer 拆分评估结论=不拆**——事件翻译与 usage 结算共享 rc 状态机（缓冲/配对计数/终态标志），拆文件徒增跳转不增内聚，评估记档维持单件。零行为变更=语句逐字搬移（沿 REQ-390② 纪律），注释仅文件头/分节/分组。**验证**：go build 全仓＋go vet 绿＋chat 包全量 `-count=1` 28.9s 绿＋分域子集（装配/运行管线 -run 两批）先行绿；**-race 未跑**（本机无 cgo C 编译器，与 REQ-522 基线环境差异，如实记录——沿基线环境补跑）；doccheck ✅。**边界（未做，沿批节）**：token 估算口径统一与 injection_ratio 单位修复（行为面另行评估）；workflow dag 装配接线（REQ-552 独立边界）。
 
+### 3.49 仓库结构归拢与引擎落位收口（REQ-677-2b2d，2026-12-29 领号即交付 ✅）
+
+> **批述段**：开发者指令「继续执行 L2 和 L3……目录结构按功能作用划分清晰、一眼能看出系统模块结构」（L0/L1 已于目录可读性治理轮交付 a9aabb25；L3 形态经三方案对比〔合并单 module/仅 services/平铺维持〕开发者拍板「仅 services/」）。**L2 落位收口**：①fuseki.go serve 固定工作目录=引擎工作目录（FUSEKI_BASE 默认 `<cwd>/run` 随父进程漂移——根 run/ 与包内 run/ 两处散落史；落引擎目录与 config/数据同处，删除引擎即全含）；②ACP 会话映射 SetSessionMapPath 注入 DB 同级（生产 backend/ cwd 下落点不变，收口测试/其他 cwd 漂移；env ACP_SESSION_MAP 优先级不变）＋冒烟子目录命名约定 `req<N>[-变体]`（CONTRIBUTING）。**L3 目录归拢**：三服务目录 git mv 入 `services/`——Go module path 不变＝import 零改动；三服务独立部署单元边界保留（compose/helm 三服务/三 DB/三 Dockerfile 1:1 映射保持，代码结构=部署结构）。
+>
+> **交付注（验证证据=20 号 4.355）**：**L2**：①`runtime-manager/internal/engine/fuseki/fuseki.go` serveCmd.Dir=dir；②`cmd/backend/main.go`＋`internal/inference/acp.go` SetSessionMapPath（沿 SetManagedBinDir 先例）。**L3 引用面全量更新**：go.work use×3、双卫星 go.mod replace×6（`../pkg`→`../../pkg`）、ci.yml working-directory×9、website-deploy.yml 触发路径、deploy/docker-compose.yml dockerfile×3、Dockerfile×4 COPY 源路径（容器内目标不变）、run-dev.sh（cd 与构建输出 `../data`→`../../data`）、run-dev.ps1（Push-Location/输出路径）、deploy/macos/build.sh×7、deploy/windows/build.ps1×7、.dockerignore 头注、AGENTS 任务表×2、README×2 目录节（services/ 分组）、CONTRIBUTING 速查表＋冒烟命名、handbook 16 号部署档（6 处＋路径迁移注）/53~56 支点锚点/05_知识库/03_工程/04_本体五栏——共约 20 文件；历史快照不改（01/02 迭代表行、research、deploy/windows/README 交付注、02 §1 冻结目录树）。**验证**：10 个 Go module 本机编译 9 绿（deploy/macos/launcher 为 unix-only syscall 本机不编——平台差异非本件，CI mac runner 承载）；backend chat/inference/store/api 四包全量绿（67.4s/38.5s/48.4s/55.4s）＋runtime-manager oxigraph/store 绿＋ontology-service 19 包绿＋windows launcher/setup/agentd/ontoapi build 绿＋compose config 绿＋run-dev.sh `bash -n` 绿；**fuseki Real 测试本机基线即 FAIL**（Windows JVM 文件锁＋REQ-500 已知非确定性——git stash 对照实锤与 L2① 无关，沿 CI/真实环境复验）。**诚实边界**：CI 全绿待推送后 runner 验证（working-directory/触发路径已同步）；桌面打包脚本改动未经真机打包复验。
+
+| REQ | M | 一句话 | 状态 |
+| --- | --- | --- | --- |
+| REQ-677-2b2d | M487-2b2d | 三服务归拢 services/（module path 不变）＋fuseki 工作目录固定＋ACP 会话映射 DB 同级注入＋冒烟命名约定 | ✅ 2026-12-29 交付（验证 20 号 4.355） |
+
 ## 4. 功能需求清单（汇总与优先级）
 
 | 编号 | 功能 | 优先级 | 学习目标 |
@@ -1368,6 +1378,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.88 | 2026-12-29 | **§3.49 REQ-677-2b2d 仓库结构归拢与引擎落位收口 交付 ✅（三服务归拢 services/——module path 不变；fuseki 落位固定＋ACP 映射 DB 同级＋冒烟命名约定）**（详录=§3.49 批节＋交付注/20 号 4.355；基底 a9aabb25） | 董奎 × 协作 Agent |
 | v3.87 | 2026-12-29 | **§3.48 REQ-676-ff89 智能体运行时分域整理 交付 ✅（三巨石五域归位——八域件新立，零行为变更；REQ-390③ 收口）**（详录=§3.48 批节＋交付注/20 号 4.354；基底 1f485b18） | 董奎 × 协作 Agent |
 | v3.86 | 2026-12-28 | **§3.48 REQ-676-ff89 智能体运行时分域整理 立项 📋（runner/assembler 四域归位——REQ-390③ 评估收口落地件；零行为变更只立项不开发）**（详录=§3.48 批节；基底 eac28d16） | 董奎 × 协作 Agent |
 | v3.85 | 2026-12-25 | **REQ-209 缺口收口 ✅ 卫星出站凭证透传（OntoChat 生成草稿 401 修复；沿 REQ-209 不领新号）**（卫星调主平台 /api/* 经 pkg/platformtoken 附加凭证＋compose/helm 透传；详录=20 号 4.353/16 号 v0.31；基底 8f3a0735） | 董奎 × 协作 Agent |

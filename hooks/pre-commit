@@ -3,7 +3,7 @@
 # 启用（每环境一次）：git config core.hooksPath hooks
 # 失败先定位并修复；代理不得自行用 --no-verify 绕过（AGENTS 纪律 2）。
 echo "[pre-commit] doccheck 文档一致性门禁运行中…"
-cd backend && go test -count=1 ./internal/doccheck || {
+cd services/backend && go test -count=1 ./internal/doccheck || {
   echo ""
   echo "✗ doccheck 未过（见上）。修复本次问题后重试；若由并行改动或环境阻塞引起，记录证据和未验证项，不自动跳过门禁。"
   exit 1

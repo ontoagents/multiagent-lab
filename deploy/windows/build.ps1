@@ -37,9 +37,9 @@ New-Item -ItemType Directory -Force -Path @(
 
 # ---- 1. 三服务（现代码纯 Go；-s -w 缩体积）----
 Step "编译三服务（windows/amd64）"
-Push-Location "$repo\backend";           go build -trimpath -ldflags "-s -w" -o "$staging\bin\backend.exe" ./cmd/backend; Pop-Location
-Push-Location "$repo\ontology-service";  go build -trimpath -ldflags "-s -w" -o "$staging\bin\ontologyd.exe" ./cmd/ontologyd; Pop-Location
-Push-Location "$repo\runtime-manager";   go build -trimpath -ldflags "-s -w" -o "$staging\bin\runtimed.exe" ./cmd/runtimed; Pop-Location
+Push-Location "$repo\services\backend";           go build -trimpath -ldflags "-s -w" -o "$staging\bin\backend.exe" ./cmd/backend; Pop-Location
+Push-Location "$repo\services\ontology-service";  go build -trimpath -ldflags "-s -w" -o "$staging\bin\ontologyd.exe" ./cmd/ontologyd; Pop-Location
+Push-Location "$repo\services\runtime-manager";   go build -trimpath -ldflags "-s -w" -o "$staging\bin\runtimed.exe" ./cmd/runtimed; Pop-Location
 
 # ---- 2. 客户端壳（tauri=定案壳技术；go=遗留 Go+WebView2 壳）----
 if ($Shell -eq "go") {
@@ -80,8 +80,8 @@ if (-not (Test-Path $oxi)) {
 
 # ---- 5. 迁移脚本 / sidecar / 内容目录 / README ----
 Step "组装迁移脚本与内容目录"
-Copy-Item "$repo\ontology-service\migrations\*.sql" "$staging\migrations\ontology-service\"
-Copy-Item "$repo\runtime-manager\migrations\*.sql"  "$staging\migrations\runtime-manager\"
+Copy-Item "$repo\services\ontology-service\migrations\*.sql" "$staging\migrations\ontology-service\"
+Copy-Item "$repo\services\runtime-manager\migrations\*.sql"  "$staging\migrations\runtime-manager\"
 Copy-Item "$repo\tools\rdf-sidecar\sidecar.py"      "$staging\tools\rdf-sidecar\"
 # REQ-570 四区收敛：docs/ 一处即覆盖 handbook（现状手册）/research（调研）/learning
 #（学习资产）三子区——原 platform-knowledge\ 拷贝退役（launcher KNOWLEDGE_ROOT 指 docs\handbook）
@@ -119,8 +119,8 @@ if ($Shell -eq "tauri") {
         New-Item -ItemType Directory -Force -Path "$tsrc\$d" | Out-Null
     }
     Copy-Item -Recurse -Force "$repo\web\dist" "$tres\web-dist"
-    Copy-Item "$repo\ontology-service\migrations\*.sql" "$tres\migrations\ontology-service\"
-    Copy-Item "$repo\runtime-manager\migrations\*.sql"  "$tres\migrations\runtime-manager\"
+    Copy-Item "$repo\services\ontology-service\migrations\*.sql" "$tres\migrations\ontology-service\"
+    Copy-Item "$repo\services\runtime-manager\migrations\*.sql"  "$tres\migrations\runtime-manager\"
     Copy-Item "$repo\tools\rdf-sidecar\sidecar.py"      "$tres\tools\rdf-sidecar\"
     # REQ-570 四区收敛：docs/ 一处即覆盖 handbook/research/learning 三子区——原
     # platform-knowledge\ 拷贝退役（launcher KNOWLEDGE_ROOT 指 docs\handbook）

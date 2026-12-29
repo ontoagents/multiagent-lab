@@ -102,7 +102,7 @@ Linux / macOS:
 # open http://localhost:8080
 ```
 
-First launch automatically initializes the SQLite database (`backend/data/platform.db`) and creates a preset DeepSeek model connection.
+First launch automatically initializes the SQLite database (`services/backend/data/platform.db`) and creates a preset DeepSeek model connection.
 
 ### Configure a model (required)
 
@@ -135,9 +135,10 @@ cd web && npm run dev               # terminal 2 (:5173, proxies API to :8080)
 ## 🗂 Repository Layout
 
 ```
-backend/             Go main platform backend (:8080, hosts the web UI; cmd/ has 3 entries: backend main service · agentd sandbox container process · ontoapi admin CLI)
-ontology-service/    Ontology build plane (:8091, multi-form assets / quality gate)
-runtime-manager/     Ontology runtime plane (:8090, engine profile management: oxigraph / fuseki)
+services/            Three backend services (Go, each an independent module & deployment unit — mirrors compose/helm)
+  backend/           Main platform (:8080, hosts the web UI; cmd/ has 3 entries: backend main service · agentd sandbox container process · ontoapi admin CLI)
+  ontology-service/  Ontology build plane (:8091, multi-form assets / quality gate)
+  runtime-manager/   Ontology runtime plane (:8090, engine profile management: oxigraph / fuseki)
 web/                 React 18 + Vite + TS frontend
 apps/desktop/        Desktop client (Tauri shell frontend, Windows / macOS; Go launcher modules live under deploy/windows|macos)
 pkg/                 Cross-service shared Go libraries (4 separate modules): migrate SQLite runner · ontology/spec spec_json shapes · platformtoken satellite credentials · sparqlguard SPARQL read-only guard
@@ -153,7 +154,7 @@ docs/research/       Process research archive (off the page & vector index)
 docs/learning/       Learning assets — in-app "learning assets" group + RAG
 ```
 
-**backend/internal/ — 23 packages in three groups** (standard Go layout; package doc comments carry REQ anchors):
+**services/backend/internal/ — 23 packages in three groups** (standard Go layout; package doc comments carry REQ anchors):
 
 - **Agent runtime domain**: chat (run pipeline · five layers) · tool (registry & primitives) · runtime (sandbox backends) · inference (model backends & external CLIs) · skill · workflow (DAG library) · agenteval (eval) · a2a · api (HTTP entry) · ontoapi (admin CLI library)
 - **Ontology & knowledge domain**: ontology (build-plane client + reverse proxy) · ontobuild · kb (knowledge base) · kg (graph) · knowledge · memory (engineering memory) · companion (companion ontology) · connector
@@ -163,8 +164,8 @@ docs/learning/       Learning assets — in-app "learning assets" group + RAG
 
 ```
 data/                Ontology-side service runtime data (run-dev launches ontologyd/runtimed with repo root as cwd: ontology.db / runtime.db / bin / engines / service logs)
-backend/data/        backend runtime data (backend runs with its own dir as cwd: platform.db / agent-files / acp_sessions.json) — deleting resets the platform
-run/  logs/          Fuseki engine residue written to the parent process cwd (safe to wipe anytime)
+services/backend/data/        backend runtime data (backend runs with its own dir as cwd: platform.db / agent-files / acp_sessions.json) — deleting resets the platform
+run/  logs/          Fuseki engine residue (pinned to the engine work dir since REQ-677; historical root-level residue safe to wipe)
 smoke/               Smoke-test screenshots & manual verification artifacts (AGENTS rule 5: local-only, never committed; safe to wipe anytime)
 ```
 
@@ -321,7 +322,7 @@ No usable model connection is configured — add your API key in Settings → Mo
 <details>
 <summary><b>Reset the database</b></summary>
 
-Stop the service and delete `backend/data/` (this wipes all conversations and configuration).
+Stop the service and delete `services/backend/data/` (this wipes all conversations and configuration).
 
 </details>
 

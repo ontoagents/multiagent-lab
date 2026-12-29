@@ -15,6 +15,7 @@ package doccheck
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,7 +23,13 @@ import (
 	"unicode/utf8"
 )
 
-const repoRoot = "../../../"
+// repoRoot 仓库根（从本测试文件位置动态回溯——REQ-677-2b2d 服务目录迁入 services/ 后
+// 层级加深一层，硬编码相对路径会随目录结构漂移；doccheck 位于 <root>/services/backend/internal/doccheck/）。
+var repoRoot = func() string {
+	_, file, _, _ := runtime.Caller(0)
+	// file = <root>/services/backend/internal/doccheck/doccheck_test.go → 回溯四级到仓库根
+	return filepath.ToSlash(filepath.Dir(file)) + "/../../../.."
+}()
 
 var bigDocs = []string{
 	"docs/01_智能体_需求文档_PRD.md",

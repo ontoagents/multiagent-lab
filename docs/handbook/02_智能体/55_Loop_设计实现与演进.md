@@ -17,7 +17,7 @@ synced: 2026-12-28
 
 ### 1.1 定义与实现形态
 
-Loop = 「跑多久、断了怎么办、花了多少」的一层。**实现形态＝三个支点的组合**（backend/）：
+Loop = 「跑多久、断了怎么办、花了多少」的一层。**实现形态＝三个支点的组合**（services/backend/）：
 
 1. **循环本体交给框架，平台做治理面**——ReAct 迭代循环不在平台自研：单轮循环由 Eino ADK `ChatModelAgent`（MaxIterations）执行，轮间推进由 ADK `TurnLoop` 引擎执行（chat/turnloop.go 装配钩子），平台侧代码集中在**事件翻译**（runConsumer：ADK AgentEvent→平台事件＋落库）、**终态判定**（runFinalize 六分支单源）、**恢复编排**（Resume/ResumePaused 定向重入）。
 2. **挂起＝持久化中断点**——工具层 `compose.StatefulInterrupt` → ADK 按 checkpoint id 存 gob 快照（SQLite，迁移 028）→ `handleInterrupted` 把挂起信息落 `conversation.interrupt_state`（会话级单槽）→ 发 `run.interrupted` → 用户决议经 `Resume` 携定向 `ResumeParams.Targets` 重入被中断的包装层（与 53 号审批共用此管线，53 管档位策略、本层管机制）。

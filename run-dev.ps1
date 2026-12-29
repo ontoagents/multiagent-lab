@@ -44,18 +44,18 @@ if ($needBuild) {
 # ---- 本体侧后端（构建平面 + 运行平面）----
 New-Item -ItemType Directory -Force -Path "data\bin", "data\engines", "data\engine_logs" | Out-Null
 Write-Host "[run-dev] 构建本体侧服务..."
-Push-Location ontology-service
-go build -o ..\data\bin\ontologyd.exe ./cmd/ontologyd
+Push-Location services/ontology-service
+go build -o ..\..\data\bin\ontologyd.exe ./cmd/ontologyd
 Pop-Location
-Push-Location runtime-manager
-go build -o ..\data\bin\runtimed.exe ./cmd/runtimed
+Push-Location services/runtime-manager
+go build -o ..\..\data\bin\runtimed.exe ./cmd/runtimed
 Pop-Location
 
 Write-Host "[run-dev] 启动 ontology-service: http://localhost:8091"
 $root = (Get-Location).Path
 # Start-Process 继承当前进程环境：逐服务注入，启动后清理，避免污染 backend
 $env:ADDR = ":8091"; $env:DB_PATH = "data/ontology.db"
-$env:MIGRATIONS_DIR = "ontology-service/migrations"
+$env:MIGRATIONS_DIR = "services/ontology-service/migrations"
 $env:SIDECAR_SCRIPT = "$root/tools/rdf-sidecar/sidecar.py"
 $ont = Start-Process -FilePath "$root\data\bin\ontologyd.exe" -WorkingDirectory $root `
     -WindowStyle Hidden -PassThru `
@@ -63,7 +63,7 @@ $ont = Start-Process -FilePath "$root\data\bin\ontologyd.exe" -WorkingDirectory 
 
 Write-Host "[run-dev] 启动 runtime-manager: http://localhost:8090"
 $env:ADDR = ":8090"; $env:DB_PATH = "data/runtime.db"
-$env:MIGRATIONS_DIR = "runtime-manager/migrations"
+$env:MIGRATIONS_DIR = "services/runtime-manager/migrations"
 $env:BUILD_SVC_URL = "http://127.0.0.1:8091"; $env:OXIGRAPH_BIN = "oxigraph_server"
 $env:ENGINE_DATA_DIR = "data/engines"; $env:ENGINE_LOG_DIR = "data/engine_logs"
 $rt = Start-Process -FilePath "$root\data\bin\runtimed.exe" -WorkingDirectory $root `
@@ -89,7 +89,7 @@ if (-not $ready) {
 
 try {
     Write-Host "[run-dev] 启动 backend: http://localhost:$Port（本体页面经反代对接 :8091/:8090）"
-    Set-Location backend
+    Set-Location services/backend
     $env:ADDR = ":$Port"
     go run ./cmd/backend
 }

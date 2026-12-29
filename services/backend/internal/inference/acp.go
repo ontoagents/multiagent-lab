@@ -388,9 +388,19 @@ type acpSessionMap struct {
 
 var acpSessions = &acpSessionMap{path: sessionMapPath()}
 
+// sessionMapPathOverride main 启动注入的落点（REQ-677-2b2d：<DB 同级>/acp_sessions.json——
+// 收口默认 cwd 相对路径在测试/非标准 cwd 启动时的落点漂移；生产 backend/ cwd 下两值相同）。
+var sessionMapPathOverride string
+
+// SetSessionMapPath 注入会话映射落点（main 启动调用：<DB 同级>/acp_sessions.json，沿 SetManagedBinDir 先例）。
+func SetSessionMapPath(dir string) { sessionMapPathOverride = dir }
+
 func sessionMapPath() string {
 	if p := strings.TrimSpace(os.Getenv("ACP_SESSION_MAP")); p != "" {
 		return p
+	}
+	if sessionMapPathOverride != "" {
+		return sessionMapPathOverride
 	}
 	return "data/acp_sessions.json"
 }

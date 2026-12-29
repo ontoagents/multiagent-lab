@@ -1,6 +1,6 @@
 # REQ-238：项目官网（website/）构建并发布到 GitHub Pages
 # 内容单源：模块介绍=站点层结构化数据（website/src/content.ts，REQ-364 起不再内联文档）、
-# 演示数据内联 ontology-service/internal/seed/ 种子 spec；页面深链指向 docs/handbook
+# 演示数据内联 services/ontology-service/internal/seed/ 种子 spec；页面深链指向 docs/handbook
 # （现状手册）与 docs/research（调研）——这些路径变更时站点随重建更新
 #（REQ-570 四区收敛：platform-knowledge/ 退役，paths 过滤切 docs/**）。
 # 首次启用需在仓库 Settings → Pages 将 Source 设为「GitHub Actions」。
@@ -12,7 +12,7 @@ on:
     paths:
       - 'website/**'
       - 'docs/**'
-      - 'ontology-service/internal/seed/**'
+      - 'services/ontology-service/internal/seed/**'
       - 'web/src/api/types.ts'
       - '.github/workflows/website-deploy.yml'
   workflow_dispatch:

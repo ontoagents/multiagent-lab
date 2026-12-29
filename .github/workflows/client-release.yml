@@ -38,7 +38,7 @@ jobs:
         with:
           go-version: '1.25'
           cache: true
-          cache-dependency-path: '**/*.go.sum'   # go.work 多模块（backend/ontology-service/runtime-manager/launcher/setup 各有 go.sum）
+          cache-dependency-path: '**/*.go.sum'   # go.work 多模块（services 下三服务与 launcher/setup 各有 go.sum）
       - uses: actions/setup-node@v4
         with:
           node-version: 22

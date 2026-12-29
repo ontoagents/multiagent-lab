@@ -76,8 +76,8 @@ fi
 # ---- 本体侧后端（构建平面 + 运行平面）----
 mkdir -p data/bin data/engines data/engine_logs
 echo "[run-dev] 构建本体侧服务..."
-(cd ontology-service && go build -o ../data/bin/ontologyd ./cmd/ontologyd)
-(cd runtime-manager && go build -o ../data/bin/runtimed ./cmd/runtimed)
+(cd services/ontology-service && go build -o ../../data/bin/ontologyd ./cmd/ontologyd)
+(cd services/runtime-manager && go build -o ../../data/bin/runtimed ./cmd/runtimed)
 
 # REQ-286 顺带：sidecar 显式选可用 python3（macOS xcrun 损坏时 /usr/bin/python3 shim 不可用，
 # 需含 rdflib 的解释器——优先 PATH 中的 python3，其次 Homebrew 常见落点；已设 SIDECAR_PYTHON 则尊重）
@@ -92,13 +92,13 @@ if [ -z "${SIDECAR_PYTHON:-}" ]; then
   done
 fi
 echo "[run-dev] 启动 ontology-service: http://localhost:8091"
-ADDR=":8091" DB_PATH=data/ontology.db MIGRATIONS_DIR=ontology-service/migrations \
+ADDR=":8091" DB_PATH=data/ontology.db MIGRATIONS_DIR=services/ontology-service/migrations \
   SIDECAR_SCRIPT="$PWD/tools/rdf-sidecar/sidecar.py" \
   data/bin/ontologyd >data/ontology-service.log 2>&1 &
 ONT_PID=$!
 
 echo "[run-dev] 启动 runtime-manager: http://localhost:8090"
-ADDR=":8090" DB_PATH=data/runtime.db MIGRATIONS_DIR=runtime-manager/migrations \
+ADDR=":8090" DB_PATH=data/runtime.db MIGRATIONS_DIR=services/runtime-manager/migrations \
   BUILD_SVC_URL="http://127.0.0.1:8091" OXIGRAPH_BIN="$OXIGRAPH_BIN_CMD" \
   ENGINE_DATA_DIR=data/engines ENGINE_LOG_DIR=data/engine_logs \
   data/bin/runtimed >data/runtime-manager.log 2>&1 &
@@ -125,5 +125,5 @@ if [ "$ok" != "1" ]; then
 fi
 
 echo "[run-dev] 启动 backend: http://localhost:${PORT}（本体页面经反代对接 :8091/:8090；KG/审计自研内置，D-O15）"
-cd backend
+cd services/backend
 ADDR=":${PORT}" go run ./cmd/backend

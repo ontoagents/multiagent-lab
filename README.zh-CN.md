@@ -102,7 +102,7 @@ Linux / macOS：
 # 浏览器访问 http://localhost:8080
 ```
 
-首次启动自动初始化 SQLite 数据库（`backend/data/platform.db`）并预置 DeepSeek 模型连接。
+首次启动自动初始化 SQLite 数据库（`services/backend/data/platform.db`）并预置 DeepSeek 模型连接。
 
 ### 配置模型（必做）
 
@@ -135,9 +135,10 @@ cd web && npm run dev               # 终端 2（:5173，API 代理到 8080）
 ## 🗂 目录结构
 
 ```
-backend/             Go 主平台后端（:8080，托管前端静态资源；cmd/ 三入口：backend 主服务 · agentd 沙箱容器进程 · ontoapi 管理面 CLI）
-ontology-service/    本体构建平面（:8091，多形态资产 / 质量门禁）
-runtime-manager/     本体运行平面（:8090，引擎方案管理：oxigraph / fuseki）
+services/            后端三服务（Go，各自独立 module 与部署单元——与 compose/helm 服务一一对应）
+  backend/           主平台（:8080，托管前端静态资源；cmd/ 三入口：backend 主服务 · agentd 沙箱容器进程 · ontoapi 管理面 CLI）
+  ontology-service/  本体构建平面（:8091，多形态资产 / 质量门禁）
+  runtime-manager/   本体运行平面（:8090，引擎方案管理：oxigraph / fuseki）
 web/                 React 18 + Vite + TS 前端
 apps/desktop/        桌面客户端（Tauri 壳前端，Windows / macOS；Go 启动器 module 在 deploy/windows|macos 下）
 pkg/                 跨服务共享 Go 库（4 个独立 module）：migrate SQLite 迁移器 · ontology/spec spec_json 形态 · platformtoken 卫星服务凭证 · sparqlguard SPARQL 只读白名单
@@ -153,7 +154,7 @@ docs/research/       过程调研区（退出页面与向量检索）
 docs/learning/       学习资产（页面「学习资产」组 + RAG）
 ```
 
-**backend/internal/ 23 包分组**（Go 标准布局，包 doc 注释均含 REQ 锚点）：
+**services/backend/internal/ 23 包分组**（Go 标准布局，包 doc 注释均含 REQ 锚点）：
 
 - **智能体运行域**：chat（运行管线·五层）· tool（工具注册与原语）· runtime（沙箱后端）· inference（推理后端与外部 CLI）· skill · workflow（DAG 库）· agenteval（评测）· a2a · api（HTTP 入口）· ontoapi（管理面 CLI 库）
 - **本体与知识域**：ontology（构建平面客户端+反代）· ontobuild · kb（知识库）· kg（图谱）· knowledge · memory（工程记忆）· companion（伴生本体）· connector（连接器）
@@ -163,8 +164,8 @@ docs/learning/       学习资产（页面「学习资产」组 + RAG）
 
 ```
 data/                本体侧服务运行数据（run-dev 以仓库根为 cwd 启动 ontologyd/runtimed：ontology.db / runtime.db / bin / engines / 服务日志）
-backend/data/        backend 运行数据（backend 以自身目录为 cwd：platform.db / agent-files / acp_sessions.json）——删除即重置平台
-run/  logs/          Fuseki 引擎继承父进程 cwd 落盘的运行残留（可随时清空）
+services/backend/data/ backend 运行数据（backend 以自身目录为 cwd：platform.db / agent-files / acp_sessions.json）——删除即重置平台
+run/  logs/          Fuseki 引擎运行残留（REQ-677 起固定落引擎工作目录；历史根目录残留可随时清空）
 smoke/               冒烟截图与手工验证产物（AGENTS 纪律 5：本地不入库，可随时清空）
 ```
 
@@ -321,7 +322,7 @@ OntoAgents 站在开源社区与学术工作的肩膀上——直接依赖按各
 <details>
 <summary><b>数据库重置</b></summary>
 
-停止服务后删除 `backend/data/` 目录（会清空所有对话与配置）。
+停止服务后删除 `services/backend/data/` 目录（会清空所有对话与配置）。
 
 </details>
 

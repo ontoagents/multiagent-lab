@@ -16,8 +16,8 @@ OntoAgents 是面向专业个人的工作学习助手，以本体作为结构化
 
 | 当前任务 | 入口 |
 | --- | --- |
-| 后端对话、工具、编排 | `backend/`；需要分层背景时读 `docs/handbook/02_智能体/` 对应 Harness / Context / Loop / Graph 档 |
-| 本体构建、运行 | `ontology-service/`、`runtime-manager/`；背景见 `docs/handbook/04_本体/` 对应栏 |
+| 后端对话、工具、编排 | `services/backend/`；需要分层背景时读 `docs/handbook/02_智能体/` 对应 Harness / Context / Loop / Graph 档 |
+| 本体构建、运行 | `services/ontology-service/`、`services/runtime-manager/`；背景见 `docs/handbook/04_本体/` 对应栏 |
 | 前端、官网 | `web/`、`website/`；改导航/交互规范时读 `docs/handbook/01_整体设计/17_产品_信息架构与界面设计.md` |
 | 部署、环境、迁移 | `deploy/`、对应服务迁移目录；需要时读 `docs/handbook/01_整体设计/16_部署与运行.md` |
 | 查待办 | `docs/19_REQ状态索引.md`，再追具体需求；不以全库状态图标扫描代替索引 |

@@ -450,6 +450,10 @@ func (r *Runtime) startFuseki(ctx context.Context, profileID string, port int, t
 	// fuseki-server.jar 为带 Main-Class 的 fat jar，发行脚本本体即 java -jar 包装）
 	serveCmd := serveCommand(bin, java, filepath.Join(filepath.Dir(bin), "fuseki-server.jar"), cfgPath, port)
 	serveCmd.Env = append(os.Environ(), fmt.Sprintf("JAVA=%s", java), fmt.Sprintf("FUSEKI_HOME=%s", filepath.Dir(bin)))
+	// REQ-677-2b2d：固定 serve 工作目录＝引擎工作目录（config/数据同处）——fuseki-server 的
+	// FUSEKI_BASE 默认 <cwd>/run，此前随父进程 cwd 漂移（仓库根 run/ 与本包 run/ 两处散落史）；
+	// 固定后 Jena 运行时文件（system_files/templates 等）随引擎目录，删除引擎即全含。
+	serveCmd.Dir = dir
 	procgroup.SetPgid(serveCmd)
 	stderr, err := serveCmd.StderrPipe()
 	if err != nil {

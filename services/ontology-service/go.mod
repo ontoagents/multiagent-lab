@@ -14,8 +14,8 @@ require (
 	github.com/spf13/pflag v1.0.5 // indirect
 )
 
-replace github.com/ontoagents/ontoagents/pkg/ontology/spec => ../pkg/ontology/spec
+replace github.com/ontoagents/ontoagents/pkg/ontology/spec => ../../pkg/ontology/spec
 
-replace github.com/ontoagents/ontoagents/pkg/platformtoken => ../pkg/platformtoken
+replace github.com/ontoagents/ontoagents/pkg/platformtoken => ../../pkg/platformtoken
 
-replace github.com/ontoagents/ontoagents/pkg/sparqlguard => ../pkg/sparqlguard
+replace github.com/ontoagents/ontoagents/pkg/sparqlguard => ../../pkg/sparqlguard

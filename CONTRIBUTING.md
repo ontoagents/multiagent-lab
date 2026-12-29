@@ -35,11 +35,11 @@
 
 | 产物 | 位置 | 产生方 | 处置 |
 | --- | --- | --- | --- |
-| backend 运行数据（DB / 智能体工作目录 / ACP 会话） | `backend/data/` | backend 进程（cwd=backend/；`DB_PATH` 默认 `./data/platform.db`） | ⚠️ 含会话与配置——删除即重置平台 |
+| backend 运行数据（DB / 智能体工作目录 / ACP 会话） | `services/backend/data/` | backend 进程（cwd=backend/；`DB_PATH` 默认 `./data/platform.db`） | ⚠️ 含会话与配置——删除即重置平台 |
 | 本体侧服务数据与二进制 | `data/`（仓库根） | `run-dev.sh` 以仓库根为 cwd 启动 ontologyd/runtimed（DB_PATH/ENGINE_*_DIR 显式指到根 data/） | 删除=重建本体库与引擎数据 |
-| 引擎运行残留 | `run/`、`logs/`、`runtime-manager/internal/engine/fuseki/run/` | fuseki-server 继承父进程 cwd（`fuseki.go` Start 未设 cmd.Dir） | ✅ 可随时清空 |
+| 引擎运行残留 | `run/`、`logs/`、`services/runtime-manager/internal/engine/fuseki/run/` | fuseki-server 继承父进程 cwd（`fuseki.go` Start 未设 cmd.Dir） | ✅ 可随时清空 |
 | 冒烟截图与手工验证产物 | `smoke/`（任意层级） | 人工/代理冒烟（AGENTS 纪律 5：本地不入库，勿 `git add -f`） | ✅ 可随时清空 |
-| 测试意外产物 | `backend/internal/{store,inference}/data/` | 以包目录为 cwd 跑测试（`DB_PATH` 默认相对路径被继承） | ✅ 可随时清空 |
+| 测试意外产物 | `services/backend/internal/{store,inference}/data/` | 以包目录为 cwd 跑测试（`DB_PATH` 默认相对路径被继承） | ✅ 可随时清空 |
 | 工具会话产物 | `.zcode/`（任意层级） | ZCode CLI（计划/工作流草稿与运行记录） | ✅ 可清（活跃会话除外） |
 | 引擎二进制手动安装位 | `tools/bin/` | oxigraph 等候选安装位 | 可清（需重装） |
 | 前端与桌面构建产物 | `web/dist`、`node_modules/`、`apps/desktop/src-tauri/target` 等 | 工具链固定位置 | ✅ 可清（构建重建） |
@@ -49,9 +49,9 @@
 1. **Go 改动**：先验证受影响包，按调用面与风险扩到相关模块；无需为纯文档修改运行全部服务测试；
 2. **前端改动**：`cd web && npm run build`（脚本已包含 TypeScript 检查）；官网改动在 `website/` 运行自己的构建；
 3. **文档门禁**：`cd backend && go test -count=1 ./internal/doccheck` 通过（已安装的 pre-commit 钩子会执行）——校验需求引用、版本、文档结构与冲突残留；
-4. **迁移**：数据库变更须有授权，新迁移放对应服务目录（backend 为 `backend/internal/store/migrations/`，数字前缀.sql）；按现有迁移机制核对编号与幂等要求；
+4. **迁移**：数据库变更须有授权，新迁移放对应服务目录（backend 为 `services/backend/internal/store/migrations/`，数字前缀.sql）；按现有迁移机制核对编号与幂等要求；
 5. **并发面改动**：对受影响包执行 `go test -race` 并记录结果（如 backend 的 `./internal/chat/`、`./internal/workflow/`）；
-6. **前端动线改动**：按 [docs/20_回归冒烟清单.md](docs/20_回归冒烟清单.md) 对应模块节做 headless 冒烟；截图留本地 `smoke/`（已 gitignore，勿 `git add -f` 入库）；
+6. **前端动线改动**：按 [docs/20_回归冒烟清单.md](docs/20_回归冒烟清单.md) 对应模块节做 headless 冒烟；截图留本地 `smoke/`（已 gitignore，勿 `git add -f` 入库；子目录命名统一 `req<编号>[-变体]`，如 `req354/`、`req354-p2/`——历史杂名目录可随时清空）；
 7. **commit 邮箱归属**：`git config user.email` 应为 GitHub 账号**已验证邮箱**或 `<用户名>@users.noreply.github.com`——GitHub 按 commit 作者邮箱归属贡献者，未绑定邮箱的提交无法计入你的贡献者名单（历史提交在你绑定该邮箱后自动回溯归属，无需改写历史）。
 
 ## 需求编号约定（并发安全领号，人人相同）

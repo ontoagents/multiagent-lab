@@ -1,6 +1,6 @@
 # ontoagents/backend —— 主平台（含前端静态托管）
 # 构建上下文=仓库根（go.work 工作区 + 共享 pkg + web 前端源码）：
-#   docker build -f backend/Dockerfile -t ontoagents/backend .
+#   docker build -f services/backend/Dockerfile -t ontoagents/backend .
 # stage1: 前端构建（npmmirror 镜像见 web/.npmrc）
 FROM node:20-alpine AS web
 WORKDIR /web
@@ -21,9 +21,9 @@ ENV GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.work go.work.sum ./
 COPY pkg/ ./pkg/
-COPY backend/ ./backend/
-COPY ontology-service/ ./ontology-service/
-COPY runtime-manager/ ./runtime-manager/
+COPY services/backend/ ./backend/
+COPY services/ontology-service/ ./ontology-service/
+COPY services/runtime-manager/ ./runtime-manager/
 # go.work 注册了桌面启动器模块（deploy/macos/launcher、deploy/windows/*，REQ-321/324 起）——
 # workspace 解析需这些 go.mod 在 /src/deploy/ 就位，缺了 go build 直接报 cannot load module
 COPY deploy/ ./deploy/

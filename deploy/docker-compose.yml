@@ -10,7 +10,7 @@ services:
   backend:
     build:
       context: ..
-      dockerfile: backend/Dockerfile
+      dockerfile: services/backend/Dockerfile
     ports:
       # REQ-534/M341：默认仅回环可达（局域网部署显式改绑并设 PLATFORM_TOKEN——16 号 §3.1/§11）
       - "127.0.0.1:8080:8080"
@@ -42,7 +42,7 @@ services:
   ontology-service:
     build:
       context: ..
-      dockerfile: ontology-service/Dockerfile
+      dockerfile: services/ontology-service/Dockerfile
     environment:
       PLATFORM_URL: http://backend:8080
       # REQ-209 凭证透传：本服务出站调用主平台 /api/*（模型代理/embedding/运行档反代）
@@ -60,7 +60,7 @@ services:
   runtime-manager:
     build:
       context: ..
-      dockerfile: runtime-manager/Dockerfile
+      dockerfile: services/runtime-manager/Dockerfile
     environment:
       BUILD_SVC_URL: http://ontology-service:8091
       # REQ-518/M325：sparql_query 的 graph=companion 查询归属解析依赖此编址——
