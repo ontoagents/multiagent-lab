@@ -94,6 +94,10 @@ try {
     $env:DB_PATH = "..\..\data\backend\platform.db"
     $env:SECRET_KEY_FILE = "..\..\data\backend\.secret"
     $env:FILES_ROOT = "..\..\data\backend\projects"
+    # REQ-677 回归修复：services/ 布局下 cwd 加深一层，../web/dist、../docs 默认错位——编排层注入
+    $env:WEB_DIST = "..\..\web\dist"
+    $env:DOCS_ROOT = "..\..\docs"
+    $env:KNOWLEDGE_ROOT = "..\..\docs\handbook"
     $env:ADDR = ":$Port"
     go run ./cmd/backend
 }

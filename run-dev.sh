@@ -126,6 +126,9 @@ fi
 
 echo "[run-dev] 启动 backend: http://localhost:${PORT}（本体页面经反代对接 :8091/:8090；KG/审计自研内置，D-O15）"
 cd services/backend
-# REQ-678-0529：backend 数据统一落仓库根 data/backend/（cwd=services/backend，../data=仓库根 data）
-export DB_PATH="../data/backend/platform.db" SECRET_KEY_FILE="../data/backend/.secret" FILES_ROOT="../data/backend/projects"
+# REQ-678-0529：backend 数据统一落仓库根 data/backend/（cwd=services/backend，../../data=仓库根 data）
+export DB_PATH="../../data/backend/platform.db" SECRET_KEY_FILE="../../data/backend/.secret" FILES_ROOT="../../data/backend/projects"
+# REQ-677 回归修复：services/ 布局下 cwd 加深一层，main.go 的 ../web/dist、../docs 默认错位——
+# 由编排层注入实际路径（服务默认值语义保留，直启非 run-dev 场景需自行注入）
+export WEB_DIST="../../web/dist" DOCS_ROOT="../../docs" KNOWLEDGE_ROOT="../../docs/handbook"
 ADDR=":${PORT}" go run ./cmd/backend
