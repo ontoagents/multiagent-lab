@@ -20,20 +20,26 @@ website/dist/
 web/public/vendor/
 
 # ---- ② 服务运行数据与引擎文件（持久，随服务 cwd 落盘，不入库） ----
+# REQ-677-2b2d（2026-12-29）三服务迁入 services/：锚定条目同步加前缀——含斜杠的条目按
+# 仓库根锚定，旧条目对新路径失效曾致 backend/data 误入 83168a14（已移除）。
 /data/
-backend/data/
-ontology-service/data/
-runtime-manager/data/
-runtime-manager/run/
-runtime-manager/internal/data/
-runtime-manager/internal/engine/fuseki/run/
+services/backend/data/
+services/ontology-service/data/
+services/runtime-manager/data/
+services/runtime-manager/run/
+services/runtime-manager/internal/data/
+services/runtime-manager/internal/engine/fuseki/run/
 # REQ-223 agenteval 评测产物（agent 写入的样例文件，不入库）
-backend/internal/agenteval/data/
-backend/internal/inference/data/
+services/backend/internal/agenteval/data/
+services/backend/internal/agenteval/testdata/**/data/
+services/backend/internal/inference/data/
 # KB-4②③/M287 轮实测发现：以 store 包为 cwd 跑后端时 DB_PATH 默认 ./data/platform.db 落此处（运行时数据不入库，沿 agenteval/inference data/ 先例）
-backend/internal/store/data/
+services/backend/internal/store/data/
 # companion 冒烟固定目录（有意非 TempDir——oxigraph 进程跨测试 run 残留时 TempDir 已清理会致 IO 错，见 internal/companion/smoke_test.go）
-backend/internal/companion/data/
+services/backend/internal/companion/data/
+# 桌面启动器/安装引导本机编译产物（REQ-677 验证轮误入库 83168a14 已移除）
+deploy/windows/launcher/launcher.exe
+deploy/windows/setup/setup.exe
 # 引擎可执行文件候选安装位（oxigraph/companion candidatePaths 探测序 data/bin → tools/bin）
 tools/bin/
 
