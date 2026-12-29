@@ -23,7 +23,7 @@ Graph = 「多个智能体怎么组队与流转」的一层。**实现形态＝�
 2. **装配期拓扑一次定型**——`Assemble` 按会话 scope 分发：项目会话经 `assembleProjectConv` 按 `collab_mode × workflow_mode × mentions` 分发到七种协作形态（§1.3）；运行期不再改变拓扑， intervene（steer/pause）走轮界安全点（55 号承载）。
 3. **子会话机制承载异步与外部**——后台委派（DelegateManager）为每个委派建独立子会话（scope=agent）跑完整 run 管线，与主会话 TurnLoop 经 OnParentIdle 汇流；外部成员（A2A/CLI）经 `external.audit`＋`subagent.delegate` 转译进统一过程面（REQ-428），审批档经 REQ-427 与内部成员拉齐。
 
-**代码分布**：装配分发与成员装配在 `assembler.go`（Graph 域函数约 21 个，与 Harness/提示词域同文件交织）；委派独立成件（delegatetool.go/delegate_bg.go/delegate_tools.go，边界清晰）；dag 动态工作流在**独立纯库** `internal/workflow/`（八文件，chat 不 import——装配集成未闭合，§五.1）；分层编排器在 `orchestrator_tools.go`（仅顶层任务会话挂载）。
+**代码分布**：协作装配族独立成件 `collab_assembly.go`（REQ-676-ff89/M486-ff89 分域归位后——协作形态分发/成员装配/外部成员/委派上下文，与 Harness/提示词域文件级分离）；委派独立成件（delegatetool.go/delegate_bg.go/delegate_tools.go）；dag 动态工作流在**独立纯库** `internal/workflow/`（八文件，chat 不 import——装配集成未闭合，§五.1）；分层编排器在 `orchestrator_tools.go`（仅顶层任务会话挂载）。
 
 ### 1.2 总体结构
 
@@ -157,7 +157,7 @@ A2A：自环拦截→卡片协商（poll 版本缺省 2.0、streaming 取 capabi
 
 ## 五、开放问题与诚实边界
 
-1. **dag 装配执行链集成未闭合**（REQ-552 余项）——三实锤：workflow_mode=dag 装配仍降级 free＋告警（assembler.go:429）；`workflow.PlanAndExecute` 零生产调用方（仅单测）；gate 人审仅 `waiting_approval` 占位事件（wf/runner.go:207，审批接线随装配层）。rerun 通道/恢复端点与 dag 计划确认卡端点同样未接（迁移 087 头注；PreviewOf 无消费方）。库层与接线分离是既定路线（113 号归一轮），非缺陷。
+1. **dag 装配执行链集成未闭合**（REQ-552 余项）——三实锤：workflow_mode=dag 装配仍降级 free＋告警（collab_assembly.go assembleProject dag 分支）；`workflow.PlanAndExecute` 零生产调用方（仅单测）；gate 人审仅 `waiting_approval` 占位事件（wf/runner.go:207，审批接线随装配层）。rerun 通道/恢复端点与 dag 计划确认卡端点同样未接（迁移 087 头注；PreviewOf 无消费方）。库层与接线分离是既定路线（113 号归一轮），非缺陷。
 2. **transfer 双轨保留对照**——官方 NOT RECOMMENDED（全上下文共享未证优于 AgentTool 组合，eino v0.9.19 复核仍成立）；侧板黄色风险标注，新场景引导走 agent_as_tool；不迁移不删除。
 3. **子智能体上下文隔离＝防火墙**——协调者不可见子内部过程（仅 enter/exit＋末条结果）；调试依赖成员侧轨迹。
 4. **agent 级 Graph 配置入口未设**——成员/协作/工作流均在项目侧配置（agent 侧板入口已随 REQ-251 退役）；dag 正式接线时再评估是否立配置入口。

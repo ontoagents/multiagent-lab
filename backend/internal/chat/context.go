@@ -6,11 +6,13 @@ package chat
 //   A2 历史 token 预算与裁剪——按 agent.context_mode 三档（紧凑/标准/完整不限量），超限「首问+近端保留」，
 //      截断必须以 run.warning 诚实标注，绝不静默丢弃；
 //   A3 压缩（Compaction）——超限时对被裁前段做 LLM 摘要并持久化到 conversation.context_state
-//      （消息只追加，前缀状态长期有效，后续运行直接复用不重摘；已有状态下不再叠加压缩，退化为纯裁剪）；
-//   A4 上下文准入 Provider 链——见 runner.go recallChain；
+//      （消息只追加，前缀状态长期有效，后续运行直接复用；REQ-631-2cea/M439② 起已有摘要再超预算改为
+//      重合并——旧摘要并入被压段送摘要器、游标推进，不再退化为纯裁剪。摘要器族见 compact.go）；
+//   A4 上下文准入 Provider 链——见 recall.go 召回链（retriever.go 外部注册源）；
 //   A5 工具结果剪枝——超长工具结果按首尾确定性剪枝（无模型），保留定位提示。
 // 设计依据：docs/research/02_智能体/38_智能体演进路线建议_HarnessLoopGraph.md §2-A 与 36 号差距清单
 // （REQ-570 四区收敛 2026-11-01 路径迁移，原 platform-knowledge/02_智能体/38_…）。
+// REQ-676-ff89/M486-ff89 分域归位：压缩摘要族拆出 compact.go，语句逐字搬移零行为变更。
 
 import (
 	"context"
@@ -20,11 +22,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/ontoagents/ontoagents/backend/internal/store"
 )
+
+// ---- 预算与档位（A2；REQ-631 随模型窗口公式/REQ-393 会话级覆盖）----
 
 // 上下文预算档位（token 粗估；full = 不限量 = 存量全量重放行为，诚实保留逃生口）。
 const (
@@ -187,6 +190,8 @@ func estimateMessages(msgs []*schema.Message) int {
 	return n
 }
 
+// ---- 历史还原与工具结果剪枝（A1/A5；REQ-210 悬空合成）----
+
 // unknownResultText 无结果调用的合成文本（dsh TOOL_OUTCOME_UNKNOWN 纪律：告知结果未知与重试边界，不臆断）。
 const unknownResultText = "（结果未知：该运行中断，未能记录此工具的执行结果。若仍需要请仅重试只读/幂等操作；可能有副作用的操作请先核实外部状态，勿盲目重试。）"
 
@@ -334,12 +339,8 @@ func pruneToolResult(content string) string {
 		head, len(r)-toolResultHeadChars-toolResultTailChars, tail)
 }
 
-// contextState 压缩持久化状态（conversation.context_state）。
-type contextState struct {
-	Summary          string `json:"summary"`
-	ThroughMessageID string `json:"through_message_id"`
-	CompactedAt      string `json:"compacted_at"`
-}
+
+// ---- 主入口与产物（A3；REQ-668 清单回注包装）----
 
 // contextResult 构建产物：最终消息序列 + 需要透出的诚实标注（run.warning 由调用方发送）。
 type contextResult struct {
@@ -503,77 +504,6 @@ func (s *Service) buildRunContextBase(ctx context.Context, conv *store.Conversat
 	return res, nil
 }
 
-// resolveCompactAgent REQ-396/M192：按 Agent.CompactPolicy 解析摘要执行方——
-// ''=本 agent 模型连接（compactor=agent-model）| off=nil（仅剪枝，compactor=off）|
-// <连接 id>=以该连接构造摘要 agent（compactor=low-cost:<id>；连接不可解析回落 nil 诚实降级纯裁剪）。
-func (s *Service) resolveCompactAgent(ctx context.Context, agent *store.Agent) (*store.Agent, string) {
-	if agent == nil {
-		return nil, "off"
-	}
-	switch p := agent.CompactPolicy; {
-	case p == "off":
-		return nil, "off"
-	case p != "":
-		cp := *agent
-		cp.ModelConnID = &p
-		if s.Assembler != nil {
-			if _, _, _, err := s.Assembler.buildModel(ctx, &cp); err == nil {
-				return &cp, "low-cost:" + p
-			}
-		}
-		return nil, "off" // 指定连接不可解析：诚实降级仅剪枝
-	default:
-		return agent, "agent-model"
-	}
-}
-
-// canSummarize 压缩摘要前提：agent 可解析出模型实例（失败降级纯裁剪，不阻断运行）。
-func (s *Service) canSummarize(ctx context.Context, agent *store.Agent) bool {
-	if s.Assembler == nil || agent == nil {
-		return false
-	}
-	cm, _, _, err := s.Assembler.buildModel(ctx, agent)
-	return err == nil && cm != nil
-}
-
-// summarizeContext 复用该 agent 的模型对被裁前段生成压缩摘要（固定八段式约束输出，参照 dsh compaction 纪律）。
-func (s *Service) summarizeContext(ctx context.Context, agent *store.Agent, dropped []*schema.Message) (string, error) {
-	cm, err := s.summarizeModel(ctx, agent)
-	if err != nil {
-		return "", err
-	}
-	var b strings.Builder
-	for _, m := range dropped {
-		switch m.Role {
-		case schema.User:
-			b.WriteString("[用户] " + m.Content + "\n")
-		case schema.Assistant:
-			b.WriteString("[助手] " + m.Content + "\n")
-			for _, tc := range m.ToolCalls {
-				b.WriteString("  [调用工具] " + tc.Function.Name + "(" + tc.Function.Arguments + ")\n")
-			}
-		case schema.Tool:
-			b.WriteString("  [工具结果] " + pruneToolResult(m.Content) + "\n")
-		}
-	}
-	sys := "你是对话历史压缩器。把给定对话前缀压缩为一份供后续轮次参考的摘要，固定输出以下八段 Markdown（无内容写「无」）：## Primary Request and Intent / ## Key Technical Concepts / ## Files and Code / ## Errors and Fixes / ## Pending Jobs / ## Current Work / ## Next Step / ## Critical Context。要求：保留精确的文件路径、命令、错误串、标识符、数值与函数签名；必须记录失败的尝试及原因；不得提及本次压缩行为本身。"
-	user := "请压缩以下对话前缀：\n\n" + b.String()
-	resp, err := cm.Generate(ctx, []*schema.Message{schema.SystemMessage(sys), schema.UserMessage(user)})
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(resp.Content), nil
-}
-
-// summarizeModel 摘要模型获取缝：生产=buildModel（REQ-396 策略连接）；单测注入桩
-//（REQ-631-2cea 沿 WrapUpModel 先例）。
-func (s *Service) summarizeModel(ctx context.Context, agent *store.Agent) (model.BaseChatModel, error) {
-	if s.SummarizeModel != nil {
-		return s.SummarizeModel(ctx, agent)
-	}
-	cm, _, _, err := s.Assembler.buildModel(ctx, agent)
-	return cm, err
-}
 
 // trimMessagesToBudget 纯裁剪（对比窗格等不触发压缩摘要的场景）：保首条 user 与预算内最近消息。
 // 返回 (裁剪后, 描述)——描述空串表示未裁剪。

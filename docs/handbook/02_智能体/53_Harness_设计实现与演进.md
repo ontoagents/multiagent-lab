@@ -86,7 +86,7 @@ Stop(conv)：取消 runCtx → context.Canceled 经容错层原样上抛 → run
 
 | 层 | 代码 | 做什么 | 拦截/异常时 |
 | --- | --- | --- | --- |
-| ⓪ ToolsNode | assembler.go `newChatModelAgent` | Eino 按名分发；UnknownToolsHandler 接住幻觉工具名 | `{unknown_tool, available≤15, hint}` 回喂＋run.warning；不进包装链 |
+| ⓪ ToolsNode | model_assembly.go `newChatModelAgent`（REQ-676-ff89 分域归位） | Eino 按名分发；UnknownToolsHandler 接住幻觉工具名 | `{unknown_tool, available≤15, hint}` 回喂＋run.warning；不进包装链 |
 | ① 封顶 | chat/toolcap.go | 结果 >12500 tokens→保首尾＋中省略标注，完整结果 spill 落授权根 `.ontoagents/caps/`；自封顶类（read_file/grep/glob/todo_write 等）跳过 | 改写结果，不报错 |
 | ② 容错 | chat/toolerrors.go | 工具错误转结构化 JSON 回喂（含修正 hint）＋run.warning；流式中途错误保已收内容＋尾注 | **中断类与 context.Canceled 原样上抛**——挂起与停止语义依赖其穿透 |
 | ③ 空参归一 | chat/toolargs.go | 空/纯空白参数→`"{}"`（GLM 等 Anthropic 兼容端点空 input_json_delta 致命解析） | — |

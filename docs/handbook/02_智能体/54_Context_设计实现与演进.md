@@ -20,7 +20,7 @@ synced: 2026-12-28
 Context = 「模型每轮真正看到什么」的一层。**实现形态＝三个支点的组合**（backend/）：
 
 1. **确定性预装配管线**（`buildRunContext`，context.go＋runner.go）——历史侧全部确定性处理、不调模型（压缩除外）：时间归并还原 tool 轮次→预算治理→压缩→裁剪→System 快照回注。产物是一次运行内全部模型调用共享的 histMsgs。
-2. **召回注入链**（runner.go recallChain）——Provider 有序链逐源注入 System 消息（kb→companion→memory→外部注册源），注入落库续轮可见（REQ-516），注入后预算复检（REQ-531）。检索本身归知识库/伴生域（kb/companion 包），本层管准入与组装。
+2. **召回注入链**（recall.go recallChain——REQ-676-ff89 分域归位自 runner.go）——Provider 有序链逐源注入 System 消息（kb→companion→memory→外部注册源），注入落库续轮可见（REQ-516），注入后预算复检（REQ-531）。检索本身归知识库/伴生域（kb/companion 包），本层管准入与组装。
 3. **双层压缩**——跨 run 层：`summarizeContext` 八段式摘要持久化 `conversation.context_state`（游标复用）；run 内层：eino summarization 中间件按 standard 公式阈值挂载。**两层独立**：REQ-396 低成本摘要连接仅作用于跨 run 层，run 内层恒用本模型（诚实边界）。
 
 **基本性质**：每次运行全量重建 histMsgs（无增量缓存）；压缩/裁剪/注入全部事件化透出（context.stats＋run.warning，不静默）；记忆外置——模型记忆=DB（message/run_event/context_state/召回落库）而非进程内存。

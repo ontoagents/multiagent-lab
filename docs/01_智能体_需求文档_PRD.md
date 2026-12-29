@@ -1,6 +1,6 @@
 # OntoAgents · 智能体平台 需求文档（PRD）
 
-> 状态：Draft v3.86 ｜ 2026-12-28 ｜（v3.86=§3.48 **REQ-676-ff89 智能体运行时分域整理 立项 📋**〔runner/assembler 四域归位——54~56 号域档总体实现方案补齐轮的分层实测评估收口；REQ-390③「Service 分域拆 interface 评估」留专项的本件落地收口；零行为变更，只立项不开发；详录本节 §3.48〕）；前版 v3.85=**REQ-209 部署缺口收口：卫星出站凭证透传——OntoChat 生成草稿 401 修复 ✅**〔沿 REQ-209 不领新号——ontology-service/runtime-manager 出站调用主平台 /api/* 经 pkg/platformtoken 按 PLATFORM_TOKEN env 附加 X-Platform-Token，compose/helm 同步透传；代理调用非 2xx 按状态归一；详录迭代表 v3.85/20 的 4.353/16 号 v0.31〕）；前版 v3.84=§3.47 **REQ-675-b1a2 A2A 连接器卡地址多形态兼容 交付 ✅**〔拉卡候选序放宽——显式卡地址直用＋well-known 惯例优先＋`<端点>/agent-card.json` 变体回退，第三方 A2A 实现（dsh-a2a 插件）可注册握手；详录本节 §3.47/20 的 4.352〕）；前版 v3.83=§3.46 **REQ-674-6dc7 任务快建「补详情」增加目标输入 交付 ✅**〔补详情增「目标」多行输入，留空取一句话标题——详情目标区与智能体简报不再空白；详录本节 §3.46/20 的 4.351〕）；前版 v3.82=§3.44 **REQ-671 四迭代·实例化映射上下文展示 ✅**〔映射弹窗增「来源任务信息」块（原任务名＋目标＋验收）与负责人行「负责节点」副行（阶段·节点名）——映射人选的判断依据；详录 01 §3.44 四迭代注/20 的 4.349〕）；更早前版逐版摘要见迭代表）。
+> 状态：Draft v3.87 ｜ 2026-12-29 ｜（v3.87=§3.48 **REQ-676-ff89 智能体运行时分域整理 交付 ✅**〔chat 三巨石按五域归位——新立 recall/execution_backends/compare/ontology_metrics/collab_assembly/prompt_assembly/model_assembly/compact 八域件，runner 2354→1608、assembler 2543→983、context 605→535；零行为变更语句逐字搬移；REQ-390③ 评估收口；详录本节 §3.48 交付注/20 的 4.354〕）；前版 v3.86=§3.48 REQ-676-ff89 立项 📋；前版 v3.85=REQ-209 卫星出站凭证透传修复 ✅；更早前版逐版摘要见迭代表）。
 > 日期：2026-10-27
 > 负责人：董奎
 > 文档性质：**活文档**。涉及需求变化或产品交付时更新相关需求与迭代记录；需求池只在条目变化时更新，不要求每次任务开工修改。已确认需求保留演进标记 `（已变更/已移交，见 vX.X）`。开发流程见根 AGENTS.md。
@@ -1112,7 +1112,9 @@
 
 | REQ | M | 一句话 | 状态 |
 | --- | --- | --- | --- |
-| REQ-676-ff89 | M486-ff89 | runner/assembler 按 Loop·Context·Harness·Graph 四域拆分归位＋context.go 头注修正＋Service 分组/runConsumer 拆分评估（零行为变更） | 📋 2026-12-28 立项，待领取 |
+| REQ-676-ff89 | M486-ff89 | runner/assembler 按 Loop·Context·Harness·Graph 四域拆分归位＋context.go 头注修正＋Service 分组/runConsumer 拆分评估（零行为变更） | ✅ 2026-12-29 交付（验证 20 号 4.354） |
+
+> **REQ-676-ff89 交付注（2026-12-29，验证证据=20 号 4.354；runConsumer 拆分评估结论见④）**：①runner.go 2354→1608——四族拆出 `recall.go`（231 行：RecallProvider/recallChain/recallKB/recallCompanion/recallMemory/persistRecallInjections/messagesChars/contextModeLabel/injectSourceLabelCN）/`execution_backends.go`（271 行：runDocker/runA2AProxy/agentdRunRequest）/`compare.go`（211 行：RunCompare/resolvePaneAgent/paneConversation/paneAgent/paneMetaJSON/PaneConfig）/`ontology_metrics.go`（90 行：RecordOntologyCited/recordOntologyHit）。②assembler.go 2543→983——三族拆出 `collab_assembly.go`（1220 行：assembleProject 系七形态/assembleMention/assembleAgentAsTool/assembleTransfer/assembleWorkflow/assemblePlanExecute/buildOne/A2A·CLI 成员规格族/approveExternalMembers/connectorEnv/coordNameOf/agentBuild·agentMeta/requireAgentToolFields/IsSelfA2AEndpoint/buildExtContext/projectFileSummary/extContextDecorator）/`prompt_assembly.go`（153 行：composeInstruction 系/onchat·ontoOps 纪律段/instructionSegments）/`model_assembly.go`（226 行：newChatModelAgent/buildModel/buildModelFailover/modelRetryConfig·modelRetryMax/messageHasEmittedContent/patchedUnknownToolResult/ModelNotConfiguredError）。③context.go 605→535——`compact.go`（108 行：contextState/resolveCompactAgent/canSummarize/summarizeContext/summarizeModel＋summarizeTriggerTokens 自 assembler 归入压缩域）＋头注陈旧口径修正（「已有状态下不再叠加压缩」→REQ-631② 重合并已推翻）＋预算/历史还原/主入口三分节注释。④Service 字段分组注释（依赖注入 11 项〔含三单测缝〕/并发运行状态 7 项）；**runConsumer 拆分评估结论=不拆**——事件翻译与 usage 结算共享 rc 状态机（缓冲/配对计数/终态标志），拆文件徒增跳转不增内聚，评估记档维持单件。零行为变更=语句逐字搬移（沿 REQ-390② 纪律），注释仅文件头/分节/分组。**验证**：go build 全仓＋go vet 绿＋chat 包全量 `-count=1` 28.9s 绿＋分域子集（装配/运行管线 -run 两批）先行绿；**-race 未跑**（本机无 cgo C 编译器，与 REQ-522 基线环境差异，如实记录——沿基线环境补跑）；doccheck ✅。**边界（未做，沿批节）**：token 估算口径统一与 injection_ratio 单位修复（行为面另行评估）；workflow dag 装配接线（REQ-552 独立边界）。
 
 ## 4. 功能需求清单（汇总与优先级）
 
@@ -1366,6 +1368,7 @@
 
 | 版本 | 日期 | 变更 | 负责人 |
 | --- | --- | --- | --- |
+| v3.87 | 2026-12-29 | **§3.48 REQ-676-ff89 智能体运行时分域整理 交付 ✅（三巨石五域归位——八域件新立，零行为变更；REQ-390③ 收口）**（详录=§3.48 批节＋交付注/20 号 4.354；基底 1f485b18） | 董奎 × 协作 Agent |
 | v3.86 | 2026-12-28 | **§3.48 REQ-676-ff89 智能体运行时分域整理 立项 📋（runner/assembler 四域归位——REQ-390③ 评估收口落地件；零行为变更只立项不开发）**（详录=§3.48 批节；基底 eac28d16） | 董奎 × 协作 Agent |
 | v3.85 | 2026-12-25 | **REQ-209 缺口收口 ✅ 卫星出站凭证透传（OntoChat 生成草稿 401 修复；沿 REQ-209 不领新号）**（卫星调主平台 /api/* 经 pkg/platformtoken 附加凭证＋compose/helm 透传；详录=20 号 4.353/16 号 v0.31；基底 8f3a0735） | 董奎 × 协作 Agent |
 | v3.82 | 2026-12-24 | **§3.44 REQ-671 四迭代·实例化映射上下文展示 ✅**（映射弹窗增来源任务信息块＋负责人行负责节点副行——人选判断依据；详录=§3.44 四迭代注/20 号 4.349；基底 5162e86d） | 董奎 × 协作 Agent |
