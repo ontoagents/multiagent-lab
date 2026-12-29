@@ -31,6 +31,19 @@
 
 - 部署/环境变量/安全边界：`docs/handbook/01_整体设计/16_部署与运行.md`；仓库结构速览见 [README 目录结构](README.zh-CN.md#-目录结构)——`docs/` 根级编号档=需求与进度区，子区 `docs/handbook/` 现状手册（页面「平台知识」主树）、`docs/research/` 过程调研、`docs/learning/` 学习资产。
 
+### 本地产物落位速查（全部 gitignore；分组约定见 `.gitignore` 头注①~⑤）
+
+| 产物 | 位置 | 产生方 | 处置 |
+| --- | --- | --- | --- |
+| backend 运行数据（DB / 智能体工作目录 / ACP 会话） | `backend/data/` | backend 进程（cwd=backend/；`DB_PATH` 默认 `./data/platform.db`） | ⚠️ 含会话与配置——删除即重置平台 |
+| 本体侧服务数据与二进制 | `data/`（仓库根） | `run-dev.sh` 以仓库根为 cwd 启动 ontologyd/runtimed（DB_PATH/ENGINE_*_DIR 显式指到根 data/） | 删除=重建本体库与引擎数据 |
+| 引擎运行残留 | `run/`、`logs/`、`runtime-manager/internal/engine/fuseki/run/` | fuseki-server 继承父进程 cwd（`fuseki.go` Start 未设 cmd.Dir） | ✅ 可随时清空 |
+| 冒烟截图与手工验证产物 | `smoke/`（任意层级） | 人工/代理冒烟（AGENTS 纪律 5：本地不入库，勿 `git add -f`） | ✅ 可随时清空 |
+| 测试意外产物 | `backend/internal/{store,inference}/data/` | 以包目录为 cwd 跑测试（`DB_PATH` 默认相对路径被继承） | ✅ 可随时清空 |
+| 工具会话产物 | `.zcode/`（任意层级） | ZCode CLI（计划/工作流草稿与运行记录） | ✅ 可清（活跃会话除外） |
+| 引擎二进制手动安装位 | `tools/bin/` | oxigraph 等候选安装位 | 可清（需重装） |
+| 前端与桌面构建产物 | `web/dist`、`node_modules/`、`apps/desktop/src-tauri/target` 等 | 工具链固定位置 | ✅ 可清（构建重建） |
+
 ## 提交前必查
 
 1. **Go 改动**：先验证受影响包，按调用面与风险扩到相关模块；无需为纯文档修改运行全部服务测试；

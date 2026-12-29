@@ -135,23 +135,37 @@ cd web && npm run dev               # 终端 2（:5173，API 代理到 8080）
 ## 🗂 目录结构
 
 ```
-backend/             Go 主平台后端（:8080，同时托管前端静态资源）
+backend/             Go 主平台后端（:8080，托管前端静态资源；cmd/ 三入口：backend 主服务 · agentd 沙箱容器进程 · ontoapi 管理面 CLI）
 ontology-service/    本体构建平面（:8091，多形态资产 / 质量门禁）
-runtime-manager/     本体运行平面（:8090，引擎方案管理）
+runtime-manager/     本体运行平面（:8090，引擎方案管理：oxigraph / fuseki）
 web/                 React 18 + Vite + TS 前端
-apps/desktop/        桌面客户端（Tauri 壳前端，Windows / macOS）
-pkg/                 共享 Go 模块（SQLite 迁移器 / 本体 spec / SPARQL 守护）
+apps/desktop/        桌面客户端（Tauri 壳前端，Windows / macOS；Go 启动器 module 在 deploy/windows|macos 下）
+pkg/                 跨服务共享 Go 库（4 个独立 module）：migrate SQLite 迁移器 · ontology/spec spec_json 形态 · platformtoken 卫星服务凭证 · sparqlguard SPARQL 只读白名单
 hooks/               Git 钩子（pre-commit doccheck 门禁；启用一次：git config core.hooksPath hooks）
-wrappers/            外部智能体接入包装（如 AgentScope A2A）
-data/ logs/          本地运行数据与日志（gitignore，首次启动生成）
+wrappers/            外部智能体接入包装（agentscope-a2a：Python，AgentScope → 平台 A2A）
+seeds/               种子内容单源（web 编译期内联）：evaldata CQ 基准语料 · learning 终端用户教学内容 · scenarios 场景方案 · workspace-templates 工作区模板
+deploy/              部署面：docker-compose + helm + windows/macos 桌面构建（内含 3 个 Go module：launcher/setup）+ remote 反代配置
+tools/               开发工具：agenteval 评测 · competition-replay · cred-batch · dsh-shim · rdf-sidecar；semantica-worker 已休眠（D-O15，不进启动链路）；bin/ 为引擎二进制手动安装位
 website/             项目官网（GitHub Pages；推送 main 自动部署）
 docs/                需求与进度区（根级编号档事实源，见下方索引）
 docs/handbook/       现状手册（页面「平台知识」主树 + 助手 RAG 检索面）
 docs/research/       过程调研区（退出页面与向量检索）
 docs/learning/       学习资产（页面「学习资产」组 + RAG）
-seeds/learning/      技能包与示例本体内容单源——平台终端用户教学内容（与 docs/learning/ 平台自身知识学习资产消歧，两不相涉）
-deploy/              Docker Compose + Helm + 桌面端构建脚本
-tools/ research/ smoke/   工具脚本、调研记录、冒烟测试套件
+```
+
+**backend/internal/ 23 包分组**（Go 标准布局，包 doc 注释均含 REQ 锚点）：
+
+- **智能体运行域**：chat（运行管线·五层）· tool（工具注册与原语）· runtime（沙箱后端）· inference（推理后端与外部 CLI）· skill · workflow（DAG 库）· agenteval（评测）· a2a · api（HTTP 入口）· ontoapi（管理面 CLI 库）
+- **本体与知识域**：ontology（构建平面客户端+反代）· ontobuild · kb（知识库）· kg（图谱）· knowledge · memory（工程记忆）· companion（伴生本体）· connector（连接器）
+- **横切基建**：fsutil（路径安全）· secrets（凭据加密）· store（SQLite 与迁移）· modelproto（模型协议形态）· doccheck（文档门禁）
+
+**本地产物目录**（全部 gitignore，落位约定见 `.gitignore` 头注①~⑤ 与 [CONTRIBUTING 速查](CONTRIBUTING.md)——哪些是数据、哪些可随时清空，见该表）：
+
+```
+data/                本体侧服务运行数据（run-dev 以仓库根为 cwd 启动 ontologyd/runtimed：ontology.db / runtime.db / bin / engines / 服务日志）
+backend/data/        backend 运行数据（backend 以自身目录为 cwd：platform.db / agent-files / acp_sessions.json）——删除即重置平台
+run/  logs/          Fuseki 引擎继承父进程 cwd 落盘的运行残留（可随时清空）
+smoke/               冒烟截图与手工验证产物（AGENTS 纪律 5：本地不入库，可随时清空）
 ```
 
 ## 📚 文档索引

@@ -135,23 +135,37 @@ cd web && npm run dev               # terminal 2 (:5173, proxies API to :8080)
 ## 🗂 Repository Layout
 
 ```
-backend/             Go main platform backend (:8080, also hosts the web UI)
+backend/             Go main platform backend (:8080, hosts the web UI; cmd/ has 3 entries: backend main service · agentd sandbox container process · ontoapi admin CLI)
 ontology-service/    Ontology build plane (:8091, multi-form assets / quality gate)
-runtime-manager/     Ontology runtime plane (:8090, engine profile management)
+runtime-manager/     Ontology runtime plane (:8090, engine profile management: oxigraph / fuseki)
 web/                 React 18 + Vite + TS frontend
-apps/desktop/        Desktop client (Tauri shell frontend, Windows / macOS)
-pkg/                 Shared Go modules (SQLite migration runner / ontology spec / SPARQL guard)
+apps/desktop/        Desktop client (Tauri shell frontend, Windows / macOS; Go launcher modules live under deploy/windows|macos)
+pkg/                 Cross-service shared Go libraries (4 separate modules): migrate SQLite runner · ontology/spec spec_json shapes · platformtoken satellite credentials · sparqlguard SPARQL read-only guard
 hooks/               Git hooks (pre-commit doccheck gate; enable once: git config core.hooksPath hooks)
-wrappers/            External agent integration wrappers (e.g. AgentScope A2A)
-data/ logs/          Local runtime data & logs (gitignored, created on first run)
+wrappers/            External agent integration wrappers (agentscope-a2a: Python, AgentScope → platform A2A)
+seeds/               Seed content single source (inlined into web at build time): evaldata CQ benchmark corpus · learning end-user teaching content · scenarios · workspace-templates
+deploy/              Deployment plane: docker-compose + helm + windows/macos desktop builds (3 Go modules inside: launcher/setup) + remote reverse-proxy config
+tools/               Dev tooling: agenteval · competition-replay · cred-batch · dsh-shim · rdf-sidecar; semantica-worker is dormant (D-O15, not in the start chain); bin/ = manual engine binary install spot
 website/             Project website (GitHub Pages; auto-deploys on push to main)
 docs/                Requirements & progress area (numbered source-of-truth docs, see index below)
 docs/handbook/       Current-state manual — in-app "platform knowledge" page tree + assistant RAG
 docs/research/       Process research archive (off the page & vector index)
 docs/learning/       Learning assets — in-app "learning assets" group + RAG
-seeds/learning/      Single source for skill packs & sample ontology content — end-user teaching content (distinct from docs/learning/, the platform's own knowledge assets)
-deploy/              Docker Compose + Helm + desktop build scripts
-tools/ research/ smoke/   Utilities, research notes, smoke-test suites
+```
+
+**backend/internal/ — 23 packages in three groups** (standard Go layout; package doc comments carry REQ anchors):
+
+- **Agent runtime domain**: chat (run pipeline · five layers) · tool (registry & primitives) · runtime (sandbox backends) · inference (model backends & external CLIs) · skill · workflow (DAG library) · agenteval (eval) · a2a · api (HTTP entry) · ontoapi (admin CLI library)
+- **Ontology & knowledge domain**: ontology (build-plane client + reverse proxy) · ontobuild · kb (knowledge base) · kg (graph) · knowledge · memory (engineering memory) · companion (companion ontology) · connector
+- **Cross-cutting infra**: fsutil (path safety) · secrets (credential encryption) · store (SQLite & migrations) · modelproto (model protocol shapes) · doccheck (doc gate)
+
+**Local artifact directories** (all gitignored; placement conventions in the `.gitignore` header groups ①–⑤ and the [CONTRIBUTING cheat sheet](CONTRIBUTING.md) — which are data and which are safe to wipe):
+
+```
+data/                Ontology-side service runtime data (run-dev launches ontologyd/runtimed with repo root as cwd: ontology.db / runtime.db / bin / engines / service logs)
+backend/data/        backend runtime data (backend runs with its own dir as cwd: platform.db / agent-files / acp_sessions.json) — deleting resets the platform
+run/  logs/          Fuseki engine residue written to the parent process cwd (safe to wipe anytime)
+smoke/               Smoke-test screenshots & manual verification artifacts (AGENTS rule 5: local-only, never committed; safe to wipe anytime)
 ```
 
 ## 📚 Documentation
