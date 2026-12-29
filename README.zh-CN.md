@@ -163,9 +163,10 @@ docs/learning/       学习资产（页面「学习资产」组 + RAG）
 **本地产物目录**（全部 gitignore，落位约定见 `.gitignore` 头注①~⑤ 与 [CONTRIBUTING 速查](CONTRIBUTING.md)——哪些是数据、哪些可随时清空，见该表）：
 
 ```
-data/                本体侧服务运行数据（run-dev 以仓库根为 cwd 启动 ontologyd/runtimed：ontology.db / runtime.db / bin / engines / 服务日志）
-services/backend/data/ backend 运行数据（backend 以自身目录为 cwd：platform.db / agent-files / acp_sessions.json）——删除即重置平台
-run/  logs/          Fuseki 引擎运行残留（REQ-677 起固定落引擎工作目录；历史根目录残留可随时清空）
+data/                全部服务运行数据（REQ-678 统一落位，按服务分子目录；gitignore）：
+  backend/           主平台：platform.db · .secret · projects · agent-files · acp_sessions.json——删除即重置平台
+  ontology/          本体构建平面：ontology.db · bin/ontologyd · 服务日志
+  runtime/           本体运行平面：runtime.db · engines/ · bin/（runtimed · oxigraph · fuseki 发行）· 服务日志
 smoke/               冒烟截图与手工验证产物（AGENTS 纪律 5：本地不入库，可随时清空）
 ```
 

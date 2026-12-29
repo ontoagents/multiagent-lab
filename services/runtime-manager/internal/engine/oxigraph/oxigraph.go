@@ -77,8 +77,8 @@ func (r *Runtime) candidatePaths() []string {
 	if p, err := exec.LookPath("oxigraph"); err == nil {
 		add(p)
 	}
-	add("data/bin/oxigraph_server")
-	add("data/bin/oxigraph")
+	add("data/runtime/bin/oxigraph_server")
+	add("data/runtime/bin/oxigraph")
 	add("tools/bin/oxigraph")
 	return out
 }

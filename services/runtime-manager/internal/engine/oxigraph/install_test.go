@@ -89,7 +89,7 @@ func TestCandidatePathsDedup(t *testing.T) {
 	for _, c := range cands {
 		joined += c + " "
 	}
-	for _, want := range []string{"data/bin/oxigraph", "tools/bin/oxigraph"} {
+	for _, want := range []string{"data/runtime/bin/oxigraph", "tools/bin/oxigraph"} {
 		if !contains(joined, want) {
 			t.Fatalf("候选缺少 %q: %v", want, cands)
 		}

@@ -226,7 +226,7 @@ func New(binary, javaBin, dataDir, logDir string) *Runtime {
 }
 
 // candidatePaths fuseki-server 候选序（REQ-307，REQ-325 扩 .bat）：显式配置 → PATH →
-// data/bin（一键安装落点，装后即命中、无需重启 runtimed；windows 落 fuseki-server.bat）。
+// data/runtime/bin（一键安装落点，装后即命中、无需重启 runtimed；windows 落 fuseki-server.bat）。
 // 与 oxigraph 适配器搜索语义一致。
 func (r *Runtime) candidatePaths() []string {
 	seen := map[string]bool{}
@@ -245,8 +245,8 @@ func (r *Runtime) candidatePaths() []string {
 	if p, err := exec.LookPath("fuseki-server.bat"); err == nil {
 		add(p)
 	}
-	add("data/bin/fuseki-server")
-	add("data/bin/fuseki-server.bat")
+	add("data/runtime/bin/fuseki-server")
+	add("data/runtime/bin/fuseki-server.bat")
 	return out
 }
 
@@ -256,7 +256,7 @@ func (r *Runtime) resolveBinary() (string, error) {
 	if bin, ok := engine.FindExecutable(cands); ok {
 		return bin, nil
 	}
-	return "", fmt.Errorf("未找到 fuseki-server（已探测 %s）: 可在本体运行页「一键下载安装」（官方发行包 pin %s，写入 data/bin 即时生效，运行需 JDK 17+），或从 https://jena.apache.org/download/ 下载 apache-jena-fuseki 后设置 FUSEKI_BIN 指向其 fuseki-server 脚本（windows 为 fuseki-server.bat）",
+	return "", fmt.Errorf("未找到 fuseki-server（已探测 %s）: 可在本体运行页「一键下载安装」（官方发行包 pin %s，写入 data/runtime/bin 即时生效，运行需 JDK 17+），或从 https://jena.apache.org/download/ 下载 apache-jena-fuseki 后设置 FUSEKI_BIN 指向其 fuseki-server 脚本（windows 为 fuseki-server.bat）",
 		strings.Join(cands, " → "), PinnedVersion)
 }
 
@@ -273,7 +273,7 @@ func (r *Runtime) Probe() engine.EngineStatus {
 		}
 		return st
 	}
-	st.Hint = "未安装：可在本体运行页「一键下载安装」（官方发行包自动下载解包到 data/bin，即时生效）；运行需 JDK 17+（java 缺失时安装后仍会提示）；或手动下载 apache-jena-fuseki（https://jena.apache.org/download/）设置 FUSEKI_BIN"
+	st.Hint = "未安装：可在本体运行页「一键下载安装」（官方发行包自动下载解包到 data/runtime/bin，即时生效）；运行需 JDK 17+（java 缺失时安装后仍会提示）；或手动下载 apache-jena-fuseki（https://jena.apache.org/download/）设置 FUSEKI_BIN"
 	return st
 }
 
@@ -366,12 +366,12 @@ func (r *Runtime) StartWithGraphIsolation(ctx context.Context, profileID string,
 
 // StartWithReasoning 装载并启动。ttls: ontology_id → TTL 内容；reasoning=true 开 RDFS/OWL 推理。
 func (r *Runtime) startFuseki(ctx context.Context, profileID string, port int, ttls map[string]string, reasoning, companionMode bool) (*engine.Process, error) {
-	// 预检：fuseki-server 脚本（候选序动态解析，REQ-307——FUSEKI_BIN 未配置时 data/bin 一键安装命中）
+	// 预检：fuseki-server 脚本（候选序动态解析，REQ-307——FUSEKI_BIN 未配置时 data/runtime/bin 一键安装命中）
 	bin, err := r.resolveBinary()
 	if err != nil {
 		return nil, err
 	}
-	// 候选序兜底候选 data/bin/fuseki-server 是相对路径（runtimed cwd=仓库根时命中）；下游
+	// 候选序兜底候选 data/runtime/bin/fuseki-server 是相对路径（runtimed cwd=仓库根时命中）；下游
 	// extractRulesFile 会以 jarCmd.Dir 换子进程 cwd、config 的 file: URL 与 FUSEKI_HOME 亦依赖
 	// 绝对路径——统一在此绝对化（REQ-329：真机实锤相对路径在子进程 cwd 下 NoSuchFileException）。
 	if abs, aerr := filepath.Abs(bin); aerr == nil {

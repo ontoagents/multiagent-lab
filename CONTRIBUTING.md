@@ -33,15 +33,17 @@
 
 ### 本地产物落位速查（全部 gitignore；分组约定见 `.gitignore` 头注①~⑤）
 
+> REQ-678-0529（2026-12-29）起全部服务数据统一落仓库根 `data/` 按服务分子目录；不经 run-dev 直启 backend 时默认仍落 `services/backend/data/`（相对 cwd 自包含语义保留，env 可覆盖）。
+
 | 产物 | 位置 | 产生方 | 处置 |
 | --- | --- | --- | --- |
-| backend 运行数据（DB / 智能体工作目录 / ACP 会话） | `services/backend/data/` | backend 进程（cwd=backend/；`DB_PATH` 默认 `./data/platform.db`） | ⚠️ 含会话与配置——删除即重置平台 |
-| 本体侧服务数据与二进制 | `data/`（仓库根） | `run-dev.sh` 以仓库根为 cwd 启动 ontologyd/runtimed（DB_PATH/ENGINE_*_DIR 显式指到根 data/） | 删除=重建本体库与引擎数据 |
-| 引擎运行残留 | `run/`、`logs/`、`services/runtime-manager/internal/engine/fuseki/run/` | fuseki-server 继承父进程 cwd（`fuseki.go` Start 未设 cmd.Dir） | ✅ 可随时清空 |
-| 冒烟截图与手工验证产物 | `smoke/`（任意层级） | 人工/代理冒烟（AGENTS 纪律 5：本地不入库，勿 `git add -f`） | ✅ 可随时清空 |
-| 测试意外产物 | `services/backend/internal/{store,inference}/data/` | 以包目录为 cwd 跑测试（`DB_PATH` 默认相对路径被继承） | ✅ 可随时清空 |
+| backend 运行数据（DB / .secret / projects / 智能体工作目录 / ACP 会话 / 托管 bin） | `data/backend/` | backend 进程（run-dev 注入 `DB_PATH=../data/backend/...`，cwd=services/backend） | ⚠️ 含会话与配置——删除即重置平台 |
+| 本体构建平面数据（ontology.db / bin / 服务日志） | `data/ontology/` | `run-dev.sh`（cwd=仓库根，env 指向） | 删除=重建本体库 |
+| 本体运行平面数据（runtime.db / engines / bin〔runtimed·oxigraph·fuseki 发行〕/ 引擎与服务日志） | `data/runtime/` | `run-dev.sh`＋runtime-manager（ENGINE_*_DIR/ENGINE_INSTALL_DIR/候选序均指向） | 删除=重建运行库与引擎数据（引擎可一键重装） |
+| 冒烟截图与手工验证产物 | `smoke/`（任意层级；子目录命名 `req<N>[-变体]`） | 人工/代理冒烟（AGENTS 纪律 5：本地不入库，勿 `git add -f`） | ✅ 可随时清空 |
+| 测试意外产物 | `services/backend/internal/{store,inference}/data/` | 以包目录为 cwd 跑测试（直启未注入 env 时默认相对路径被继承） | ✅ 可随时清空 |
 | 工具会话产物 | `.zcode/`（任意层级） | ZCode CLI（计划/工作流草稿与运行记录） | ✅ 可清（活跃会话除外） |
-| 引擎二进制手动安装位 | `tools/bin/` | oxigraph 等候选安装位 | 可清（需重装） |
+| 引擎二进制手动安装位（备选探测序） | `tools/bin/` | oxigraph 手动安装（候选序第三位：显式配置→PATH→data/runtime/bin→tools/bin） | 可清（需重装） |
 | 前端与桌面构建产物 | `web/dist`、`node_modules/`、`apps/desktop/src-tauri/target` 等 | 工具链固定位置 | ✅ 可清（构建重建） |
 
 ## 提交前必查

@@ -45,30 +45,30 @@ if ($needBuild) {
 New-Item -ItemType Directory -Force -Path "data\bin", "data\engines", "data\engine_logs" | Out-Null
 Write-Host "[run-dev] 构建本体侧服务..."
 Push-Location services/ontology-service
-go build -o ..\..\data\bin\ontologyd.exe ./cmd/ontologyd
+go build -o ..\..\data\ontology\bin\ontologyd.exe ./cmd/ontologyd
 Pop-Location
 Push-Location services/runtime-manager
-go build -o ..\..\data\bin\runtimed.exe ./cmd/runtimed
+go build -o ..\..\data\runtime\bin\runtimed.exe ./cmd/runtimed
 Pop-Location
 
 Write-Host "[run-dev] 启动 ontology-service: http://localhost:8091"
 $root = (Get-Location).Path
 # Start-Process 继承当前进程环境：逐服务注入，启动后清理，避免污染 backend
-$env:ADDR = ":8091"; $env:DB_PATH = "data/ontology.db"
+$env:ADDR = ":8091"; $env:DB_PATH = "data/ontology/ontology.db"
 $env:MIGRATIONS_DIR = "services/ontology-service/migrations"
 $env:SIDECAR_SCRIPT = "$root/tools/rdf-sidecar/sidecar.py"
-$ont = Start-Process -FilePath "$root\data\bin\ontologyd.exe" -WorkingDirectory $root `
+$ont = Start-Process -FilePath "$root\data\ontology\bin\ontologyd.exe" -WorkingDirectory $root `
     -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput "data\ontology-service.log" -RedirectStandardError "data\ontology-service.err.log"
+    -RedirectStandardOutput "data\ontology\ontology-service.log" -RedirectStandardError "data\ontology\ontology-service.err.log"
 
 Write-Host "[run-dev] 启动 runtime-manager: http://localhost:8090"
-$env:ADDR = ":8090"; $env:DB_PATH = "data/runtime.db"
+$env:ADDR = ":8090"; $env:DB_PATH = "data/runtime/runtime.db"
 $env:MIGRATIONS_DIR = "services/runtime-manager/migrations"
 $env:BUILD_SVC_URL = "http://127.0.0.1:8091"; $env:OXIGRAPH_BIN = "oxigraph_server"
-$env:ENGINE_DATA_DIR = "data/engines"; $env:ENGINE_LOG_DIR = "data/engine_logs"
-$rt = Start-Process -FilePath "$root\data\bin\runtimed.exe" -WorkingDirectory $root `
+$env:ENGINE_DATA_DIR = "data/runtime/engines"; $env:ENGINE_LOG_DIR = "data/runtime/engine_logs"
+$rt = Start-Process -FilePath "$root\data\runtime\bin\runtimed.exe" -WorkingDirectory $root `
     -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput "data\runtime-manager.log" -RedirectStandardError "data\runtime-manager.err.log"
+    -RedirectStandardOutput "data\runtime\runtime-manager.log" -RedirectStandardError "data\runtime\runtime-manager.err.log"
 Remove-Item Env:DB_PATH, Env:MIGRATIONS_DIR, Env:SIDECAR_SCRIPT, Env:BUILD_SVC_URL, Env:OXIGRAPH_BIN, Env:ENGINE_DATA_DIR, Env:ENGINE_LOG_DIR -ErrorAction SilentlyContinue
 
 # 等本体侧就绪（最多 ~10s，失败不阻塞主平台启动，仅提示）
@@ -84,12 +84,16 @@ for ($i = 0; $i -lt 20; $i++) {
     } catch { Start-Sleep -Milliseconds 500 }
 }
 if (-not $ready) {
-    Write-Host "[run-dev] 警告: 本体侧服务未完全就绪（详情见 data\ontology-service.log、data\runtime-manager.log）" -ForegroundColor Yellow
+    Write-Host "[run-dev] 警告: 本体侧服务未完全就绪（详情见 data\ontology\ontology-service.log、data\runtime\runtime-manager.log）" -ForegroundColor Yellow
 }
 
 try {
     Write-Host "[run-dev] 启动 backend: http://localhost:$Port（本体页面经反代对接 :8091/:8090）"
     Set-Location services/backend
+    # REQ-678-0529：backend 数据统一落仓库根 data/backend/（cwd=services/backend，..\..\data=仓库根 data）
+    $env:DB_PATH = "..\..\data\backend\platform.db"
+    $env:SECRET_KEY_FILE = "..\..\data\backend\.secret"
+    $env:FILES_ROOT = "..\..\data\backend\projects"
     $env:ADDR = ":$Port"
     go run ./cmd/backend
 }

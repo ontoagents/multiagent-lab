@@ -47,7 +47,7 @@ func TestExtractRulesFileRelativePathResolution(t *testing.T) {
 		t.Skip("PATH 上无 jar 工具（JDK 未装），跳过")
 	}
 	root := t.TempDir()
-	binDir := filepath.Join(root, "data", "bin")
+	binDir := filepath.Join(root, "data", "runtime", "bin")
 	destDir := filepath.Join(root, "data", "engines", "rt_x")
 	for _, d := range []string{binDir, destDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -55,9 +55,9 @@ func TestExtractRulesFileRelativePathResolution(t *testing.T) {
 		}
 	}
 	buildFakeServerJar(t, filepath.Join(binDir, "fuseki-server.jar"))
-	t.Chdir(root) // 模拟 runtimed 从仓库根启动、候选序命中相对 data/bin
+	t.Chdir(root) // 模拟 runtimed 从仓库根启动、候选序命中相对 data/runtime/bin
 
-	dst, err := extractRulesFile("java", "data/bin", "data/engines/rt_x")
+	dst, err := extractRulesFile("java", "data/runtime/bin", "data/engines/rt_x")
 	if err != nil {
 		t.Fatalf("相对路径入参应解压成功: %v", err)
 	}

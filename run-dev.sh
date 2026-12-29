@@ -25,14 +25,14 @@ fi
 # oxigraph 引擎（0.5+ 二进制改名 oxigraph；engine 适配器用 load/serve 子命令）
 if command -v oxigraph >/dev/null 2>&1; then
   OXIGRAPH_BIN_CMD="oxigraph"
-elif [ -x data/bin/oxigraph ]; then
-  OXIGRAPH_BIN_CMD="$PWD/data/bin/oxigraph"   # 0.4+ 新版二进制名（REQ-146 一键安装落点；REQ-195 补检——此前漏检致误报「未找到引擎」且不导出 env）
+elif [ -x data/runtime/bin/oxigraph ]; then
+  OXIGRAPH_BIN_CMD="$PWD/data/runtime/bin/oxigraph"   # 0.4+ 新版二进制名（REQ-146 一键安装落点；REQ-195 补检——此前漏检致误报「未找到引擎」且不导出 env）
   echo "[run-dev] 使用本地引擎二进制: $OXIGRAPH_BIN_CMD"
 elif [ -x tools/bin/oxigraph ]; then
   OXIGRAPH_BIN_CMD="$PWD/tools/bin/oxigraph"
   echo "[run-dev] 使用本地引擎二进制: $OXIGRAPH_BIN_CMD"
-elif [ -x data/bin/oxigraph_server ]; then
-  OXIGRAPH_BIN_CMD="$PWD/data/bin/oxigraph_server"   # 旧版二进制名（≤0.3）
+elif [ -x data/runtime/bin/oxigraph_server ]; then
+  OXIGRAPH_BIN_CMD="$PWD/data/runtime/bin/oxigraph_server"   # 旧版二进制名（≤0.3）
   echo "[run-dev] 使用本地引擎二进制(旧版命名): $OXIGRAPH_BIN_CMD"
 else
   # REQ-146：平台自适应安装提示（此前写死 linux 资产，macOS 照抄会得到不可用的 ELF；
@@ -45,7 +45,7 @@ else
     *) OXI_ASSET="" ;;
   esac
   echo "[run-dev] 警告: 未找到 oxigraph 引擎，运行方案启动(start)不可用。两种安装方式:" >&2
-  echo "[run-dev]   ① 推荐：本体模块「运行」页 → 引擎未安装 Alert → 「一键下载安装」（自动按平台选择官方 release，写入 data/bin 即时生效）" >&2
+  echo "[run-dev]   ① 推荐：本体模块「运行」页 → 引擎未安装 Alert → 「一键下载安装」（自动按平台选择官方 release，写入 data/runtime/bin 即时生效）" >&2
   if [ -n "$OXI_ASSET" ]; then
     echo "[run-dev]   ② 手动（须在仓库根目录执行，当前平台资产 $OXI_ASSET）:" >&2
     echo "[run-dev]      mkdir -p tools/bin && curl -fsSL https://github.com/oxigraph/oxigraph/releases/download/v0.5.11/$OXI_ASSET -o tools/bin/oxigraph && chmod +x tools/bin/oxigraph" >&2
@@ -74,10 +74,10 @@ if [ "$need_build" = "1" ]; then
 fi
 
 # ---- 本体侧后端（构建平面 + 运行平面）----
-mkdir -p data/bin data/engines data/engine_logs
+mkdir -p data/backend data/ontology/bin data/runtime/bin data/runtime/engines data/runtime/engine_logs
 echo "[run-dev] 构建本体侧服务..."
-(cd services/ontology-service && go build -o ../../data/bin/ontologyd ./cmd/ontologyd)
-(cd services/runtime-manager && go build -o ../../data/bin/runtimed ./cmd/runtimed)
+(cd services/ontology-service && go build -o ../../data/ontology/bin/ontologyd ./cmd/ontologyd)
+(cd services/runtime-manager && go build -o ../../data/runtime/bin/runtimed ./cmd/runtimed)
 
 # REQ-286 顺带：sidecar 显式选可用 python3（macOS xcrun 损坏时 /usr/bin/python3 shim 不可用，
 # 需含 rdflib 的解释器——优先 PATH 中的 python3，其次 Homebrew 常见落点；已设 SIDECAR_PYTHON 则尊重）
@@ -92,16 +92,16 @@ if [ -z "${SIDECAR_PYTHON:-}" ]; then
   done
 fi
 echo "[run-dev] 启动 ontology-service: http://localhost:8091"
-ADDR=":8091" DB_PATH=data/ontology.db MIGRATIONS_DIR=services/ontology-service/migrations \
+ADDR=":8091" DB_PATH=data/ontology/ontology.db MIGRATIONS_DIR=services/ontology-service/migrations \
   SIDECAR_SCRIPT="$PWD/tools/rdf-sidecar/sidecar.py" \
-  data/bin/ontologyd >data/ontology-service.log 2>&1 &
+  data/ontology/bin/ontologyd >data/ontology/ontology-service.log 2>&1 &
 ONT_PID=$!
 
 echo "[run-dev] 启动 runtime-manager: http://localhost:8090"
-ADDR=":8090" DB_PATH=data/runtime.db MIGRATIONS_DIR=services/runtime-manager/migrations \
+ADDR=":8090" DB_PATH=data/runtime/runtime.db MIGRATIONS_DIR=services/runtime-manager/migrations \
   BUILD_SVC_URL="http://127.0.0.1:8091" OXIGRAPH_BIN="$OXIGRAPH_BIN_CMD" \
-  ENGINE_DATA_DIR=data/engines ENGINE_LOG_DIR=data/engine_logs \
-  data/bin/runtimed >data/runtime-manager.log 2>&1 &
+  ENGINE_DATA_DIR=data/runtime/engines ENGINE_LOG_DIR=data/runtime/engine_logs \
+  data/runtime/bin/runtimed >data/runtime/runtime-manager.log 2>&1 &
 RT_PID=$!
 
 # ---- KG 消费/审计（D-O15/REQ-110）：自研内置于 backend，无独立进程 ----
@@ -121,9 +121,11 @@ for i in $(seq 1 20); do
   sleep 0.5
 done
 if [ "$ok" != "1" ]; then
-  echo "[run-dev] 警告: 本体侧服务未完全就绪（详情见 data/ontology-service.log、data/runtime-manager.log）" >&2
+  echo "[run-dev] 警告: 本体侧服务未完全就绪（详情见 data/ontology/ontology-service.log、data/runtime/runtime-manager.log）" >&2
 fi
 
 echo "[run-dev] 启动 backend: http://localhost:${PORT}（本体页面经反代对接 :8091/:8090；KG/审计自研内置，D-O15）"
 cd services/backend
+# REQ-678-0529：backend 数据统一落仓库根 data/backend/（cwd=services/backend，../data=仓库根 data）
+export DB_PATH="../data/backend/platform.db" SECRET_KEY_FILE="../data/backend/.secret" FILES_ROOT="../data/backend/projects"
 ADDR=":${PORT}" go run ./cmd/backend

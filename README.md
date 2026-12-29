@@ -163,9 +163,10 @@ docs/learning/       Learning assets — in-app "learning assets" group + RAG
 **Local artifact directories** (all gitignored; placement conventions in the `.gitignore` header groups ①–⑤ and the [CONTRIBUTING cheat sheet](CONTRIBUTING.md) — which are data and which are safe to wipe):
 
 ```
-data/                Ontology-side service runtime data (run-dev launches ontologyd/runtimed with repo root as cwd: ontology.db / runtime.db / bin / engines / service logs)
-services/backend/data/        backend runtime data (backend runs with its own dir as cwd: platform.db / agent-files / acp_sessions.json) — deleting resets the platform
-run/  logs/          Fuseki engine residue (pinned to the engine work dir since REQ-677; historical root-level residue safe to wipe)
+data/                All service runtime data (unified per-service layout since REQ-678; gitignored):
+  backend/           Main platform: platform.db · .secret · projects · agent-files · acp_sessions.json — deleting resets the platform
+  ontology/          Ontology build plane: ontology.db · bin/ontologyd · service log
+  runtime/           Ontology runtime plane: runtime.db · engines/ · bin/ (runtimed · oxigraph · fuseki dist) · service log
 smoke/               Smoke-test screenshots & manual verification artifacts (AGENTS rule 5: local-only, never committed; safe to wipe anytime)
 ```
 
